@@ -1,15 +1,17 @@
 name: Publish docs
 
 # Publishes one docs version's HTML build into its folder on the gh-pages branch, which GitHub
-# Pages serves, and lists it in the site's switcher.json. CI calls it for `dev` on pushes to main.
-# The caller builds the HTML with DOCS_VERSION set to the same docs version and uploads it as an
-# artifact of the run, and grants `contents: write`.
+# Pages serves, and brings stable/, the site's switcher.json and its root in line (see
+# scripts/publish_docs.py). CI calls it for `dev` on pushes to main, and the release workflow for
+# a release's feature release, such as `0.1`, on version tags. The caller builds the HTML with
+# DOCS_VERSION set to the same docs version and uploads it as an artifact of the run, and grants
+# `contents: write`.
 
 on:
   workflow_call:
     inputs:
       docs-version:
-        description: The site folder to publish into, such as dev or 0.1.0.
+        description: The site folder to publish into, dev or a feature release such as 0.1.
         type: string
         required: true
       artifact:

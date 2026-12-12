@@ -1,8 +1,9 @@
 """The documentation site: the Sphinx build, and the publish step that puts a build on the docs
 branch GitHub Pages serves.
 
-The site holds one folder per docs version (`dev/` from main), a `switcher.json` that every page's
-version switcher reads, and a root that leads to the docs.
+The site holds one folder per docs version (`dev/` from main, `0.1/` for a release), a `stable/`
+copy of the newest release, a `switcher.json` that every page's version switcher reads, and a root
+that leads to the docs.
 """
 
 from __future__ import annotations
@@ -66,6 +67,15 @@ def html_pages(folder: Path) -> list[Path]:
     return sorted(
         page for page in folder.rglob("*.html") if "_static" not in page.relative_to(folder).parts
     )
+
+
+def release_build(tmp_path: Path, docs_version: str) -> Path:
+    """A stand-in for the HTML build of a release's docs, which tells its docs version apart."""
+    build = tmp_path / f"build-{docs_version}"
+    build.mkdir()
+    (build / "index.html").write_text(f"The {docs_version} docs")
+    (build / "llms.txt").write_text(f"# combupy {docs_version}\n")
+    return build
 
 
 @pytest.fixture
@@ -137,13 +147,10 @@ def test_github_pages_serves_the_site_without_jekyll(site: Path) -> None:
 
 
 def test_republishing_dev_replaces_its_folder_and_keeps_the_other_docs_versions(
-    site: Path, dev_build: Path
+    site: Path, dev_build: Path, tmp_path: Path
 ) -> None:
-    release = {"name": "0.1.0", "version": "0.1.0", "url": f"{SITE_URL}0.1.0/"}
-    (site / "0.1.0").mkdir()
-    (site / "0.1.0" / "index.html").write_text("The 0.1.0 docs")
-    switcher = site / "switcher.json"
-    switcher.write_text(json.dumps([*json.loads(switcher.read_text()), release]))
+    assert publish(release_build(tmp_path, "0.1"), site, "0.1").returncode == 0
+    switcher = (site / "switcher.json").read_text()
     (site / "dev" / "gone.html").write_text("A page that main no longer has")
 
     result = publish(dev_build, site, "dev")
@@ -151,15 +158,21 @@ def test_republishing_dev_replaces_its_folder_and_keeps_the_other_docs_versions(
     assert result.returncode == 0, result.stderr
     assert not (site / "dev" / "gone.html").exists()
     assert (site / "dev" / "index.html").is_file()
-    assert (site / "0.1.0" / "index.html").read_text() == "The 0.1.0 docs"
-    assert json.loads(switcher.read_text()) == [
-        {"name": "dev", "version": "dev", "url": f"{SITE_URL}dev/"},
-        release,
-    ]
+    assert (site / "0.1" / "index.html").read_text() == "The 0.1 docs"
+    assert (site / "stable" / "index.html").read_text() == "The 0.1 docs"
+    assert (site / "switcher.json").read_text() == switcher
 
 
-@pytest.mark.parametrize("docs_version", ["", ".", "..", "../elsewhere", "dev/nested", ".git"])
-def test_a_docs_version_that_is_not_a_plain_folder_name_is_refused(
+@pytest.mark.parametrize(
+    "docs_version",
+    [
+        *["", ".", "..", "../elsewhere", "dev/nested", ".git"],
+        # The publish step writes `stable` itself, and a patch release goes in its feature
+        # release's folder.
+        *["stable", "0.1.0", "v0.1", "main"],
+    ],
+)
+def test_a_docs_version_other_than_dev_or_a_feature_release_is_refused(
     tmp_path: Path, dev_build: Path, docs_version: str
 ) -> None:
     site = tmp_path / "site"
@@ -171,6 +184,67 @@ def test_a_docs_version_that_is_not_a_plain_folder_name_is_refused(
     assert result.returncode == 2
     assert "docs version" in result.stderr
     assert [path.name for path in tmp_path.rglob("*")] == ["site", "kept.txt"]
+
+
+def test_publishing_the_first_release_makes_a_copy_of_it_the_stable_docs(
+    site: Path, tmp_path: Path
+) -> None:
+    result = publish(release_build(tmp_path, "0.1"), site, "0.1")
+
+    assert result.returncode == 0, result.stderr
+    assert (site / "0.1" / "index.html").read_text() == "The 0.1 docs"
+    # GitHub Pages doesn't follow symlinks in the branch it serves.
+    assert not (site / "stable").is_symlink()
+    assert (site / "stable" / "index.html").read_text() == "The 0.1 docs"
+
+
+def test_the_switcher_lists_the_first_release_after_dev_as_the_preferred_stable_docs(
+    site: Path, tmp_path: Path
+) -> None:
+    """`preferred` is the version that the warning banner sends readers of other versions to."""
+    result = publish(release_build(tmp_path, "0.1"), site, "0.1")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads((site / "switcher.json").read_text()) == [
+        {"name": "dev", "version": "dev", "url": f"{SITE_URL}dev/"},
+        {"name": "0.1 (stable)", "version": "0.1", "url": f"{SITE_URL}stable/", "preferred": True},
+    ]
+
+
+def test_once_released_the_site_root_leads_to_the_stable_docs_even_after_dev_is_republished(
+    site: Path, dev_build: Path, tmp_path: Path
+) -> None:
+    released = publish(release_build(tmp_path, "0.1"), site, "0.1")
+    republished = publish(dev_build, site, "dev")
+
+    for result in (released, republished):
+        assert result.returncode == 0, result.stderr
+    root_page = (site / "index.html").read_text()
+    assert '<meta http-equiv="refresh" content="0; url=stable/">' in root_page
+    assert (site / "llms.txt").read_text() == "# combupy 0.1\n"
+
+
+def test_the_newest_release_is_the_stable_docs_whatever_order_releases_are_published_in(
+    site: Path, tmp_path: Path
+) -> None:
+    """0.9 is published last, as a patch release of an older feature release would be."""
+    for release in ["0.2", "0.10", "0.9"]:
+        result = publish(release_build(tmp_path, release), site, release)
+        assert result.returncode == 0, result.stderr
+
+    assert (site / "stable" / "index.html").read_text() == "The 0.10 docs"
+    assert (site / "llms.txt").read_text() == "# combupy 0.10\n"
+    assert json.loads((site / "switcher.json").read_text()) == [
+        {"name": "dev", "version": "dev", "url": f"{SITE_URL}dev/"},
+        {
+            "name": "0.10 (stable)",
+            "version": "0.10",
+            "url": f"{SITE_URL}stable/",
+            "preferred": True,
+        },
+        {"name": "0.9", "version": "0.9", "url": f"{SITE_URL}0.9/"},
+        {"name": "0.2", "version": "0.2", "url": f"{SITE_URL}0.2/"},
+    ]
 
 
 def push_docs(remote: Path, build: Path, docs_version: str) -> subprocess.CompletedProcess[str]:

@@ -2,10 +2,14 @@
 
     python scripts/publish_docs.py --build docs/_build/html --site SITE --docs-version dev
 
-The site holds one folder per docs version, a `switcher.json` that every version's switcher reads,
-and a root (`index.html`, `llms.txt`) that leads to the `dev` docs. Publishing replaces the docs
-version's folder with the build, lists the docs version in the switcher, and refreshes the root when
-the root leads to that docs version. Everything else on the site is left as it is.
+The site holds one folder per docs version: `dev` from main, and one per feature release, such as
+`0.1`, which its patch releases replace. Publishing replaces the docs version's folder with the
+build, then brings the rest of the site in line with the folders it holds:
+
+- `stable` becomes a copy of the newest release;
+- `switcher.json`, which every version's switcher reads, lists dev, then the releases from the
+  newest, whose entry leads to `stable` and is the preferred one;
+- the root (`index.html`, `llms.txt`) leads to `stable`, or to `dev` before the first release.
 
 The script only changes files: `push-docs.sh` commits and pushes the docs branch around it.
 """
@@ -25,51 +29,84 @@ SITE_URL: str = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"][
     "Documentation"
 ]
 
-ROOT_DOCS_VERSION = "dev"
-"""The docs version that the site root leads to."""
+DEV = "dev"
+"""The folder of the docs built from main."""
 
-ROOT_PAGE = f"""\
+STABLE = "stable"
+"""The folder that holds a copy of the newest release's docs."""
+
+RELEASE = re.compile(r"\d+\.\d+")
+"""A release's docs version is its feature release, such as 0.1: patch releases share its folder."""
+
+
+def publish(build: Path, site: Path, docs_version: str) -> None:
+    replace_folder(site / docs_version, build)
+    if releases := newest_first(site):
+        # A real copy, not a symlink: GitHub Pages doesn't follow symlinks in the branch it serves.
+        replace_folder(site / STABLE, site / releases[0])
+    write_switcher(site, releases)
+    write_root(site, STABLE if releases else DEV)
+    # GitHub Pages would otherwise run Jekyll, which leaves out folders such as `_static`.
+    (site / ".nojekyll").touch()
+
+
+def replace_folder(folder: Path, source: Path) -> None:
+    if folder.exists():
+        shutil.rmtree(folder)
+    shutil.copytree(source, folder)
+
+
+def newest_first(site: Path) -> list[str]:
+    """The docs versions of the releases published to the site, the newest first."""
+    releases = [path.name for path in site.iterdir() if RELEASE.fullmatch(path.name)]
+    return sorted(releases, key=lambda release: tuple(map(int, release.split("."))), reverse=True)
+
+
+def write_switcher(site: Path, releases: list[str]) -> None:
+    """List dev, then the releases from the newest, whose entry leads to the stable docs."""
+    entries: list[dict[str, Any]] = []
+    if (site / DEV).is_dir():
+        entries.append({"name": DEV, "version": DEV, "url": f"{SITE_URL}{DEV}/"})
+    for release in releases:
+        if release == releases[0]:
+            entries.append(
+                {
+                    "name": f"{release} ({STABLE})",
+                    "version": release,
+                    "url": f"{SITE_URL}{STABLE}/",
+                    "preferred": True,
+                }
+            )
+        else:
+            entries.append({"name": release, "version": release, "url": f"{SITE_URL}{release}/"})
+    (site / "switcher.json").write_text(json.dumps(entries, indent=2) + "\n")
+
+
+def write_root(site: Path, root_docs_version: str) -> None:
+    """Lead the site root, and the `llms.txt` agents look for there, to a docs version."""
+    (site / "index.html").write_text(f"""\
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>combupy documentation</title>
-<meta http-equiv="refresh" content="0; url={ROOT_DOCS_VERSION}/">
-<link rel="canonical" href="{SITE_URL}{ROOT_DOCS_VERSION}/">
+<meta http-equiv="refresh" content="0; url={root_docs_version}/">
+<link rel="canonical" href="{SITE_URL}{root_docs_version}/">
 </head>
 <body>
-<p>The combupy documentation is at <a href="{ROOT_DOCS_VERSION}/">{ROOT_DOCS_VERSION}/</a>.</p>
+<p>The combupy documentation is at <a href="{root_docs_version}/">{root_docs_version}/</a>.</p>
 </body>
 </html>
-"""
-
-
-def publish(build: Path, site: Path, docs_version: str) -> None:
-    folder = site / docs_version
-    if folder.exists():
-        shutil.rmtree(folder)
-    shutil.copytree(build, folder)
-    list_in_switcher(site / "switcher.json", docs_version)
-    if docs_version == ROOT_DOCS_VERSION:
-        (site / "index.html").write_text(ROOT_PAGE)
-        shutil.copyfile(folder / "llms.txt", site / "llms.txt")
-    # GitHub Pages would otherwise run Jekyll, which leaves out folders such as `_static`.
-    (site / ".nojekyll").touch()
-
-
-def list_in_switcher(path: Path, docs_version: str) -> None:
-    entries: list[dict[str, Any]] = json.loads(path.read_text()) if path.exists() else []
-    if not any(entry["version"] == docs_version for entry in entries):
-        entries.append(
-            {"name": docs_version, "version": docs_version, "url": f"{SITE_URL}{docs_version}/"}
-        )
-    path.write_text(json.dumps(entries, indent=2) + "\n")
+""")
+    shutil.copyfile(site / root_docs_version / "llms.txt", site / "llms.txt")
 
 
 def docs_version(value: str) -> str:
-    """A docs version names a folder at the site root, so it must be a plain folder name."""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
-        raise argparse.ArgumentTypeError(f"{value!r} is not a docs version, such as dev or 0.1.0")
+    """A docs version names a folder at the site root: dev, or a feature release."""
+    if value != DEV and not RELEASE.fullmatch(value):
+        raise argparse.ArgumentTypeError(
+            f"{value!r} is not a docs version: dev, or a feature release such as 0.1"
+        )
     return value
 
 
@@ -78,7 +115,10 @@ def main() -> None:
     parser.add_argument("--build", type=Path, required=True, help="the built HTML")
     parser.add_argument("--site", type=Path, required=True, help="the docs branch checkout")
     parser.add_argument(
-        "--docs-version", type=docs_version, required=True, help="the folder to publish, e.g. dev"
+        "--docs-version",
+        type=docs_version,
+        required=True,
+        help="dev, or a feature release such as 0.1",
     )
     args = parser.parse_args()
     publish(args.build, args.site, args.docs_version)

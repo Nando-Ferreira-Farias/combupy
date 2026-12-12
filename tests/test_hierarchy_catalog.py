@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import importlib
+
 import pytest
 
 import combupy
 from combupy.catalog import CatalogError
 from combupy.cli import main
+from combupy.schema import make_migrations, migrate
+from combupy.sync import Claim, Dataset, DesiredState, Edge, sync
 from tests.support import Project
 
 GEOGRAPHY = """
@@ -208,3 +212,67 @@ def test_hierarchy_mistakes_are_reported_together_when_the_models_load(
         "demo.models.OnNothing: there is no hierarchy nothing in the catalog",
         "the rule country as a root of geo_admin is declared more than once",
     ]
+
+
+@pytest.mark.usefixtures("database")
+def test_a_rule_declared_for_another_modules_hierarchy_is_honoured(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project.write(
+        "geography.py",
+        """
+        from combupy import models
+
+
+        class AdminArea(models.EntityType):
+            class Meta:
+                code = "admin_area"
+                abstract = True
+
+
+        class Commune(AdminArea):
+            class Meta:
+                code = "commune"
+
+
+        class GeoAdmin(models.Hierarchy):
+            class Meta:
+                code = "geo_admin"
+                rules = [(None, Commune)]
+        """,
+    )
+    project.write(
+        "plants.py",
+        """
+        from combupy import models
+
+        import geography
+
+
+        class Plant(models.EntityType):
+            class Meta:
+                code = "plant"
+
+
+        class PlantsInAdminAreas(models.HierarchyRules):
+            class Meta:
+                hierarchy = geography.GeoAdmin
+                rules = [(geography.AdminArea, Plant)]
+        """,
+    )
+    monkeypatch.setenv("COMBUPY_MODELS", "geography,plants")
+    registry = combupy.setup()
+    make_migrations(registry)
+    migrate(registry)
+
+    sync(
+        DesiredState(
+            Dataset("plants", kind="source"),
+            claims=[Claim("chillan", "commune", "Chillán"), Claim("plant.x", "plant", "Plant X")],
+            edges=[Edge("geo_admin", "chillan", None), Edge("geo_admin", "plant.x", "chillan")],
+        )
+    )
+
+    geography = importlib.import_module("geography")
+    tree = geography.GeoAdmin.objects.tree()
+    assert [(node.entity.key, node.depth) for node in tree] == [("chillan", 0), ("plant.x", 1)]

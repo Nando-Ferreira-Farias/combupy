@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
+from combupy.facts import Edge
 from combupy.state import RegistryState
 
 
@@ -94,11 +95,37 @@ def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
             seen.add(claim.key)
 
 
+def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
+    """An edge follows its hierarchy's rules, which match subtypes on both sides: a rule allows
+    the child's type under the parent's, or as a root for an edge with no parent."""
+    entities = context.state.entities()
+    for dataset, edge in context.state.facts(Edge):
+        hierarchy = edge.hierarchy_code
+        child = entities.get(edge.child)
+        parent = None if edge.parent is None else entities.get(edge.parent)
+        if hierarchy not in context.catalog.hierarchies or child is None:
+            continue
+        if edge.parent is not None and parent is None:
+            continue
+        if context.catalog.allows(hierarchy, parent.type if parent else None, child.type):
+            continue
+        place = "as a root" if parent is None else f"under {_a(parent.type)} ({parent.key})"
+        yield Violation(
+            dataset.key, f"{edge.child}: {hierarchy} does not allow {_a(child.type)} {place}"
+        )
+
+
+def _a(code: str) -> str:
+    """`code` with its indefinite article."""
+    return f"{'an' if code[:1] in tuple('aeiou') else 'a'} {code}"
+
+
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
     no_abstract_entities,
     permanent_entity_types,
+    edges_follow_hierarchy_rules,
 ]
 
 

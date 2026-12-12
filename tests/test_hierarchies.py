@@ -11,11 +11,12 @@ from __future__ import annotations
 import pytest
 
 from combupy.hierarchies import TreeNode
-from combupy.sync import Claim, Dataset, DesiredState, Edge, sync
+from combupy.sync import Claim, Dataset, DesiredState, Edge, RuleViolationError, Violation, sync
 from tests.testproject.models import (
     Commune,
     Country,
     GeoAdmin,
+    Machine,
     Province,
     Region,
     Site,
@@ -92,4 +93,49 @@ def test_the_tree_shows_nuble_split_out_of_biobio_on_2018_09_06() -> None:
         ("cl.commune.chillan", 3),
         ("cl.site.s", 4),
         ("cl.site.t", 4),
+    ]
+
+
+def test_an_edge_follows_its_hierarchys_rules_and_only_root_types_may_be_roots() -> None:
+    sync(chile())
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(
+                SAMPLE,
+                claims=[
+                    Claim("cl.commune.chillan", Commune, "Chillán"),
+                    Claim("cl.commune.pinto", Commune, "Pinto"),
+                ],
+                edges=[
+                    Edge(GeoAdmin, "cl.commune.chillan", "cl"),
+                    Edge(GeoAdmin, "cl.commune.pinto", None),
+                ],
+            )
+        )
+
+    assert error.value.violations == [
+        Violation(
+            "test.sample",
+            "cl.commune.chillan: geo_admin does not allow a commune under a country (cl)",
+        ),
+        Violation("test.sample", "cl.commune.pinto: geo_admin does not allow a commune as a root"),
+    ]
+
+
+def test_a_rule_that_names_a_type_holds_for_its_subtypes() -> None:
+    chillan = Claim("cl.commune.chillan", Commune, "Chillán")
+    machine = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")
+
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[chillan, machine],
+            edges=[Edge(GeoAdmin, "cl.machine.m1", "cl.commune.chillan", start="2015-03-01")],
+        )
+    )
+
+    edges = GeoAdmin.objects.as_of("2019-01-01").edges()
+    assert [(type(e.child), type(e.parent), e.dataset) for e in edges] == [
+        (Machine, Commune, "test.sample")
     ]

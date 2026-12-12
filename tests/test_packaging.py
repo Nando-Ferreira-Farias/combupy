@@ -29,7 +29,7 @@ def dist(tmp_path_factory: pytest.TempPathFactory) -> Path:
     assert uv, "building combupy needs uv"
     out = tmp_path_factory.mktemp("dist")
     result = subprocess.run(
-        [uv, "build", "--offline", f"--out-dir={out}", str(REPO)],
+        [uv, "build", f"--out-dir={out}", str(REPO)],
         capture_output=True,
         text=True,
         check=False,

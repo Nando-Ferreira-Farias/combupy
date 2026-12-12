@@ -48,11 +48,16 @@ class RegistryState:
         """This state with one dataset's facts replaced by `desired`."""
         return dataclasses.replace(self, datasets={**self.datasets, desired.dataset.key: desired})
 
-    def claims(self) -> Iterator[tuple[Dataset, Claim]]:
-        """Every dataset's claims, with their dataset."""
+    def facts[F](self, kind: type[F]) -> Iterator[tuple[Dataset, F]]:
+        """Every dataset's facts of the class `kind`, each with its dataset."""
         for state in self.datasets.values():
-            for claim in state.claims:
-                yield state.dataset, claim
+            for fact in state.facts():
+                if isinstance(fact, kind):
+                    yield state.dataset, fact
+
+    def claims(self) -> Iterator[tuple[Dataset, Claim]]:
+        """Every dataset's claims, each with its dataset."""
+        return self.facts(Claim)
 
     def entities(self) -> dict[str, ResolvedEntity]:
         """The entities the claims resolve to, by key."""

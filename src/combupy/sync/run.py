@@ -27,10 +27,10 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
         state, stored = store.load()
         normalized, violations = normalize(desired, registry.settings.TIME_ZONE)
         before = state.datasets.get(desired.dataset.key)
-        entries = diff(before.claims if before else (), normalized.claims)
+        entries = diff(before.facts() if before else (), normalized.facts())
         if no_delete:
-            entries, kept = keep_left_out(entries, normalized.claims)
-            normalized = dataclasses.replace(normalized, claims=(*kept, *normalized.claims))
+            entries, kept = keep_left_out(entries, normalized.facts())
+            normalized = normalized.with_facts([*kept, *normalized.facts()])
         result = state.replace(normalized)
         violations += check(result, registry.catalog, before=state)
         resolved = result.entities()
@@ -47,7 +47,7 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
         if dry_run:
             transaction.rollback()
             return plan
-        store.write(normalized, plan, stored, resolved)
+        store.write(normalized.dataset, plan, stored, resolved)
     return dataclasses.replace(plan, executed=True)
 
 

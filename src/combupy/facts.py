@@ -5,24 +5,26 @@ A desired state is written with references as keys and with instants as the user
 become UTC datetimes and entity types become codes, so the plan and the registry's state hold
 normalized facts of the same classes.
 
-Every fact class has the same shape, which the plan relies on:
+Every kind of fact has the shape of `Fact`, which sync relies on to normalize, plan and check
+facts of any kind alike.
 
-- `identity`: what the fact is about, so that two versions with the same identity are versions
-  of one fact;
-- `values`: what it says, compared to tell an unchanged version from a changed one;
-- `start` and `end`: its validity period (an entity's lifetime, for a claim), and `period`, the
-  same as a `Period` once the fact is normalized.
+To add a kind of fact (attribute versions, edges, relations, aliases):
 
-To add a kind of fact (attribute versions, edges, relations, aliases), add its class here with
-that shape, a field for it on `DesiredState`, and its normalization.
+1. write its class here, a frozen dataclass with the shape of `Fact`;
+2. give `DesiredState` a field for it, a sequence of that class with `metadata=facts_of(<class>)`;
+3. store it with a `FactTable` (see `combupy.sync.fact_table`);
+4. add its rules to `combupy.rules`.
+
+Normalizing, planning and `no_delete` then cover it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import dataclasses
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal, Protocol
 
 from combupy.models import EntityTypeMeta
 from combupy.periods import InstantLike, Period
@@ -46,6 +48,37 @@ class Dataset:
     description: str = ""
 
 
+class Fact(Protocol):
+    """What every kind of fact has: an identity, values, and a validity period."""
+
+    @property
+    def identity(self) -> tuple[object, ...]:
+        """What the fact is about: versions with the same identity are versions of one fact."""
+
+    @property
+    def values(self) -> tuple[object, ...]:
+        """What the fact says: it tells an unchanged version from a changed one."""
+
+    @property
+    def start(self) -> InstantLike | None:
+        """The start of the validity period, None for an open start."""
+
+    @property
+    def end(self) -> InstantLike | None:
+        """The end of the validity period, None for an open end."""
+
+    @property
+    def period(self) -> Period:
+        """The validity period, once the fact is normalized."""
+
+    @property
+    def subject(self) -> str:
+        """What a message about the fact names first, such as an entity's key."""
+
+    def normalized(self, start: datetime | None, end: datetime | None) -> Fact:
+        """The same fact from `start` to `end`, with its references in normalized form."""
+
+
 @dataclass(frozen=True)
 class Claim:
     """A dataset's statement that an entity exists, with the name and lifetime it gives it.
@@ -64,6 +97,10 @@ class Claim:
         return (self.key,)
 
     @property
+    def subject(self) -> str:
+        return self.key
+
+    @property
     def values(self) -> tuple[object, ...]:
         return (self.type_code, self.name)
 
@@ -78,9 +115,8 @@ class Claim:
 
     lifetime = period
 
-
-type Fact = Claim
-"""Any fact a dataset states."""
+    def normalized(self, start: datetime | None, end: datetime | None) -> Claim:
+        return Claim(self.key, self.type_code, self.name, start, end)
 
 
 def period(start: InstantLike | None, end: InstantLike | None) -> Period:
@@ -90,9 +126,39 @@ def period(start: InstantLike | None, end: InstantLike | None) -> Period:
     return Period(start, end)
 
 
+def facts_of(kind: type[Fact]) -> Mapping[str, type[Fact]]:
+    """The metadata of a `DesiredState` field that holds facts of the class `kind`."""
+    return {"facts": kind}
+
+
 @dataclass(frozen=True)
 class DesiredState:
     """Everything one dataset states, as it should stand in the registry."""
 
     dataset: Dataset
-    claims: Sequence[Claim] = field(default=())
+    claims: Sequence[Claim] = field(default=(), metadata=facts_of(Claim))
+
+    def facts(self) -> list[Fact]:
+        """Every fact the dataset states, kind by kind in the order of the fields."""
+        facts: list[Fact] = []
+        for name in _fields_of_facts().values():
+            facts.extend(getattr(self, name))
+        return facts
+
+    def with_facts(self, facts: Iterable[Fact]) -> DesiredState:
+        """The same dataset, stating exactly `facts`, each in its kind's field."""
+        fields = _fields_of_facts()
+        kinds: dict[str, list[Fact]] = {name: [] for name in fields.values()}
+        for fact in facts:
+            kinds[fields[type(fact)]].append(fact)
+        changes: dict[str, Any] = {name: tuple(kind) for name, kind in kinds.items()}
+        return dataclasses.replace(self, **changes)
+
+
+def _fields_of_facts() -> dict[type, str]:
+    """The name of the `DesiredState` field for each kind of fact, by the kind's class."""
+    return {
+        f.metadata["facts"]: f.name
+        for f in dataclasses.fields(DesiredState)
+        if "facts" in f.metadata
+    }

@@ -5,20 +5,28 @@ dataset has none. A dataset with an unknown kind or time zone is a violation. So
 period can't be read, or would be empty, and that fact is left out of the normalized state. Each
 kind of fact normalizes its own references (`Fact.normalized`): a claim's entity type becomes its
 code.
+
+An attribute version's values become the Python types of the catalog's attributes, read in the
+same time zone. A version of attributes the catalog doesn't declare, without a value its type
+requires, or with a value its type can't read is a violation, and is left out too.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import datetime
 
 from combupy import conf
-from combupy.facts import Dataset, DesiredState, Fact
+from combupy.catalog import Catalog
+from combupy.facts import AttributeVersion, Dataset, DesiredState, Fact
 from combupy.periods import InstantLike, Period, PeriodError, instant
 from combupy.rules import Violation
 from combupy.schema.tables import DATASET_KINDS
 
 
-def normalize(desired: DesiredState, time_zone: str) -> tuple[DesiredState, list[Violation]]:
+def normalize(
+    desired: DesiredState, time_zone: str, catalog: Catalog
+) -> tuple[DesiredState, list[Violation]]:
     """`desired` normalized, and the violations met on the way."""
     dataset = desired.dataset
     violations = [Violation(dataset.key, problem) for problem in _problems(dataset)]
@@ -31,8 +39,46 @@ def normalize(desired: DesiredState, time_zone: str) -> tuple[DesiredState, list
         except PeriodError as error:
             violations.append(Violation(dataset.key, f"{fact.subject}: {error}"))
             continue
-        facts.append(fact.normalized(start, end))
+        fact = fact.normalized(start, end)
+        if isinstance(fact, AttributeVersion):
+            fact, problems = _typed(fact, catalog, time_zone)
+            violations += [Violation(dataset.key, f"{fact.key}: {p}") for p in problems]
+            if problems:
+                continue
+        facts.append(fact)
     return desired.with_facts(facts), violations
+
+
+def _typed(
+    version: AttributeVersion, catalog: Catalog, time_zone: str
+) -> tuple[AttributeVersion, list[str]]:
+    """`version` with its values of its attributes' types, and what is wrong with it."""
+    code = version.type_code
+    entity_type = catalog.entity_types.get(code)
+    if entity_type is None:
+        return version, [f"there is no entity type {code}"]
+    if not entity_type.attributes:
+        return version, [f"the entity type {code} has no attributes"]
+    problems = [
+        f"{code} has no attribute {name}"
+        for name in version.attributes.keys() - entity_type.attributes.keys()
+    ]
+    missing = [
+        name
+        for name, attribute in entity_type.attributes.items()
+        if not attribute.null and name not in version.attributes
+    ]
+    if missing:
+        problems.append(f"its {code} version {version.period} needs {', '.join(missing)}")
+    values = {}
+    for name, value in version.attributes.items():
+        if name not in entity_type.attributes:
+            continue
+        try:
+            values[name] = entity_type.attributes[name].to_python(value, time_zone)
+        except ValueError as error:
+            problems.append(f"{name}: {error}")
+    return dataclasses.replace(version, attributes=values), problems
 
 
 def _problems(dataset: Dataset) -> list[str]:

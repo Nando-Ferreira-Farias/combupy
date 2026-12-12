@@ -19,9 +19,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, cast
 
 import sqlalchemy as sa
+from sqlalchemy.sql.selectable import LateralFromClause
 
 from combupy.periods import InstantLike, Period
 from combupy.registry import Registry, current
@@ -62,29 +64,68 @@ class QuerySet[E: EntityType]:
 
     def _fetch(self, registry: Registry) -> list[E]:
         catalog = registry.catalog
+        query, attributes = self._query(registry)
         with registry.engine.connect() as connection:
-            rows = connection.execute(self._query(registry)).all()
-        return [
-            cast(type[E], catalog.entity_types[row.code].declaration)(
-                id=row.id,
-                key=row.key,
-                name=row.name,
-                lifetime=Period.from_range(row.lifetime),
+            rows = connection.execute(query).all()
+        entities = []
+        for row in rows:
+            lineage = catalog.lineage(row.code)
+            values: tuple[object, ...] = tuple(row)[5:]
+            entities.append(
+                cast(type[E], catalog.entity_types[row.code].declaration)(
+                    id=row.id,
+                    key=row.key,
+                    name=row.name,
+                    lifetime=Period.from_range(row.lifetime),
+                    **{
+                        attribute: value
+                        for (table, attribute), value in zip(attributes, values, strict=True)
+                        if table in lineage
+                    },
+                )
             )
-            for row in rows
-        ]
+        return entities
 
-    def _query(self, registry: Registry) -> sa.Select[tuple[object, ...]]:
+    def _query(
+        self, registry: Registry
+    ) -> tuple[sa.Select[tuple[object, ...]], list[tuple[str, str]]]:
+        """The query, and the (table, attribute) of each column after the entity's own five."""
         t = registry.tables
+        catalog = registry.catalog
         code = self.entity_type._meta.code
         assert code is not None
-        return (
+        at = registry.instant(self.instant)
+        query = (
             sa.select(t.entity.c.id, t.entity.c.key, t.entity.c.name, t.entity.c.lifetime)
             .add_columns(t.entity_type.c.code)
             .join_from(t.entity, t.entity_type)
-            .where(t.entity_type.c.code.in_(registry.catalog.subtypes(code)))
-            .where(t.entity.c.lifetime.contains(registry.instant(self.instant)))
+            .where(t.entity_type.c.code.in_(catalog.subtypes(code)))
+            .where(t.entity.c.lifetime.contains(at))
             .order_by(t.entity.c.key.collate("C"))
+        )
+        attributes: list[tuple[str, str]] = []
+        for table_code in [*catalog.lineage(code)[:-1], *catalog.subtypes(code)]:
+            if table_code not in t.attributes:
+                continue
+            version = self._version_in_force(registry, table_code, at)
+            query = query.outerjoin(version, sa.true())
+            for name in catalog.entity_types[table_code].attributes:
+                query = query.add_columns(version.c[name])
+                attributes.append((table_code, name))
+        return query, attributes
+
+    @staticmethod
+    def _version_in_force(registry: Registry, code: str, at: datetime) -> LateralFromClause:
+        """The winning dataset's version of each entity's attributes of the type `code` at `at`."""
+        t = registry.tables
+        table = t.attributes[code]
+        return (
+            sa.select(*[table.c[name] for name in registry.catalog.entity_types[code].attributes])
+            .join_from(table, t.dataset)
+            .where(table.c.entity_id == t.entity.c.id, table.c.valid.contains(at))
+            .order_by(t.dataset.c.priority, t.dataset.c.key.collate("C"))
+            .limit(1)
+            .lateral(f"{code}_in_force")
         )
 
 

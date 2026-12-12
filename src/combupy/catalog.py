@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import ModuleType
+from typing import Any
 
-from combupy.models import EntityTypeMeta, is_declaration
+from combupy.models import Attribute, EntityTypeMeta, is_declaration
 
 
 class CatalogError(Exception):
@@ -38,6 +39,8 @@ class EntityTypeInfo:
     abstract: bool
     declaration: EntityTypeMeta
     """The class that declares it."""
+    attributes: Mapping[str, Attribute[Any]] = field(default_factory=dict)
+    """The attributes it declares itself, by name (not its parent type's): its table's columns."""
 
 
 class Catalog:
@@ -46,6 +49,23 @@ class Catalog:
     def __init__(self, entity_types: Iterable[EntityTypeInfo]) -> None:
         self.entity_types: Mapping[str, EntityTypeInfo] = {t.code: t for t in entity_types}
         """The entity types by code, each after its parent type."""
+
+    def lineage(self, code: str) -> list[str]:
+        """The codes of the entity type `code` and of every type above it, the root type first."""
+        codes: list[str] = []
+        parent: str | None = code
+        while parent is not None:
+            codes.insert(0, parent)
+            parent = self.entity_types[parent].parent
+        return codes
+
+    def attributes(self, code: str) -> dict[str, Attribute[Any]]:
+        """Every attribute an entity of the type `code` has, its parent types' included."""
+        return {
+            name: attribute
+            for ancestor in self.lineage(code)
+            for name, attribute in self.entity_types[ancestor].attributes.items()
+        }
 
     def subtypes(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type below it."""
@@ -133,6 +153,7 @@ class _Checker:
                     parent=parent,
                     abstract=meta.abstract,
                     declaration=cls,
+                    attributes={attribute.name: attribute for attribute in meta.attributes},
                 )
             )
         return entity_types

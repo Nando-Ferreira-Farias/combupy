@@ -2,20 +2,28 @@ from __future__ import annotations
 
 import os
 import sys
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
+from sqlalchemy.pool import NullPool
+from testcontainers.community.postgres import PostgresContainer
 
+from combupy.registry import teardown
 from tests.support import Project
+
+POSTGRES_IMAGE = "timescale/timescaledb-ha:pg17"
 
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Project]:
     """Run the test from an empty project directory, isolated from the host's configuration.
 
-    Settings modules and command modules that a test writes are imported by combupy, so the
-    modules and import path entries they add are removed afterwards.
+    Settings modules, models and command modules that a test writes are imported by combupy, so
+    the registry they set up is closed afterwards, and the import path entries and the modules of
+    the project directory are removed.
     """
     for name in list(os.environ):
         if name.startswith("COMBUPY_"):
@@ -23,8 +31,50 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Project
     monkeypatch.setenv("NO_COLOR", "1")  # Python 3.14's argparse colours help when forced to.
     monkeypatch.chdir(tmp_path)
     saved_path = list(sys.path)
-    saved_modules = set(sys.modules)
-    yield Project(tmp_path)
+    project = Project(tmp_path)
+    yield project
+    teardown()
     sys.path[:] = saved_path
-    for name in set(sys.modules) - saved_modules:
-        del sys.modules[name]
+    project.forget_modules()
+
+
+@pytest.fixture(scope="session")
+def postgres() -> Iterator[str]:
+    """The URL of a PostgreSQL database with TimescaleDB, in one container for the whole session.
+
+    Needs Docker.
+    """
+    with PostgresContainer(POSTGRES_IMAGE, driver="psycopg") as container:
+        yield container.get_connection_url()
+
+
+@pytest.fixture
+def database(project: Project, postgres: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """Give the test's project a clean registry schema of its own in the session's database, and
+    return the schema's name. The schema is dropped afterwards."""
+    schema = f"test_{uuid.uuid4().hex[:12]}"
+    monkeypatch.setenv("COMBUPY_DATABASE_URL", postgres)
+    monkeypatch.setenv("COMBUPY_REGISTRY_SCHEMA", schema)
+    yield schema
+    teardown()
+    engine = sa.create_engine(postgres, poolclass=NullPool)
+    with engine.begin() as connection:
+        connection.execute(sa.text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+
+
+@pytest.fixture
+def fresh_database(
+    project: Project, postgres: str, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Give the test's project a database of its own in the session's container, which nothing
+    has touched: no registry schema and no extensions beyond the server's defaults."""
+    name = f"fresh_{uuid.uuid4().hex[:12]}"
+    admin = sa.create_engine(postgres, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(sa.text(f'CREATE DATABASE "{name}"'))
+    url = sa.make_url(postgres).set(database=name)
+    monkeypatch.setenv("COMBUPY_DATABASE_URL", url.render_as_string(hide_password=False))
+    yield
+    teardown()
+    with admin.connect() as connection:
+        connection.execute(sa.text(f'DROP DATABASE "{name}" WITH (FORCE)'))

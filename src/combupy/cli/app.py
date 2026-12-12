@@ -10,20 +10,22 @@ from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 
+from combupy.catalog import CatalogError
 from combupy.cli import commands as builtin_commands
 from combupy.cli.base import USAGE_ERROR, BaseCommand, CommandError
 from combupy.conf import Settings, SettingsError, load_settings
+from combupy.registry import setup
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run `combupy` with the given arguments and return its exit code.
 
-    Exit codes: 0 for success, 1 for data or rule errors, 2 for usage errors (bad arguments, or
-    missing or invalid settings).
+    Exit codes: 0 for success, 1 for data or rule errors, 2 for usage errors (bad arguments,
+    missing or invalid settings, or catalog mistakes).
     """
     try:
         return run(argv)
-    except SettingsError as error:
+    except (SettingsError, CatalogError) as error:
         print(f"combupy: error: {error}", file=sys.stderr)
         return USAGE_ERROR
     except CommandError as error:
@@ -50,7 +52,7 @@ def run(argv: Sequence[str] | None) -> int:
     args = parser.parse_args(argv)
     command: BaseCommand = args.command
     if command.requires_models:
-        settings.import_models()
+        setup(settings)
     return command.handle(args, settings) or 0
 
 

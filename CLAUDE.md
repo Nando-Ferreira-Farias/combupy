@@ -1,3 +1,10 @@
+# combupy
+
+combupy is a Django-style Python framework (PyPI: `combupy`) for a temporal, multi-source entity registry on PostgreSQL, with time series on TimescaleDB.
+
+- **Feature behaviour:** the milestone's spec issue on GitHub is the source of truth, and each ticket points to its section.
+- **Tests, the database, or registry edge cases:** read `docs/agents/development.md`.
+
 ## Agent skills
 
 ### Issue tracker
@@ -10,4 +17,4 @@ Uses the five default triage labels: `needs-triage`, `needs-info`, `ready-for-ag
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Naming a domain concept, or changing an area an ADR covers: read `docs/agents/domain.md`. It is single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root.

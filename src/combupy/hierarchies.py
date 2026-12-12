@@ -33,7 +33,7 @@ from combupy.query import _as_of
 from combupy.registry import Registry, current
 
 if TYPE_CHECKING:
-    from combupy.models import EntityType, HierarchyMeta
+    from combupy.models import EntityType, Hierarchy
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ class TreeNode:
 class HierarchyManager:
     """`<Hierarchy>.objects`: reads of a hierarchy at an as-of instant."""
 
-    hierarchy: HierarchyMeta
+    hierarchy: type[Hierarchy]
     instant: InstantLike | None = None
     """None: the innermost `combupy.as_of`'s instant, or now, when a read runs."""
 

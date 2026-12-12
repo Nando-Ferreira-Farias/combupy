@@ -8,9 +8,12 @@ root, and test.sample states everything under it.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from combupy.hierarchies import TreeNode
+from combupy.models import Hierarchy
 from combupy.sync import Claim, Dataset, DesiredState, Edge, RuleViolationError, Violation, sync
 from tests.testproject.models import (
     Commune,
@@ -20,12 +23,15 @@ from tests.testproject.models import (
     Province,
     Region,
     Site,
+    SiteComposition,
 )
 
 pytestmark = pytest.mark.usefixtures("registry")
 
 CURATED = Dataset("cl.curated", kind="curated", timezone="America/Santiago")
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
+
+OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
 
 SPLIT = "2018-09-06"
 
@@ -139,3 +145,65 @@ def test_a_rule_that_names_a_type_holds_for_its_subtypes() -> None:
     assert [(type(e.child), type(e.parent), e.dataset) for e in edges] == [
         (Machine, Commune, "test.sample")
     ]
+
+
+def parent_of(
+    key: str, instant: str, hierarchy: type[Hierarchy] = GeoAdmin
+) -> tuple[str | None, str]:
+    """The key of the parent readers see for the entity `key` at `instant`, and its dataset."""
+    for edge in hierarchy.objects.as_of(instant).edges():
+        if edge.child.key == key:
+            return (None if edge.parent is None else edge.parent.key), edge.dataset
+    raise AssertionError(f"{key} has no edge at {instant}")
+
+
+def site_s_in(dataset: Dataset, commune: str, start: str | None = None) -> DesiredState:
+    """`dataset` placing site S in `commune`."""
+    return DesiredState(
+        dataset,
+        claims=[Claim(commune, Commune, commune), Claim("cl.site.s", Site, "Site S")],
+        edges=[Edge(GeoAdmin, "cl.site.s", commune, start=start)],
+    )
+
+
+def test_each_childs_edge_comes_from_the_dataset_with_the_lowest_priority_number() -> None:
+    sync(site_s_in(SAMPLE, "cl.commune.chillan"))
+    other = site_s_in(OTHER, "cl.commune.pinto", start=SPLIT)
+    sync(other)
+    before = parent_of("cl.site.s", "2019-01-01")
+
+    sync(dataclasses.replace(other, dataset=dataclasses.replace(OTHER, priority=-1)))
+
+    assert before == ("cl.commune.chillan", "test.sample")
+    assert parent_of("cl.site.s", "2019-01-01") == ("cl.commune.pinto", "test.other")
+    assert parent_of("cl.site.s", "2018-01-01") == ("cl.commune.chillan", "test.sample")
+
+
+def test_between_datasets_of_equal_priority_the_key_that_sorts_first_by_code_point_wins() -> None:
+    sync(site_s_in(Dataset("test.b", kind="curated"), "cl.commune.chillan"))
+    sync(site_s_in(Dataset("test.a", kind="curated"), "cl.commune.pinto"))
+    a_over_b = parent_of("cl.site.s", "2019-01-01")
+
+    sync(site_s_in(Dataset("test.Z", kind="curated"), "cl.commune.coihueco"))
+
+    assert a_over_b == ("cl.commune.pinto", "test.a")
+    assert parent_of("cl.site.s", "2019-01-01") == ("cl.commune.coihueco", "test.Z")
+
+
+def test_a_winning_root_edge_makes_the_child_a_root_whatever_lower_ranked_datasets_say() -> None:
+    sites = [Claim("cl.site.s", Site, "Site S"), Claim("cl.site.t", Site, "Site T")]
+    sync(
+        DesiredState(
+            OTHER,
+            claims=sites,
+            edges=[
+                Edge(SiteComposition, "cl.site.s", None),
+                Edge(SiteComposition, "cl.site.t", "cl.site.s"),
+            ],
+        )
+    )
+    sync(DesiredState(SAMPLE, claims=sites, edges=[Edge(SiteComposition, "cl.site.t", None)]))
+
+    assert parent_of("cl.site.t", "2019-01-01", SiteComposition) == (None, "test.sample")
+    tree = SiteComposition.objects.as_of("2019-01-01").tree()
+    assert keys_and_depths(tree) == [("cl.site.s", 0), ("cl.site.t", 0)]

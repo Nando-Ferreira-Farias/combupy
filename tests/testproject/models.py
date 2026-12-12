@@ -63,10 +63,12 @@ class GeoAdmin(models.Hierarchy):
 
 
 class SiteComposition(models.Hierarchy):
+    """Sites are roots or sit within larger sites, and machines sit in sites."""
+
     class Meta:
         code = "site_composition"
         name = "Site composition"
-        rules = ((None, Site), (Site, Machine))
+        rules = ((None, Site), (Site, Site), (Site, Machine))
 
 
 class FacilitiesInCommunes(models.HierarchyRules):

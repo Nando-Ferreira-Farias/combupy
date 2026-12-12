@@ -179,7 +179,7 @@ class HierarchyMeta(type):
 class HierarchyManagerDescriptor:
     """Gives each hierarchy class its manager, `<Hierarchy>.objects`."""
 
-    def __get__(self, instance: Hierarchy | None, owner: HierarchyMeta) -> HierarchyManager:
+    def __get__(self, instance: Hierarchy | None, owner: type[Hierarchy]) -> HierarchyManager:
         from combupy.hierarchies import HierarchyManager
 
         if instance is not None:

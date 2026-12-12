@@ -1,0 +1,82 @@
+"""The plan: the inserts, closes and deletes that make a dataset's facts match its desired state.
+
+`diff` compares a dataset's current facts with its desired ones, version by version:
+
+- an identical version: nothing;
+- the same identity, start and values, and another end: a close (to an earlier end, a later end
+  or an open one);
+- anything else: a delete of the old version and an insert of the new one.
+
+It works on every kind of fact through their common shape (see `combupy.facts`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from combupy.facts import Fact
+from combupy.rules import Violation
+
+
+@dataclass(frozen=True)
+class Insert:
+    """A version to add."""
+
+    fact: Fact
+    op: Literal["insert"] = "insert"
+
+
+@dataclass(frozen=True)
+class Close:
+    """A version whose end moves to `end` (None: it reopens to an open end)."""
+
+    fact: Fact
+    end: datetime | None
+    op: Literal["close"] = "close"
+
+
+@dataclass(frozen=True)
+class Delete:
+    """A version to remove."""
+
+    fact: Fact
+    op: Literal["delete"] = "delete"
+
+
+type PlanEntry = Insert | Close | Delete
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What a sync of one dataset does, or would do."""
+
+    dataset: str
+    """The dataset's key."""
+    entries: tuple[PlanEntry, ...] = ()
+    """Deletes first, then closes, then inserts: the order they are executed in."""
+    created: tuple[str, ...] = ()
+    """The keys of the entities the sync creates."""
+    removed: tuple[str, ...] = ()
+    """The keys of the entities the sync removes, as their last claim goes."""
+    violations: tuple[Violation, ...] = ()
+    """The rules the sync would break. A sync with violations changes nothing."""
+    executed: bool = False
+    """Whether the plan was carried out."""
+
+
+def diff(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
+    """The entries that turn the `current` versions into the `desired` ones."""
+    remaining = {(fact.identity, fact.start, fact.values): fact for fact in current}
+    closes: list[PlanEntry] = []
+    inserts: list[PlanEntry] = []
+    for fact in desired:
+        old = remaining.pop((fact.identity, fact.start, fact.values), None)
+        if old is None:
+            inserts.append(Insert(fact))
+        elif old.end != fact.end:
+            closes.append(Close(old, fact.period.end))
+    deletes: list[PlanEntry] = [Delete(fact) for fact in remaining.values()]
+    return deletes + closes + inserts

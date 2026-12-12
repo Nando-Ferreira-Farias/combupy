@@ -30,7 +30,11 @@ class BaseCommand:
     """One line describing the command, shown by `combupy --help`."""
 
     requires_models: ClassVar[bool] = True
-    """Whether combupy imports the project's MODELS before the command runs."""
+    """Whether combupy loads the project's models before the command runs.
+
+    It imports the MODELS modules, checks the catalog and sets up the registry
+    (`combupy.setup`), so a command that does gets the registry from `combupy.registry.current()`.
+    """
 
     requires_settings: ClassVar[bool] = True
     """Whether the command needs the project's settings.

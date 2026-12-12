@@ -1,0 +1,140 @@
+"""The registry's tables, as SQLAlchemy metadata: the core tables and the catalog's own.
+
+`RegistryTables(catalog, schema)` builds them in one schema. Migrations build them with no schema
+(the migration environment puts the registry schema first on the search path), so that migration
+files never name the schema. Reads and writes build them in the registry schema.
+
+Every versioned fact table gets an exclusion constraint, made with `no_overlap`, that keeps one
+dataset's versions of a fact from overlapping (ADR-0002). Validity periods are never empty.
+
+To add the catalog's tables (attribute tables, relations, code tables), build them in
+`RegistryTables.__init__` from the catalog.
+"""
+
+from __future__ import annotations
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint
+
+from combupy.catalog import Catalog
+
+NAMING_CONVENTION = {
+    "pk": "pk_%(table_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+}
+
+DATASET_KINDS = ("curated", "source", "derived")
+
+
+def no_overlap(table: str, *keys: str, period: str = "valid") -> ExcludeConstraint:
+    """The exclusion constraint that keeps the versions of a fact, identified by the `keys`
+    columns, from overlapping in `period`. It needs the `btree_gist` extension."""
+    return ExcludeConstraint(
+        *[(key, "=") for key in keys], (period, "&&"), using="gist", name=f"ex_{table}"
+    )
+
+
+def not_empty(period: str) -> sa.CheckConstraint:
+    return sa.CheckConstraint(f"NOT isempty({period})", name=f"{period}_not_empty")
+
+
+class RegistryTables:
+    """The registry's tables in one schema (None: the first schema on the search path)."""
+
+    def __init__(self, catalog: Catalog, schema: str | None) -> None:
+        self.catalog = catalog
+        self.schema = schema
+        self.metadata = metadata = sa.MetaData(schema=schema, naming_convention=NAMING_CONVENTION)
+        metadata.info["catalog"] = catalog
+
+        self.dataset = sa.Table(
+            "dataset",
+            metadata,
+            sa.Column("id", sa.SmallInteger, sa.Identity(), primary_key=True),
+            sa.Column("key", sa.Text, nullable=False, unique=True),
+            sa.Column("kind", sa.Text, nullable=False),
+            sa.Column("priority", sa.SmallInteger, nullable=False, server_default="0"),
+            sa.Column("timezone", sa.Text),
+            sa.Column("description", sa.Text, nullable=False, server_default=""),
+            sa.CheckConstraint(
+                f"kind IN ({', '.join(repr(kind) for kind in DATASET_KINDS)})", name="kind"
+            ),
+        )
+        self.entity_type = sa.Table(
+            "entity_type",
+            metadata,
+            sa.Column("id", sa.Integer, sa.Identity(), primary_key=True),
+            sa.Column("code", sa.Text, nullable=False, unique=True),
+            sa.Column("name", sa.Text, nullable=False),
+            sa.Column("parent_id", sa.Integer, sa.ForeignKey("entity_type.id")),
+            sa.Column("is_abstract", sa.Boolean, nullable=False, server_default=sa.false()),
+        )
+        self.entity = sa.Table(
+            "entity",
+            metadata,
+            sa.Column("id", sa.BigInteger, sa.Identity(), primary_key=True),
+            sa.Column("type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False),
+            sa.Column("key", sa.Text, nullable=False, unique=True),
+            sa.Column("name", sa.Text, nullable=False),
+            sa.Column("lifetime", TSTZRANGE, nullable=False),
+            not_empty("lifetime"),
+        )
+        self.entity_claim = sa.Table(
+            "entity_claim",
+            metadata,
+            sa.Column("entity_id", sa.BigInteger, sa.ForeignKey("entity.id"), primary_key=True),
+            sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), primary_key=True),
+            sa.Column("name", sa.Text, nullable=False),
+            sa.Column("lifetime", TSTZRANGE, nullable=False),
+            not_empty("lifetime"),
+        )
+        self.hierarchy = sa.Table(
+            "hierarchy",
+            metadata,
+            sa.Column("id", sa.Integer, sa.Identity(), primary_key=True),
+            sa.Column("code", sa.Text, nullable=False, unique=True),
+            sa.Column("name", sa.Text, nullable=False),
+            sa.Column("description", sa.Text, nullable=False, server_default=""),
+        )
+        self.hierarchy_rule = sa.Table(
+            "hierarchy_rule",
+            metadata,
+            sa.Column("id", sa.Integer, sa.Identity(), primary_key=True),
+            sa.Column("hierarchy_id", sa.Integer, sa.ForeignKey("hierarchy.id"), nullable=False),
+            sa.Column("parent_type_id", sa.Integer, sa.ForeignKey("entity_type.id")),
+            sa.Column(
+                "child_type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False
+            ),
+            sa.UniqueConstraint(
+                "hierarchy_id",
+                "parent_type_id",
+                "child_type_id",
+                postgresql_nulls_not_distinct=True,
+            ),
+        )
+        self.hierarchy_edge = sa.Table(
+            "hierarchy_edge",
+            metadata,
+            sa.Column("hierarchy_id", sa.Integer, sa.ForeignKey("hierarchy.id"), nullable=False),
+            sa.Column("child_id", sa.BigInteger, sa.ForeignKey("entity.id"), nullable=False),
+            sa.Column("parent_id", sa.BigInteger, sa.ForeignKey("entity.id")),
+            sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), nullable=False),
+            sa.Column("valid", TSTZRANGE, nullable=False),
+            sa.CheckConstraint("parent_id <> child_id", name="not_own_parent"),
+            not_empty("valid"),
+            no_overlap("hierarchy_edge", "hierarchy_id", "child_id", "dataset_id"),
+        )
+        self.entity_alias = sa.Table(
+            "entity_alias",
+            metadata,
+            sa.Column("scheme", sa.Text, nullable=False),
+            sa.Column("code", sa.Text, nullable=False),
+            sa.Column("valid", TSTZRANGE, nullable=False),
+            sa.Column("entity_id", sa.BigInteger, sa.ForeignKey("entity.id"), nullable=False),
+            sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), nullable=False),
+            not_empty("valid"),
+            no_overlap("entity_alias", "scheme", "code"),
+        )

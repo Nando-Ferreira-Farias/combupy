@@ -1,20 +1,27 @@
 """The database side of a sync: locking, loading the registry's state, and writing a plan.
 
-Everything here runs on the sync's connection, inside its one transaction.
+Everything here runs on the sync's connection, inside its one transaction. The store keeps the
+dataset and entity rows itself, and each kind of fact's rows through its `FactTable`.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
-from combupy.facts import Claim, Dataset, DesiredState
+from combupy.facts import Dataset, DesiredState, Fact
 from combupy.periods import Period
 from combupy.schema.tables import RegistryTables
 from combupy.state import RegistryState, ResolvedEntity
+from combupy.sync.claims import ClaimTable
+from combupy.sync.fact_table import FactTable, Ids
 from combupy.sync.plan import Close, Delete, Insert, Plan
+
+FACT_TABLES: list[type[FactTable[Any]]] = [ClaimTable]
+"""Where each kind of fact is stored."""
 
 
 @dataclass(frozen=True)
@@ -31,6 +38,7 @@ class Store:
     def __init__(self, connection: sa.Connection, tables: RegistryTables) -> None:
         self.connection = connection
         self.tables = tables
+        self.fact_tables = {kind.fact: kind(connection, tables) for kind in FACT_TABLES}
 
     def lock(self) -> None:
         """Wait for other syncs of this registry to finish, until this transaction ends.
@@ -57,30 +65,12 @@ class Store:
                 )
             )
         }
-        claims: dict[str, list[Claim]] = {key: [] for key in datasets}
-        query = (
-            sa.select(
-                t.dataset.c.key.label("dataset"),
-                t.entity.c.key,
-                t.entity_type.c.code,
-                t.entity_claim.c.name,
-                t.entity_claim.c.lifetime,
-            )
-            .join_from(t.entity_claim, t.dataset)
-            .join(t.entity)
-            .join(t.entity_type)
-            .order_by(t.entity.c.key)
-        )
-        for row in self.connection.execute(query):
-            lifetime = Period.from_range(row.lifetime)
-            claims[row.dataset].append(
-                Claim(row.key, row.code, row.name, lifetime.start, lifetime.end)
-            )
+        facts: dict[str, list[Fact]] = {key: [] for key in datasets}
+        for table in self.fact_tables.values():
+            for dataset, fact in table.load():
+                facts[dataset].append(fact)
         state = RegistryState(
-            {
-                key: DesiredState(desired.dataset, tuple(claims[key]))
-                for key, desired in datasets.items()
-            }
+            {key: desired.with_facts(facts[key]) for key, desired in datasets.items()}
         )
         entities = {
             row.key: StoredEntity(
@@ -101,24 +91,24 @@ class Store:
 
     def write(
         self,
-        desired: DesiredState,
+        dataset: Dataset,
         plan: Plan,
         before: dict[str, StoredEntity],
         after: dict[str, ResolvedEntity],
     ) -> None:
         """Carry out `plan`, and store the entities as they now resolve."""
         t = self.tables
-        dataset_id = self._save_dataset(desired.dataset)
+        dataset_id = self._save_dataset(dataset)
         type_ids = {
             code: id
             for code, id in self.connection.execute(
                 sa.select(t.entity_type.c.code, t.entity_type.c.id)
             )
         }
-        ids = {key: stored.id for key, stored in before.items()}
+        entity_ids = {key: stored.id for key, stored in before.items()}
         for key in plan.created:
             entity = after[key]
-            ids[key] = self.connection.execute(
+            entity_ids[key] = self.connection.execute(
                 sa.insert(t.entity)
                 .values(
                     type_id=type_ids[entity.type],
@@ -129,33 +119,22 @@ class Store:
                 .returning(t.entity.c.id)
             ).scalar_one()
 
-        claim = t.entity_claim.c
+        ids = Ids(dataset_id, entity_ids)
         for entry in plan.entries:
-            assert isinstance(entry.fact, Claim)
-            this = sa.and_(claim.entity_id == ids[entry.fact.key], claim.dataset_id == dataset_id)
+            table = self.fact_tables[type(entry.fact)]
             match entry:
-                case Delete():
-                    self.connection.execute(sa.delete(t.entity_claim).where(this))
+                case Delete(fact=fact):
+                    table.delete(fact, ids)
                 case Close(fact=fact, end=end):
-                    lifetime = Period(fact.lifetime.start, end)
-                    self.connection.execute(
-                        sa.update(t.entity_claim).where(this).values(lifetime=lifetime.to_range())
-                    )
+                    table.close(fact, end, ids)
                 case Insert(fact=fact):
-                    self.connection.execute(
-                        sa.insert(t.entity_claim).values(
-                            entity_id=ids[fact.key],
-                            dataset_id=dataset_id,
-                            name=fact.name,
-                            lifetime=fact.lifetime.to_range(),
-                        )
-                    )
+                    table.insert(fact, ids)
 
         for key, entity in after.items():
             if key in before and before[key].resolved != entity:
                 self.connection.execute(
                     sa.update(t.entity)
-                    .where(t.entity.c.id == ids[key])
+                    .where(t.entity.c.id == entity_ids[key])
                     .values(
                         type_id=type_ids[entity.type],
                         name=entity.name,
@@ -163,7 +142,7 @@ class Store:
                     )
                 )
         for key in plan.removed:
-            self.connection.execute(sa.delete(t.entity).where(t.entity.c.id == ids[key]))
+            self.connection.execute(sa.delete(t.entity).where(t.entity.c.id == entity_ids[key]))
 
     def _save_dataset(self, dataset: Dataset) -> int:
         t = self.tables.dataset

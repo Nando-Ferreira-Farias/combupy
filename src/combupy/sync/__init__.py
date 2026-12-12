@@ -7,12 +7,16 @@
 A sync takes a lock that serializes syncs of the registry (reads carry on), loads the registry's
 state, plans the dataset's inserts, closes and deletes (`combupy.sync.plan`), resolves the
 entities as the plan would leave them, and checks the rules on that state. With no violation, it
-writes the plan and the resolved entities, all in one transaction.
+writes the plan and the resolved entities, all in one transaction. The plan also lists the
+entities created and removed, and a change of the dataset's priority.
+
+A dataset owns exactly the facts it states: syncing an empty desired state removes them all. With
+`no_delete`, the facts the desired state leaves out stay instead.
 """
 
 from combupy.facts import Claim, Dataset, DesiredState
 from combupy.rules import RuleViolationError, Violation
-from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry
+from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
 from combupy.sync.run import sync
 
 __all__ = [
@@ -24,6 +28,7 @@ __all__ = [
     "Insert",
     "Plan",
     "PlanEntry",
+    "PriorityChange",
     "RuleViolationError",
     "Violation",
     "sync",

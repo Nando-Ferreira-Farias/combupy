@@ -3,18 +3,31 @@
 The story is Ñuble's split out of Biobío, which made it Chile's 16th region on 2018-09-06 (a
 local day in America/Santiago). The commune of Chillán moved that day from the old Ñuble province
 of Biobío to the new Diguillín province of Ñuble. cl.curated places the country, Chile, as the
-root, and test.sample states everything under it.
+root, and test.sample states everything under it. test.other (priority 100) disagrees with it.
 """
 
 from __future__ import annotations
 
 import dataclasses
+from datetime import UTC, datetime
 
 import pytest
 
+import combupy
 from combupy.hierarchies import TreeNode
 from combupy.models import Hierarchy
-from combupy.sync import Claim, Dataset, DesiredState, Edge, RuleViolationError, Violation, sync
+from combupy.sync import (
+    Claim,
+    Close,
+    Dataset,
+    Delete,
+    DesiredState,
+    Edge,
+    Insert,
+    RuleViolationError,
+    Violation,
+    sync,
+)
 from tests.testproject.models import (
     Commune,
     Country,
@@ -30,10 +43,11 @@ pytestmark = pytest.mark.usefixtures("registry")
 
 CURATED = Dataset("cl.curated", kind="curated", timezone="America/Santiago")
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
-
 OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
 
 SPLIT = "2018-09-06"
+SEPTEMBER_6_IN_CHILE = datetime(2018, 9, 6, 3, tzinfo=UTC)
+JANUARY_1_2019_IN_CHILE = datetime(2019, 1, 1, 3, tzinfo=UTC)
 
 
 def chile() -> DesiredState:
@@ -72,6 +86,16 @@ def keys_and_depths(nodes: list[TreeNode]) -> list[tuple[str, int]]:
     return [(node.entity.key, node.depth) for node in nodes]
 
 
+def parent_of(
+    key: str, instant: str, hierarchy: type[Hierarchy] = GeoAdmin
+) -> tuple[str | None, str]:
+    """The key of the parent readers see for the entity `key` at `instant`, and its dataset."""
+    for edge in hierarchy.objects.as_of(instant).edges():
+        if edge.child.key == key:
+            return (None if edge.parent is None else edge.parent.key), edge.dataset
+    raise AssertionError(f"{key} has no edge at {instant}")
+
+
 def test_the_tree_shows_nuble_split_out_of_biobio_on_2018_09_06() -> None:
     sync(chile())
     sync(the_split())
@@ -99,6 +123,20 @@ def test_the_tree_shows_nuble_split_out_of_biobio_on_2018_09_06() -> None:
         ("cl.commune.chillan", 3),
         ("cl.site.s", 4),
         ("cl.site.t", 4),
+    ]
+
+
+def test_chillan_changes_province_at_local_midnight_in_chile() -> None:
+    sync(chile())
+    sync(the_split())
+
+    assert [
+        parent_of("cl.commune.chillan", instant)
+        for instant in ("2018-09-05T23:59-03:00", "2018-09-06T00:00-03:00", "2018-09-06T00:00Z")
+    ] == [
+        ("cl.province.nuble", "test.sample"),
+        ("cl.province.diguillin", "test.sample"),
+        ("cl.province.nuble", "test.sample"),
     ]
 
 
@@ -145,16 +183,6 @@ def test_a_rule_that_names_a_type_holds_for_its_subtypes() -> None:
     assert [(type(e.child), type(e.parent), e.dataset) for e in edges] == [
         (Machine, Commune, "test.sample")
     ]
-
-
-def parent_of(
-    key: str, instant: str, hierarchy: type[Hierarchy] = GeoAdmin
-) -> tuple[str | None, str]:
-    """The key of the parent readers see for the entity `key` at `instant`, and its dataset."""
-    for edge in hierarchy.objects.as_of(instant).edges():
-        if edge.child.key == key:
-            return (None if edge.parent is None else edge.parent.key), edge.dataset
-    raise AssertionError(f"{key} has no edge at {instant}")
 
 
 def site_s_in(dataset: Dataset, commune: str, start: str | None = None) -> DesiredState:
@@ -263,3 +291,120 @@ def test_an_edge_names_claimed_entities_and_lies_within_their_lifetimes() -> Non
         " [2018-09-06T03:00:00+00:00, ∞) of its parent cl.region.nuble",
         "test.sample: cl.site.s: it can't be its own parent in site_composition",
     ]
+
+
+def test_moving_only_an_edges_end_plans_a_close_and_any_other_change_a_delete_and_an_insert() -> (
+    None
+):
+    provinces = [
+        Claim("cl.commune.chillan", Commune, "Chillán"),
+        Claim("cl.province.nuble", Province, "Ñuble"),
+        Claim("cl.province.diguillin", Province, "Diguillín"),
+    ]
+    nuble = Edge(GeoAdmin, "cl.commune.chillan", "cl.province.nuble")
+    sync(DesiredState(SAMPLE, claims=provinces, edges=[nuble]))
+
+    split = sync(
+        DesiredState(
+            SAMPLE,
+            claims=provinces,
+            edges=[
+                dataclasses.replace(nuble, end=SPLIT),
+                Edge(GeoAdmin, "cl.commune.chillan", "cl.province.diguillin", start=SPLIT),
+            ],
+        )
+    )
+    later = sync(
+        DesiredState(
+            SAMPLE,
+            claims=provinces,
+            edges=[
+                dataclasses.replace(nuble, end=SPLIT),
+                Edge(GeoAdmin, "cl.commune.chillan", "cl.province.diguillin", start="2019-01-01"),
+            ],
+        )
+    )
+
+    assert split.entries == (
+        Close(Edge("geo_admin", "cl.commune.chillan", "cl.province.nuble"), SEPTEMBER_6_IN_CHILE),
+        Insert(
+            Edge("geo_admin", "cl.commune.chillan", "cl.province.diguillin", SEPTEMBER_6_IN_CHILE)
+        ),
+    )
+    assert later.entries == (
+        Delete(
+            Edge("geo_admin", "cl.commune.chillan", "cl.province.diguillin", SEPTEMBER_6_IN_CHILE)
+        ),
+        Insert(
+            Edge(
+                "geo_admin", "cl.commune.chillan", "cl.province.diguillin", JANUARY_1_2019_IN_CHILE
+            )
+        ),
+    )
+    assert [parent_of("cl.commune.chillan", day) for day in ("2018-06-01", "2019-06-01")] == [
+        ("cl.province.nuble", "test.sample"),
+        ("cl.province.diguillin", "test.sample"),
+    ]
+
+
+def test_a_tree_from_an_entity_holds_it_and_everything_under_it_with_paths_from_it() -> None:
+    sync(chile())
+    sync(the_split())
+
+    tree = GeoAdmin.objects.as_of("2019-01-01").tree("cl.region.nuble")
+
+    assert [
+        (node.entity.key, node.depth, node.parent and node.parent.key, [e.key for e in node.path])
+        for node in tree
+    ] == [
+        ("cl.region.nuble", 0, "cl", ["cl.region.nuble"]),
+        (
+            "cl.province.diguillin",
+            1,
+            "cl.region.nuble",
+            ["cl.region.nuble", "cl.province.diguillin"],
+        ),
+        (
+            "cl.commune.chillan",
+            2,
+            "cl.province.diguillin",
+            ["cl.region.nuble", "cl.province.diguillin", "cl.commune.chillan"],
+        ),
+        (
+            "cl.site.s",
+            3,
+            "cl.commune.chillan",
+            ["cl.region.nuble", "cl.province.diguillin", "cl.commune.chillan", "cl.site.s"],
+        ),
+        (
+            "cl.site.t",
+            3,
+            "cl.commune.chillan",
+            ["cl.region.nuble", "cl.province.diguillin", "cl.commune.chillan", "cl.site.t"],
+        ),
+    ]
+
+
+def test_a_tree_from_an_entity_needs_something_to_place_it_but_not_an_edge_of_its_own() -> None:
+    sync(DesiredState(CURATED, claims=[Claim("cl", Country, "Chile")]))
+    sync(the_split())
+
+    with combupy.as_of("2019-01-01"):
+        chile_itself = next(iter(Country.objects.all()))
+        from_roots = GeoAdmin.objects.tree()
+        from_chile = GeoAdmin.objects.tree(chile_itself)
+        from_nuble_among_sites = SiteComposition.objects.tree("cl.region.nuble")
+
+    assert from_roots == []
+    assert keys_and_depths(from_chile)[:3] == [
+        ("cl", 0),
+        ("cl.region.biobio", 1),
+        ("cl.region.nuble", 1),
+    ]
+    assert from_chile[0].parent is None
+    assert from_nuble_among_sites == []
+
+
+def test_a_tree_from_a_key_that_names_no_entity_is_an_error() -> None:
+    with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
+        GeoAdmin.objects.tree("cl.nowhere")

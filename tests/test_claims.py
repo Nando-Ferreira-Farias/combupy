@@ -63,6 +63,21 @@ def test_an_entity_resolves_again_as_claims_go_and_is_removed_with_its_last_clai
     assert list(Site.objects.all()) == []
 
 
+def test_an_entity_keeps_its_id_while_its_claims_change() -> None:
+    sync(DesiredState(OTHER, claims=[Claim("cl.site.s", Site, "S solar park", "2014-06-01")]))
+    ids = [site.id for site in Site.objects.all()]
+
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.site.s", Site, "Site S", "2015-03-01")]))
+    ids += [site.id for site in Site.objects.all()]
+    sync(DesiredState(OTHER, claims=[Claim("cl.site.s", Site, "S solar park", "2012-01-01")]))
+    ids += [site.id for site in Site.objects.all()]
+    sync(DesiredState(OTHER))
+    ids += [site.id for site in Site.objects.all()]
+
+    assert len(ids) == 4
+    assert len(set(ids)) == 1
+
+
 def test_a_claim_of_an_existing_key_as_another_entity_type_is_refused() -> None:
     sync(DesiredState(SAMPLE, claims=[Claim("cl.site.t", Site, "Site T")]))
 

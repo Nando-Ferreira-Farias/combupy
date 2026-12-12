@@ -61,6 +61,18 @@ class Period:
     def __str__(self) -> str:
         return f"[{_format(self.start, '-∞')}, {_format(self.end, '∞')})"
 
+    def contains(self, other: Period) -> bool:
+        """Whether `other` lies within this period."""
+        after_start = self.start is None or (other.start is not None and other.start >= self.start)
+        before_end = self.end is None or (other.end is not None and other.end <= self.end)
+        return after_start and before_end
+
+    def overlaps(self, other: Period) -> bool:
+        """Whether the two periods share an instant."""
+        return (self.start is None or other.end is None or self.start < other.end) and (
+            other.start is None or self.end is None or other.start < self.end
+        )
+
     @classmethod
     def span(cls, periods: list[Period]) -> Period:
         """The period from the earliest start to the latest end of `periods` (gaps included)."""

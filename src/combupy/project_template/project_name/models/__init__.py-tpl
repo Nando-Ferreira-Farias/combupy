@@ -1,0 +1,2 @@
+"""The catalog of {{ project_name }}: its entity types, attributes, relations, code tables,
+hierarchies and hierarchy rules, declared as classes."""

@@ -13,4 +13,9 @@ uv pip install --python "$work/venv/bin/python" "$work"/dist/*.whl
 
 cd "$work"
 "$work/venv/bin/combupy" --help
+"$work/venv/bin/combupy" startproject demo
+# The template's empty folders reach the wheel only through their placeholder files.
+test -d demo/migrations && test -d demo/data
+cd demo
+"$work/venv/bin/combupy" --help
 echo "Wheel smoke test passed."

@@ -6,8 +6,10 @@ its capacity. Plain dates are local days in America/Santiago.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import cast
 
 import pytest
 import sqlalchemy as sa
@@ -35,6 +37,7 @@ CURATED = Dataset("cl.curated", kind="curated", timezone="America/Santiago")
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
 
 MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
+JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
 
 
@@ -166,12 +169,18 @@ def test_any_other_change_to_a_version_plans_a_delete_and_an_insert() -> None:
         DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "reserve", "2016-01-01")])
     )
 
-    assert [type(entry) for entry in changed_value.entries] == [Delete, Insert]
-    assert [type(entry) for entry in changed_start.entries] == [Delete, Insert]
-    assert [entry.fact.attributes["status"] for entry in changed_value.entries] == [
-        "operating",
-        "reserve",
-    ]
+    def stored(status: str, start: datetime) -> AttributeVersion:
+        values = {"capacity_mw": Decimal(100), "status": status}
+        return AttributeVersion("cl.site.s", "site", values, start)
+
+    assert changed_value.entries == (
+        Delete(stored("operating", MARCH_1_2015_IN_CHILE)),
+        Insert(stored("reserve", MARCH_1_2015_IN_CHILE)),
+    )
+    assert changed_start.entries == (
+        Delete(stored("reserve", MARCH_1_2015_IN_CHILE)),
+        Insert(stored("reserve", JANUARY_1_2016_IN_CHILE)),
+    )
     assert site_s_as_of("2015-06-01") == (None, None)
     assert site_s_as_of("2016-06-01") == (Decimal(100), "reserve")
 
@@ -386,7 +395,7 @@ def test_a_parent_types_read_gives_each_entity_the_attributes_of_its_own_type() 
 
     facilities = Facility.objects.as_of("2016-01-01")
 
-    assert [(type(f), f.key, f.status) for f in facilities] == [
+    assert [(type(f), f.key, cast(Machine | Site, f).status) for f in facilities] == [
         (Machine, "cl.machine.m1", "reserve"),
         (Site, "cl.site.s", "operating"),
     ]
@@ -394,3 +403,75 @@ def test_a_parent_types_read_gives_each_entity_the_attributes_of_its_own_type() 
         2,
         "not a machine attribute",
     ]
+
+
+@pytest.fixture
+def machines(registry: Registry) -> None:
+    """Three machines in 2020: m1 (100 MW, operating), m2 (50 MW, reserve), m3 (no capacity)."""
+
+    def machine(number: int, capacity_mw: int | None, status: str) -> AttributeVersion:
+        capacity = None if capacity_mw is None else Decimal(capacity_mw)
+        values = {"capacity_mw": capacity, "status": status}
+        return AttributeVersion(f"cl.machine.m{number}", Machine, values, start="2015-03-01")
+
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[
+                Claim(f"cl.machine.m{n}", Machine, f"Machine {n}", start="2015-03-01")
+                for n in (1, 2, 3)
+            ],
+            attributes=[
+                machine(1, 100, "operating"),
+                machine(2, 50, "reserve"),
+                machine(3, None, "operating"),
+            ],
+        )
+    )
+
+
+@pytest.mark.usefixtures("machines")
+def test_a_queryset_filters_by_attributes() -> None:
+    in_2020 = Machine.objects.as_of("2020-01-01")
+
+    def keys(machines: Iterable[Machine]) -> list[str]:
+        return [machine.key.removeprefix("cl.machine.") for machine in machines]
+
+    assert keys(in_2020.filter(status="operating")) == ["m1", "m3"]
+    assert keys(in_2020.filter(status="operating", capacity_mw__gte=60)) == ["m1"]
+    assert keys(in_2020.filter(capacity_mw__lt="60")) == ["m2"]
+    assert keys(in_2020.filter(capacity_mw__isnull=True)) == ["m3"]
+    assert keys(in_2020.filter(status__in=["reserve", "retired"])) == ["m2"]
+    assert keys(in_2020.filter(capacity_mw__gt=60).filter(name="Machine 2")) == []
+    assert keys(Machine.objects.as_of("2014-01-01").filter(status="operating")) == []
+
+
+@pytest.mark.usefixtures("machines")
+def test_a_queryset_orders_by_attributes_with_missing_values_last() -> None:
+    in_2020 = Machine.objects.as_of("2020-01-01")
+
+    assert [m.key for m in in_2020.order_by("capacity_mw")] == [
+        "cl.machine.m2",
+        "cl.machine.m1",
+        "cl.machine.m3",
+    ]
+    assert [m.key for m in in_2020.order_by("status", "-capacity_mw")] == [
+        "cl.machine.m1",
+        "cl.machine.m3",
+        "cl.machine.m2",
+    ]
+
+
+@pytest.mark.usefixtures("machines")
+def test_get_fetches_one_entity_by_key_or_id() -> None:
+    m2 = Machine.objects.get(key="cl.machine.m2")
+
+    assert Machine.objects.as_of("2020-01-01").get(id=m2.id).status == "reserve"
+    with pytest.raises(
+        Machine.DoesNotExist, match=r"no machine entity matches key='cl\.machine\.m9'"
+    ):
+        Machine.objects.get(key="cl.machine.m9")
+    with pytest.raises(
+        Machine.MultipleEntitiesReturned, match="2 machine entities match status='operating'"
+    ):
+        Machine.objects.get(status="operating")

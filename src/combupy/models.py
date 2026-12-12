@@ -235,6 +235,14 @@ class Timestamp(Attribute[datetime]):
         return None
 
 
+class DoesNotExist(LookupError):
+    """A `get` found no entity. Also reached as `<EntityType>.DoesNotExist`."""
+
+
+class MultipleEntitiesReturned(LookupError):
+    """A `get` found several entities. Also reached as `<EntityType>.MultipleEntitiesReturned`."""
+
+
 class ManagerDescriptor:
     """Gives each entity type class its manager, `<EntityType>.objects`."""
 
@@ -253,6 +261,8 @@ class EntityType(metaclass=EntityTypeMeta):
     """
 
     objects = ManagerDescriptor()
+    DoesNotExist = DoesNotExist
+    MultipleEntitiesReturned = MultipleEntitiesReturned
 
     id: int
     """The entity's id, which never changes."""

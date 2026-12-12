@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import dataclasses
 
-from combupy.facts import DesiredState
+from combupy.facts import Dataset, DesiredState
 from combupy.registry import current
 from combupy.rules import RuleViolationError, check
 from combupy.sync.normalize import normalize
-from combupy.sync.plan import Plan, diff
+from combupy.sync.plan import Plan, PriorityChange, diff
 from combupy.sync.store import Store
 
 
@@ -27,13 +27,14 @@ def sync(desired: DesiredState, *, dry_run: bool = False) -> Plan:
         normalized, violations = normalize(desired, registry.settings.TIME_ZONE)
         before = state.datasets.get(desired.dataset.key)
         result = state.replace(normalized)
-        violations += check(result, registry.catalog)
+        violations += check(result, registry.catalog, before=state)
         resolved = result.entities()
         plan = Plan(
             dataset=desired.dataset.key,
             entries=tuple(diff(before.claims if before else (), normalized.claims)),
             created=tuple(sorted(resolved.keys() - stored.keys())),
             removed=tuple(sorted(stored.keys() - resolved.keys())),
+            priority_change=_priority_change(before.dataset if before else None, desired.dataset),
             violations=tuple(violations),
         )
         if violations and not dry_run:
@@ -43,3 +44,9 @@ def sync(desired: DesiredState, *, dry_run: bool = False) -> Plan:
             return plan
         store.write(normalized, plan, stored, resolved)
     return dataclasses.replace(plan, executed=True)
+
+
+def _priority_change(before: Dataset | None, after: Dataset) -> PriorityChange | None:
+    if before is None or before.priority == after.priority:
+        return None
+    return PriorityChange(before.priority, after.priority)

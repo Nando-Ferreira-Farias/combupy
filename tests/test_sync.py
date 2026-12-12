@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, datetime
 
 import pytest
@@ -16,6 +17,7 @@ from combupy.sync import (
     DesiredState,
     Insert,
     Plan,
+    PriorityChange,
     RuleViolationError,
     Violation,
     sync,
@@ -99,6 +101,15 @@ def test_a_claim_left_out_of_the_desired_state_is_deleted_and_its_entity_removed
     assert plan.entries == (Delete(Claim("cl.region.nuble", "region", "Ñuble")),)
     assert plan.removed == ("cl.region.nuble",)
     assert [area.key for area in AdminArea.objects.all()] == ["cl"]
+
+
+def test_a_change_of_the_datasets_priority_appears_in_the_plan() -> None:
+    desired = DesiredState(SAMPLE, claims=[Claim("cl", Country, "Chile")])
+    sync(desired)
+
+    plan = sync(dataclasses.replace(desired, dataset=dataclasses.replace(SAMPLE, priority=5)))
+
+    assert plan == Plan(dataset="test.sample", priority_change=PriorityChange(0, 5), executed=True)
 
 
 def test_claiming_an_entity_as_an_abstract_type_is_a_violation_and_changes_nothing() -> None:

@@ -50,6 +50,14 @@ type PlanEntry = Insert | Close | Delete
 
 
 @dataclass(frozen=True)
+class PriorityChange:
+    """A dataset's priority moving from `old` to `new`, which may change what readers see."""
+
+    old: int
+    new: int
+
+
+@dataclass(frozen=True)
 class Plan:
     """What a sync of one dataset does, or would do."""
 
@@ -61,6 +69,8 @@ class Plan:
     """The keys of the entities the sync creates."""
     removed: tuple[str, ...] = ()
     """The keys of the entities the sync removes, as their last claim goes."""
+    priority_change: PriorityChange | None = None
+    """The change of the dataset's priority, if the sync changes it."""
     violations: tuple[Violation, ...] = ()
     """The rules the sync would break. A sync with violations changes nothing."""
     executed: bool = False

@@ -12,7 +12,7 @@ To add a rule, write a function that takes a `RuleContext` and yields violations
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
 from combupy.state import RegistryState
@@ -40,10 +40,12 @@ class RuleViolationError(Exception):
 
 @dataclass(frozen=True)
 class RuleContext:
-    """What a rule checks: the state a write would leave, and the catalog."""
+    """What a rule checks: the state a write would leave, the catalog, and the state before."""
 
     state: RegistryState
     catalog: Catalog
+    before: RegistryState = field(default_factory=RegistryState)
+    """The registry's state before the write (empty when there is no registry, as offline)."""
 
 
 def known_entity_types(context: RuleContext) -> Iterable[Violation]:
@@ -65,6 +67,23 @@ def no_abstract_entities(context: RuleContext) -> Iterable[Violation]:
             )
 
 
+def permanent_entity_types(context: RuleContext) -> Iterable[Violation]:
+    """A claim of an existing key states the entity's type: a key never means two kinds of thing.
+
+    This holds for the entity's only claimant too. To give a key another type, a dataset first
+    syncs without the claim, so that the entity goes, and then claims the key again.
+    """
+    existing = context.before.entities()
+    for dataset, claim in context.state.claims():
+        entity = existing.get(claim.key)
+        if entity is not None and entity.type != claim.type_code:
+            yield Violation(
+                dataset.key,
+                f"{claim.key}: it is a {entity.type}, so it can't be claimed as a"
+                f" {claim.type_code}",
+            )
+
+
 def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
     """A dataset claims a key once."""
     for desired in context.state.datasets.values():
@@ -79,10 +98,13 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
     no_abstract_entities,
+    permanent_entity_types,
 ]
 
 
-def check(state: RegistryState, catalog: Catalog) -> list[Violation]:
-    """Every violation of the rules in `state`."""
-    context = RuleContext(state, catalog)
+def check(
+    state: RegistryState, catalog: Catalog, *, before: RegistryState | None = None
+) -> list[Violation]:
+    """Every violation of the rules in `state`, which a write would make of `before`."""
+    context = RuleContext(state, catalog, before or RegistryState())
     return [violation for rule in RULES for violation in rule(context)]

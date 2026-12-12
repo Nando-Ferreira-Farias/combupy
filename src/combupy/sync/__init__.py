@@ -12,7 +12,7 @@ writes the plan and the resolved entities, all in one transaction.
 
 from combupy.facts import Claim, Dataset, DesiredState
 from combupy.rules import RuleViolationError, Violation
-from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry
+from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
 from combupy.sync.run import sync
 
 __all__ = [
@@ -24,6 +24,7 @@ __all__ = [
     "Insert",
     "Plan",
     "PlanEntry",
+    "PriorityChange",
     "RuleViolationError",
     "Violation",
     "sync",

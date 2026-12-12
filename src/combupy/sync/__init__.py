@@ -14,7 +14,7 @@ A dataset owns exactly the facts it states: syncing an empty desired state remov
 `no_delete`, the facts the desired state leaves out stay instead.
 """
 
-from combupy.facts import Claim, Dataset, DesiredState
+from combupy.facts import Claim, Dataset, DesiredState, Edge
 from combupy.rules import RuleViolationError, Violation
 from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
 from combupy.sync.run import sync
@@ -25,6 +25,7 @@ __all__ = [
     "Dataset",
     "Delete",
     "DesiredState",
+    "Edge",
     "Insert",
     "Plan",
     "PlanEntry",

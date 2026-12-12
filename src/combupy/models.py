@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from combupy.hierarchies import HierarchyManager
     from combupy.periods import Period
     from combupy.query import Manager
 
@@ -175,8 +176,21 @@ class HierarchyMeta(type):
         return cls
 
 
+class HierarchyManagerDescriptor:
+    """Gives each hierarchy class its manager, `<Hierarchy>.objects`."""
+
+    def __get__(self, instance: Hierarchy | None, owner: HierarchyMeta) -> HierarchyManager:
+        from combupy.hierarchies import HierarchyManager
+
+        if instance is not None:
+            raise AttributeError("objects is reached through a hierarchy's class")
+        return HierarchyManager(owner)
+
+
 class Hierarchy(metaclass=HierarchyMeta):
     """The base class of a project's hierarchies: named trees of entities that change over time."""
+
+    objects = HierarchyManagerDescriptor()
 
 
 @dataclass(frozen=True)

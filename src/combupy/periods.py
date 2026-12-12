@@ -1,0 +1,82 @@
+"""Instants and periods: half-open validity periods `[start, end)`, with open ends allowed.
+
+`instant` turns what a user writes into an instant. A plain date means the first instant of that
+local day in a time zone; a naive timestamp is local to that time zone too; a timestamp with an
+offset is taken as written. Instants are kept in UTC.
+
+`Period` is the value type for lifetimes and validity periods. It is never empty. At the database
+boundary it becomes a `tstzrange` (`to_range` and `from_range`), so that the rest of combupy never
+handles ranges, whose hashes differ for equal values.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.dialects.postgresql import Range
+
+type InstantLike = datetime | date | str
+"""What a user may write for an instant: a datetime, a date, or an ISO date or timestamp."""
+
+
+class PeriodError(ValueError):
+    """An instant can't be read, or a period would be empty."""
+
+
+def instant(value: InstantLike, time_zone: str) -> datetime:
+    """The instant `value` means in `time_zone`, in UTC.
+
+    A date (or a `YYYY-MM-DD` string) is the start of that local day. On a day whose local
+    midnight doesn't exist, it is the instant the clocks jumped.
+    """
+    if isinstance(value, str):
+        try:
+            value = date.fromisoformat(value) if len(value) == 10 else datetime.fromisoformat(value)
+        except ValueError:
+            raise PeriodError(f"{value!r} is not a date or an ISO timestamp") from None
+    if not isinstance(value, datetime):
+        value = datetime(value.year, value.month, value.day)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=ZoneInfo(time_zone))
+    return value.astimezone(UTC)
+
+
+def _format(value: datetime | None, open_end: str) -> str:
+    return open_end if value is None else value.isoformat()
+
+
+@dataclass(frozen=True)
+class Period:
+    """A half-open period `[start, end)`. None is an open end; a period is never empty."""
+
+    start: datetime | None = None
+    end: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.start is not None and self.end is not None and self.start >= self.end:
+            raise PeriodError(f"the period {self} is empty: its start is not before its end")
+
+    def __str__(self) -> str:
+        return f"[{_format(self.start, '-∞')}, {_format(self.end, '∞')})"
+
+    @classmethod
+    def span(cls, periods: list[Period]) -> Period:
+        """The period from the earliest start to the latest end of `periods` (gaps included)."""
+        starts = [period.start for period in periods]
+        ends = [period.end for period in periods]
+        return cls(
+            None if None in starts else min(s for s in starts if s is not None),
+            None if None in ends else max(e for e in ends if e is not None),
+        )
+
+    def to_range(self) -> Range[datetime]:
+        return Range(self.start, self.end, bounds="[)")
+
+    @classmethod
+    def from_range(cls, value: Range[datetime]) -> Period:
+        return cls(
+            None if value.lower is None else value.lower.astimezone(UTC),
+            None if value.upper is None else value.upper.astimezone(UTC),
+        )

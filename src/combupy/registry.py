@@ -6,10 +6,15 @@ current registry, and the first of them sets one up from the project's settings 
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+from functools import cached_property
+
 import sqlalchemy as sa
 
 from combupy.catalog import Catalog, load_catalog
 from combupy.conf import Settings, SettingsError, load_settings
+from combupy.periods import InstantLike, instant
+from combupy.schema.tables import RegistryTables
 
 
 class Registry:
@@ -31,8 +36,26 @@ class Registry:
             raise SettingsError(f"DATABASE_URL must be a PostgreSQL URL, not {url.drivername}://...")
         return url.set(drivername="postgresql+psycopg")
 
+    @cached_property
+    def engine(self) -> sa.Engine:
+        """The engine that reads and syncs use."""
+        return sa.create_engine(self.url)
+
+    @cached_property
+    def tables(self) -> RegistryTables:
+        """The registry's tables, in the registry schema."""
+        return RegistryTables(self.catalog, self.settings.REGISTRY_SCHEMA)
+
+    def instant(self, value: InstantLike | None) -> datetime:
+        """The instant `value` means, in TIME_ZONE (None: now)."""
+        if value is None:
+            return datetime.now(UTC)
+        return instant(value, self.settings.TIME_ZONE)
+
     def close(self) -> None:
         """Release the registry's database connections."""
+        if "engine" in self.__dict__:
+            self.engine.dispose()
 
 
 _current: Registry | None = None

@@ -1,0 +1,72 @@
+"""The registry's state in memory: every dataset's normalized facts, and what they resolve to.
+
+Sync loads the current state, replaces one dataset's facts with its desired state, and checks the
+result with the rules before writing anything. Offline validation will build a state from folders
+alone. Either way, the rules and resolution see the same thing.
+
+Resolution (spec, "Resolution rules"):
+
+- datasets rank by priority, the lowest number first, and ties go to the dataset key that sorts
+  first (by code point, as PostgreSQL's "C" collation sorts);
+- an entity's name and type come from its highest-ranked claim;
+- its lifetime runs from the earliest claim start to the latest claim end, gaps included.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+
+from combupy.facts import Claim, Dataset, DesiredState
+from combupy.periods import Period
+
+
+@dataclass(frozen=True)
+class ResolvedEntity:
+    """An entity as its claims resolve it."""
+
+    key: str
+    type: str
+    name: str
+    lifetime: Period
+
+
+def rank(dataset: Dataset) -> tuple[int, str]:
+    """The order in which datasets win: by priority, then by key."""
+    return (dataset.priority, dataset.key)
+
+
+@dataclass(frozen=True)
+class RegistryState:
+    """Every dataset's normalized facts."""
+
+    datasets: Mapping[str, DesiredState] = field(default_factory=dict)
+    """Each dataset's facts, by dataset key."""
+
+    def replace(self, desired: DesiredState) -> RegistryState:
+        """This state with one dataset's facts replaced by `desired`."""
+        return dataclasses.replace(self, datasets={**self.datasets, desired.dataset.key: desired})
+
+    def claims(self) -> Iterator[tuple[Dataset, Claim]]:
+        """Every dataset's claims, with their dataset."""
+        for state in self.datasets.values():
+            for claim in state.claims:
+                yield state.dataset, claim
+
+    def entities(self) -> dict[str, ResolvedEntity]:
+        """The entities the claims resolve to, by key."""
+        claims: dict[str, list[tuple[Dataset, Claim]]] = {}
+        for dataset, claim in self.claims():
+            claims.setdefault(claim.key, []).append((dataset, claim))
+        entities = {}
+        for key, ranked in sorted(claims.items()):
+            ranked.sort(key=lambda pair: rank(pair[0]))
+            top = ranked[0][1]
+            entities[key] = ResolvedEntity(
+                key=key,
+                type=top.type_code,
+                name=top.name,
+                lifetime=Period.span([claim.lifetime for _, claim in ranked]),
+            )
+        return entities

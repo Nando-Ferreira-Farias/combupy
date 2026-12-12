@@ -18,13 +18,19 @@ An entity type is a subclass of `EntityType` with an inner `Meta` class::
 Subclassing an entity type makes it the parent type: a region counts as an administrative area
 everywhere. combupy reads the declarations when the models load (see `combupy.catalog`) and checks
 them there, so a mistake in one class is reported together with the others.
+
+`Region.objects` reads the registry's regions (see `combupy.query`), each an instance of `Region`.
 """
 
 from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from combupy.periods import Period
+    from combupy.query import Manager
 
 _creation_order = itertools.count()
 
@@ -69,5 +75,45 @@ def is_declaration(value: object) -> bool:
     return isinstance(value, EntityTypeMeta) and value is not EntityType
 
 
+class ManagerDescriptor:
+    """Gives each entity type class its manager, `<EntityType>.objects`."""
+
+    def __get__[E: EntityType](self, instance: E | None, owner: type[E]) -> Manager[E]:
+        from combupy.query import Manager
+
+        if instance is not None:
+            raise AttributeError("objects is reached through an entity type's class")
+        return Manager(owner)
+
+
 class EntityType(metaclass=EntityTypeMeta):
-    """The base class of a project's entity types."""
+    """The base class of a project's entity types.
+
+    An instance is an entity of the type, as a read found it.
+    """
+
+    objects = ManagerDescriptor()
+
+    id: int
+    """The entity's id, which never changes."""
+    key: str
+    """The entity's key: permanent, human-readable and unique in the registry."""
+    name: str
+    """The name its highest-priority claim gives it."""
+    lifetime: Period
+    """When it exists: from its claims' earliest start to their latest end."""
+
+    def __init__(self, *, id: int, key: str, name: str, lifetime: Period) -> None:
+        self.id = id
+        self.key = key
+        self.name = name
+        self.lifetime = lifetime
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, EntityType) and type(other) is type(self) and other.id == self.id
+
+    def __hash__(self) -> int:
+        return hash(self.id)
+
+    def __repr__(self) -> str:
+        return f"<{type(self).__name__} {self.key}>"

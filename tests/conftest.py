@@ -11,7 +11,11 @@ import sqlalchemy as sa
 from sqlalchemy.pool import NullPool
 from testcontainers.community.postgres import PostgresContainer
 
-from combupy.registry import teardown
+import combupy
+from combupy.catalog import load_catalog
+from combupy.conf import Settings, Written
+from combupy.registry import Registry, teardown
+from combupy.schema import make_migrations, migrate
 from tests.support import Project
 
 POSTGRES_IMAGE = "timescale/timescaledb-ha:pg17"
@@ -78,3 +82,32 @@ def fresh_database(
     teardown()
     with admin.connect() as connection:
         connection.execute(sa.text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+TEST_PROJECT_MODELS = "tests.testproject.models"
+
+
+@pytest.fixture(scope="session")
+def test_project_migrations(postgres: str, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The folder of the test project's migrations, written once for the session."""
+    folder = tmp_path_factory.mktemp("testproject") / "migrations"
+    written = {
+        "DATABASE_URL": postgres,
+        "MODELS": [TEST_PROJECT_MODELS],
+        "MIGRATIONS_DIR": str(folder),
+    }
+    settings = Settings(folder.parent, {k: Written(v, "tests") for k, v in written.items()})
+    make_migrations(Registry(settings, load_catalog(settings.import_models())))
+    return folder
+
+
+@pytest.fixture
+def registry(
+    database: str, test_project_migrations: Path, monkeypatch: pytest.MonkeyPatch
+) -> Registry:
+    """The test project's registry, migrated into the test's own schema and set up."""
+    monkeypatch.setenv("COMBUPY_MODELS", TEST_PROJECT_MODELS)
+    monkeypatch.setenv("COMBUPY_MIGRATIONS_DIR", str(test_project_migrations))
+    registry = combupy.setup()
+    migrate(registry)
+    return registry

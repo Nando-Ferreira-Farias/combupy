@@ -207,3 +207,20 @@ def test_a_winning_root_edge_makes_the_child_a_root_whatever_lower_ranked_datase
     assert parent_of("cl.site.t", "2019-01-01", SiteComposition) == (None, "test.sample")
     tree = SiteComposition.objects.as_of("2019-01-01").tree()
     assert keys_and_depths(tree) == [("cl.site.s", 0), ("cl.site.t", 0)]
+
+
+def test_a_dataset_places_a_child_under_one_parent_at_a_time() -> None:
+    sync(chile())
+    split = the_split()
+    second_parent = Edge(
+        GeoAdmin, "cl.commune.chillan", "cl.province.diguillin", "2019-01-01", "2020-01-01"
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(dataclasses.replace(split, edges=[*split.edges, second_parent]))
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.commune.chillan: it has two parents at once in geo_admin:"
+        " cl.province.diguillin in [2018-09-06T03:00:00+00:00, ∞) and"
+        " cl.province.diguillin in [2019-01-01T03:00:00+00:00, 2020-01-01T03:00:00+00:00)"
+    ]

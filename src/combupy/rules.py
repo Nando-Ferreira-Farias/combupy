@@ -116,6 +116,28 @@ def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
         )
 
 
+def one_parent_at_a_time(context: RuleContext) -> Iterable[Violation]:
+    """A dataset places a child under one parent at a time in a hierarchy: its edges of the child
+    there never overlap."""
+    for desired in context.state.datasets.values():
+        versions: dict[tuple[str, ...], list[Edge]] = {}
+        for edge in desired.edges:
+            versions.setdefault(edge.identity, []).append(edge)
+        for edges in versions.values():
+            for first, second in itertools.combinations(edges, 2):
+                if first.period.overlaps(second.period):
+                    yield Violation(
+                        desired.dataset.key,
+                        f"{first.child}: it has two parents at once in {first.hierarchy_code}:"
+                        f" {_parent(first)} in {first.period} and {_parent(second)} in"
+                        f" {second.period}",
+                    )
+
+
+def _parent(edge: Edge) -> str:
+    return "no parent (a root)" if edge.parent is None else edge.parent
+
+
 def _a(code: str) -> str:
     """`code` with its indefinite article."""
     return f"{'an' if code[:1] in tuple('aeiou') else 'a'} {code}"
@@ -169,6 +191,7 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     no_abstract_entities,
     permanent_entity_types,
     edges_follow_hierarchy_rules,
+    one_parent_at_a_time,
     aliases_of_entities,
     one_entity_per_alias,
 ]

@@ -7,13 +7,12 @@ import importlib
 import pkgutil
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 from types import ModuleType
 
 from combupy.cli import commands as builtin_commands
-from combupy.cli.base import BaseCommand
-from combupy.conf import SettingsError, load_settings
-
-USAGE_ERROR = 2
+from combupy.cli.base import USAGE_ERROR, BaseCommand, CommandError
+from combupy.conf import Settings, SettingsError, load_settings
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -27,14 +26,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     except SettingsError as error:
         print(f"combupy: error: {error}", file=sys.stderr)
         return USAGE_ERROR
+    except CommandError as error:
+        print(f"combupy: error: {error}", file=sys.stderr)
+        return error.exit_code
     except SystemExit as exit_:  # argparse exits after printing help or a usage error.
         return exit_code(exit_)
 
 
 def run(argv: Sequence[str] | None) -> int:
-    options, _ = settings_option_parser(allow_abbrev=False).parse_known_args(argv)
-    settings = load_settings(vars(options).get("settings"))
-    parser = build_parser([*builtin_command_modules(), *settings.import_commands()])
+    options, rest = settings_option_parser(allow_abbrev=False).parse_known_args(argv)
+    builtins = builtin_command_modules()
+    settings_free = {
+        command_name(module) for module in builtins if not module.Command.requires_settings
+    }
+    # The command's name comes first among the arguments --settings leaves, as `combupy` has no
+    # other option that takes a value.
+    if rest and rest[0] in settings_free:
+        settings = Settings(Path.cwd(), {})
+        parser = build_parser(builtins)
+    else:
+        settings = load_settings(vars(options).get("settings"))
+        parser = build_parser([*builtins, *settings.import_commands()])
     args = parser.parse_args(argv)
     command: BaseCommand = args.command
     if command.requires_models:
@@ -74,7 +86,7 @@ def build_parser(command_modules: Sequence[ModuleType]) -> argparse.ArgumentPars
     A command's name is its module's last component. When two modules share a name, the later
     one wins, so a project's command replaces the built-in command of its name.
     """
-    commands = {module.__name__.rpartition(".")[2]: module for module in command_modules}
+    commands = {command_name(module): module for module in command_modules}
     common = [settings_option_parser()]
     parser = argparse.ArgumentParser(prog="combupy", parents=common)
     subparsers = parser.add_subparsers(title="commands", metavar="<command>", required=True)
@@ -87,6 +99,10 @@ def build_parser(command_modules: Sequence[ModuleType]) -> argparse.ArgumentPars
         command.add_arguments(subparser)
         subparser.set_defaults(command=command)
     return parser
+
+
+def command_name(module: ModuleType) -> str:
+    return module.__name__.rpartition(".")[2]
 
 
 def exit_code(exit_: SystemExit) -> int:

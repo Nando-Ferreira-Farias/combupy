@@ -11,10 +11,12 @@ To add a rule, write a function that takes a `RuleContext` and yields violations
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
+from combupy.facts import Alias, Dataset
 from combupy.state import RegistryState
 
 
@@ -94,11 +96,55 @@ def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
             seen.add(claim.key)
 
 
+def one_entity_per_alias(context: RuleContext) -> Iterable[Violation]:
+    """A code means one entity at a time: the versions of a (scheme, code) never overlap, across
+    all datasets, even when they give the code to the same entity.
+
+    The violation goes to the version that the write adds, and names the version it overlaps.
+    """
+    stored = {(dataset.key, alias) for dataset, alias in context.before.facts(Alias)}
+    codes: dict[tuple[str, ...], list[tuple[Dataset, Alias]]] = {}
+    for dataset, alias in context.state.facts(Alias):
+        codes.setdefault(alias.identity, []).append((dataset, alias))
+    for versions in codes.values():
+        for (other_dataset, other), (dataset, alias) in itertools.combinations(versions, 2):
+            if not alias.period.overlaps(other.period):
+                continue
+            if (dataset.key, alias) in stored:
+                (other_dataset, other), (dataset, alias) = (dataset, alias), (other_dataset, other)
+            code = f"{alias.scheme} {alias.code}"
+            yield Violation(
+                dataset.key,
+                f"{alias.key}: {code} can't be its alias in {alias.period}:"
+                f" {other_dataset.key} already gives {code} to {other.key} in {other.period}",
+            )
+
+
+def aliases_of_entities(context: RuleContext) -> Iterable[Violation]:
+    """An alias names an entity that some dataset claims, and lies within the entity's lifetime."""
+    entities = context.state.entities()
+    for dataset, alias in context.state.facts(Alias):
+        code = f"{alias.scheme} {alias.code}"
+        entity = entities.get(alias.key)
+        if entity is None:
+            yield Violation(
+                dataset.key, f"{alias.key}: no dataset claims it, so it can't have the alias {code}"
+            )
+        elif not entity.lifetime.contains(alias.period):
+            yield Violation(
+                dataset.key,
+                f"{alias.key}: its alias {code} in {alias.period} lies outside its lifetime"
+                f" {entity.lifetime}",
+            )
+
+
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
     no_abstract_entities,
     permanent_entity_types,
+    aliases_of_entities,
+    one_entity_per_alias,
 ]
 
 

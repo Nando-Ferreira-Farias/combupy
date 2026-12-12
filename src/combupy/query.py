@@ -3,6 +3,7 @@
     Region.objects.as_of("2019-01-01")      # the regions existing then
     with combupy.as_of("2019-01-01"):
         Region.objects.all()                # the same
+    Commune.objects.as_of("2019-01-01").by_alias("cl.cut", "16101")   # the commune coded so then
 
 A read looks at one as-of instant: the one it was given, else the innermost `combupy.as_of`'s,
 else now. An entity type reads its own entities and those of its subtypes, each as an instance of
@@ -52,10 +53,17 @@ class QuerySet[E: EntityType]:
     entity_type: type[E]
     instant: InstantLike | None = None
     """None: now, when the query runs."""
+    aliased: tuple[str, str] | None = None
+    """(scheme, code): only the entity that this alias meant at the instant."""
 
     def as_of(self, instant: InstantLike) -> QuerySet[E]:
         """The same entities as of `instant`."""
         return dataclasses.replace(self, instant=instant)
+
+    def by_alias(self, scheme: str, code: str) -> E | None:
+        """The entity among these that `code`, in another system's alias `scheme`, meant at the
+        as-of instant, or None. A code means one entity at a time, across all datasets."""
+        return next(iter(dataclasses.replace(self, aliased=(scheme, code))), None)
 
     def __iter__(self) -> Iterator[E]:
         return iter(self._fetch(current()))
@@ -78,14 +86,22 @@ class QuerySet[E: EntityType]:
         t = registry.tables
         code = self.entity_type._meta.code
         assert code is not None
-        return (
+        at = registry.instant(self.instant)
+        query = (
             sa.select(t.entity.c.id, t.entity.c.key, t.entity.c.name, t.entity.c.lifetime)
             .add_columns(t.entity_type.c.code)
             .join_from(t.entity, t.entity_type)
             .where(t.entity_type.c.code.in_(registry.catalog.subtypes(code)))
-            .where(t.entity.c.lifetime.contains(registry.instant(self.instant)))
+            .where(t.entity.c.lifetime.contains(at))
             .order_by(t.entity.c.key.collate("C"))
         )
+        if self.aliased is not None:
+            alias = t.entity_alias
+            scheme, alias_code = self.aliased
+            query = query.join(alias, alias.c.entity_id == t.entity.c.id).where(
+                alias.c.scheme == scheme, alias.c.code == alias_code, alias.c.valid.contains(at)
+            )
+        return query
 
 
 class Manager[E: EntityType]:
@@ -101,3 +117,8 @@ class Manager[E: EntityType]:
     def as_of(self, instant: InstantLike) -> QuerySet[E]:
         """The entities existing at `instant`."""
         return QuerySet(self.entity_type, instant)
+
+    def by_alias(self, scheme: str, code: str) -> E | None:
+        """The entity that `code`, in the alias `scheme`, means at the as-of instant of the
+        innermost `combupy.as_of`, or now; None if it means none of these entities."""
+        return self.all().by_alias(scheme, code)

@@ -9,10 +9,11 @@ autogenerate plugin, and writes them as operations such as::
 Migration files are frozen once written, so these operations' names and arguments are permanent:
 add new ones, never change them. They take codes and names, never ids.
 
-To add a kind of catalog row (hierarchies, hierarchy rules, codes): add create, alter and drop
-operations like the entity type ones, and compare the rows in `compare_catalog`. Operations run
-in this order: entity types, then hierarchies, rules and codes, each kind's creates before its
-changes and drops; a downgrade runs them backwards.
+To add a kind of catalog row (codes): add create, alter and drop operations like the entity type
+ones, and compare the rows in `compare_catalog`. Operations run in this order: the creates and
+changes of entity types, then of hierarchies, then of hierarchy rules (and codes); then the drops
+in the reverse order, so that a row goes before the rows it names. A downgrade runs them
+backwards.
 """
 
 from __future__ import annotations
@@ -180,6 +181,10 @@ def _render_drop_entity_type(context: AutogenContext, operation: DropEntityTypeO
     return f"op.drop_entity_type({operation.row.code!r})"
 
 
+type Changes = tuple[list[MigrateOperation], list[MigrateOperation]]
+"""A kind of catalog row's operations: its creates and changes, and its drops."""
+
+
 def compare_catalog(
     context: AutogenContext, upgrade_ops: UpgradeOps, schemas: Sequence[str | None]
 ) -> PriorityDispatchResult:
@@ -187,11 +192,19 @@ def compare_catalog(
     assert context.connection is not None
     assert context.metadata is not None
     catalog: Catalog = context.metadata.info["catalog"]  # type: ignore[union-attr]
-    upgrade_ops.ops.extend(_entity_type_ops(context.connection, catalog))
+    kinds = [
+        _entity_type_ops(context.connection, catalog),
+        _hierarchy_ops(context.connection, catalog),
+        _hierarchy_rule_ops(context.connection, catalog),
+    ]
+    for creates, _ in kinds:
+        upgrade_ops.ops.extend(creates)
+    for _, drops in reversed(kinds):
+        upgrade_ops.ops.extend(drops)
     return PriorityDispatchResult.CONTINUE
 
 
-def _entity_type_ops(connection: sa.Connection, catalog: Catalog) -> list[MigrateOperation]:
+def _entity_type_ops(connection: sa.Connection, catalog: Catalog) -> Changes:
     parent = _entity_type.alias("parent")
     query = (
         sa.select(
@@ -221,7 +234,7 @@ def _entity_type_ops(connection: sa.Connection, catalog: Catalog) -> list[Migrat
         for code, row in _children_first(existing).items()
         if code not in wanted
     ]
-    return creates + alters + drops
+    return creates + alters, drops
 
 
 def _children_first(rows: dict[str, EntityTypeRow]) -> dict[str, EntityTypeRow]:
@@ -239,6 +252,291 @@ def _children_first(rows: dict[str, EntityTypeRow]) -> dict[str, EntityTypeRow]:
     for code in rows:
         visit(code)
     return ordered
+
+
+_hierarchy = sa.table(
+    "hierarchy",
+    sa.column("id", sa.Integer),
+    sa.column("code", sa.Text),
+    sa.column("name", sa.Text),
+    sa.column("description", sa.Text),
+)
+
+_hierarchy_rule = sa.table(
+    "hierarchy_rule",
+    sa.column("id", sa.Integer),
+    sa.column("hierarchy_id", sa.Integer),
+    sa.column("parent_type_id", sa.Integer),
+    sa.column("child_type_id", sa.Integer),
+)
+
+
+@dataclass(frozen=True)
+class HierarchyRow:
+    """A hierarchy's catalog row."""
+
+    code: str
+    name: str
+    description: str
+
+    def arguments(self) -> str:
+        parts = [repr(self.code), f"name={self.name!r}"]
+        if self.description:
+            parts.append(f"description={self.description!r}")
+        return ", ".join(parts)
+
+
+@Operations.register_operation("create_hierarchy")
+class CreateHierarchyOp(MigrateOperation):
+    """Add a hierarchy to the catalog."""
+
+    def __init__(self, row: HierarchyRow) -> None:
+        self.row = row
+
+    @classmethod
+    def create_hierarchy(
+        cls, operations: Operations, code: str, *, name: str, description: str = ""
+    ) -> None:
+        operations.invoke(cls(HierarchyRow(code, name, description)))
+
+    def reverse(self) -> DropHierarchyOp:
+        return DropHierarchyOp(self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("add hierarchy", self.row.code)
+
+
+@Operations.register_operation("alter_hierarchy")
+class AlterHierarchyOp(MigrateOperation):
+    """Change a hierarchy's name or description."""
+
+    def __init__(self, row: HierarchyRow, existing: HierarchyRow | None = None) -> None:
+        self.row = row
+        self.existing = existing
+
+    @classmethod
+    def alter_hierarchy(
+        cls, operations: Operations, code: str, *, name: str, description: str = ""
+    ) -> None:
+        operations.invoke(cls(HierarchyRow(code, name, description)))
+
+    def reverse(self) -> AlterHierarchyOp:
+        assert self.existing is not None
+        return AlterHierarchyOp(self.existing, self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("change hierarchy", self.row.code)
+
+
+@Operations.register_operation("drop_hierarchy")
+class DropHierarchyOp(MigrateOperation):
+    """Remove a hierarchy from the catalog."""
+
+    def __init__(self, row: HierarchyRow) -> None:
+        self.row = row
+
+    @classmethod
+    def drop_hierarchy(cls, operations: Operations, code: str) -> None:
+        operations.invoke(cls(HierarchyRow(code, code, "")))
+
+    def reverse(self) -> CreateHierarchyOp:
+        return CreateHierarchyOp(self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("remove hierarchy", self.row.code)
+
+
+@Operations.implementation_for(CreateHierarchyOp)
+def _create_hierarchy(operations: Operations, operation: CreateHierarchyOp) -> None:
+    row = operation.row
+    operations.execute(
+        sa.insert(_hierarchy).values(code=row.code, name=row.name, description=row.description)
+    )
+
+
+@Operations.implementation_for(AlterHierarchyOp)
+def _alter_hierarchy(operations: Operations, operation: AlterHierarchyOp) -> None:
+    row = operation.row
+    operations.execute(
+        sa.update(_hierarchy)
+        .where(_hierarchy.c.code == row.code)
+        .values(name=row.name, description=row.description)
+    )
+
+
+@Operations.implementation_for(DropHierarchyOp)
+def _drop_hierarchy(operations: Operations, operation: DropHierarchyOp) -> None:
+    operations.execute(sa.delete(_hierarchy).where(_hierarchy.c.code == operation.row.code))
+
+
+@renderers.dispatch_for(CreateHierarchyOp)
+def _render_create_hierarchy(context: AutogenContext, operation: CreateHierarchyOp) -> str:
+    return f"op.create_hierarchy({operation.row.arguments()})"
+
+
+@renderers.dispatch_for(AlterHierarchyOp)
+def _render_alter_hierarchy(context: AutogenContext, operation: AlterHierarchyOp) -> str:
+    return f"op.alter_hierarchy({operation.row.arguments()})"
+
+
+@renderers.dispatch_for(DropHierarchyOp)
+def _render_drop_hierarchy(context: AutogenContext, operation: DropHierarchyOp) -> str:
+    return f"op.drop_hierarchy({operation.row.code!r})"
+
+
+def _hierarchy_ops(connection: sa.Connection, catalog: Catalog) -> Changes:
+    query = sa.select(_hierarchy.c.code, _hierarchy.c.name, _hierarchy.c.description).order_by(
+        _hierarchy.c.id
+    )
+    existing = {row.code: HierarchyRow(*row) for row in connection.execute(query)}
+    wanted = {
+        info.code: HierarchyRow(info.code, info.name, info.description)
+        for info in catalog.hierarchies.values()
+    }
+    creates: list[MigrateOperation] = [
+        CreateHierarchyOp(row) for code, row in wanted.items() if code not in existing
+    ]
+    alters: list[MigrateOperation] = [
+        AlterHierarchyOp(row, existing[code])
+        for code, row in wanted.items()
+        if code in existing and existing[code] != row
+    ]
+    drops: list[MigrateOperation] = [
+        DropHierarchyOp(row) for code, row in existing.items() if code not in wanted
+    ]
+    return creates + alters, drops
+
+
+@dataclass(frozen=True)
+class HierarchyRuleRow:
+    """A hierarchy rule's catalog row, by codes. No parent type: a root rule."""
+
+    hierarchy: str
+    parent: str | None
+    child: str
+
+    def arguments(self) -> str:
+        parts = [repr(self.hierarchy)]
+        if self.parent is not None:
+            parts.append(f"parent={self.parent!r}")
+        parts.append(f"child={self.child!r}")
+        return ", ".join(parts)
+
+    def __str__(self) -> str:
+        if self.parent is None:
+            return f"{self.hierarchy}: {self.child} as a root"
+        return f"{self.hierarchy}: {self.child} under {self.parent}"
+
+
+@Operations.register_operation("create_hierarchy_rule")
+class CreateHierarchyRuleOp(MigrateOperation):
+    """Add a rule to a hierarchy: a (parent type, child type) pair, no parent type for a root."""
+
+    def __init__(self, row: HierarchyRuleRow) -> None:
+        self.row = row
+
+    @classmethod
+    def create_hierarchy_rule(
+        cls, operations: Operations, hierarchy: str, *, child: str, parent: str | None = None
+    ) -> None:
+        operations.invoke(cls(HierarchyRuleRow(hierarchy, parent, child)))
+
+    def reverse(self) -> DropHierarchyRuleOp:
+        return DropHierarchyRuleOp(self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("add hierarchy rule", str(self.row))
+
+
+@Operations.register_operation("drop_hierarchy_rule")
+class DropHierarchyRuleOp(MigrateOperation):
+    """Remove a rule from a hierarchy."""
+
+    def __init__(self, row: HierarchyRuleRow) -> None:
+        self.row = row
+
+    @classmethod
+    def drop_hierarchy_rule(
+        cls, operations: Operations, hierarchy: str, *, child: str, parent: str | None = None
+    ) -> None:
+        operations.invoke(cls(HierarchyRuleRow(hierarchy, parent, child)))
+
+    def reverse(self) -> CreateHierarchyRuleOp:
+        return CreateHierarchyRuleOp(self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("remove hierarchy rule", str(self.row))
+
+
+def _hierarchy_id(code: str) -> sa.ScalarSelect[Any]:
+    return sa.select(_hierarchy.c.id).where(_hierarchy.c.code == code).scalar_subquery()
+
+
+@Operations.implementation_for(CreateHierarchyRuleOp)
+def _create_hierarchy_rule(operations: Operations, operation: CreateHierarchyRuleOp) -> None:
+    row = operation.row
+    operations.execute(
+        sa.insert(_hierarchy_rule).values(
+            hierarchy_id=_hierarchy_id(row.hierarchy),
+            parent_type_id=_type_id(row.parent),
+            child_type_id=_type_id(row.child),
+        )
+    )
+
+
+@Operations.implementation_for(DropHierarchyRuleOp)
+def _drop_hierarchy_rule(operations: Operations, operation: DropHierarchyRuleOp) -> None:
+    row = operation.row
+    rule = _hierarchy_rule.c
+    parent = (
+        rule.parent_type_id.is_(None)
+        if row.parent is None
+        else (rule.parent_type_id == _type_id(row.parent))
+    )
+    operations.execute(
+        sa.delete(_hierarchy_rule).where(
+            rule.hierarchy_id == _hierarchy_id(row.hierarchy),
+            parent,
+            rule.child_type_id == _type_id(row.child),
+        )
+    )
+
+
+@renderers.dispatch_for(CreateHierarchyRuleOp)
+def _render_create_hierarchy_rule(context: AutogenContext, operation: CreateHierarchyRuleOp) -> str:
+    return f"op.create_hierarchy_rule({operation.row.arguments()})"
+
+
+@renderers.dispatch_for(DropHierarchyRuleOp)
+def _render_drop_hierarchy_rule(context: AutogenContext, operation: DropHierarchyRuleOp) -> str:
+    return f"op.drop_hierarchy_rule({operation.row.arguments()})"
+
+
+def _hierarchy_rule_ops(connection: sa.Connection, catalog: Catalog) -> Changes:
+    parent = _entity_type.alias("parent")
+    child = _entity_type.alias("child")
+    query = (
+        sa.select(_hierarchy.c.code, parent.c.code, child.c.code)
+        .select_from(
+            _hierarchy_rule.join(_hierarchy, _hierarchy.c.id == _hierarchy_rule.c.hierarchy_id)
+            .outerjoin(parent, parent.c.id == _hierarchy_rule.c.parent_type_id)
+            .join(child, child.c.id == _hierarchy_rule.c.child_type_id)
+        )
+        .order_by(_hierarchy_rule.c.id)
+    )
+    existing = [HierarchyRuleRow(*row) for row in connection.execute(query)]
+    wanted = [
+        HierarchyRuleRow(rule.hierarchy, rule.parent, rule.child)
+        for info in catalog.hierarchies.values()
+        for rule in info.rules
+    ]
+    creates: list[MigrateOperation] = [
+        CreateHierarchyRuleOp(row) for row in wanted if row not in existing
+    ]
+    drops: list[MigrateOperation] = [
+        DropHierarchyRuleOp(row) for row in existing if row not in wanted
+    ]
+    return creates, drops
 
 
 def setup(plugin: Plugin) -> None:

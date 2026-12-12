@@ -11,11 +11,18 @@ To add a kind of declaration (attributes, relations, code tables, hierarchies, r
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import ModuleType
 
-from combupy.models import EntityTypeMeta, is_declaration
+from combupy.models import (
+    EntityTypeMeta,
+    Hierarchy,
+    HierarchyMeta,
+    HierarchyRules,
+    HierarchyRulesMeta,
+    is_declaration,
+)
 
 
 class CatalogError(Exception):
@@ -40,12 +47,62 @@ class EntityTypeInfo:
     """The class that declares it."""
 
 
+@dataclass(frozen=True)
+class HierarchyRule:
+    """A (parent type, child type) pair a hierarchy allows. No parent type marks a root type."""
+
+    hierarchy: str
+    parent: str | None
+    child: str
+
+    def __str__(self) -> str:
+        if self.parent is None:
+            return f"{self.child} as a root"
+        return f"{self.child} under {self.parent}"
+
+
+@dataclass(frozen=True)
+class HierarchyInfo:
+    """A hierarchy, as the catalog holds it, with every rule declared for it."""
+
+    code: str
+    name: str
+    description: str
+    rules: tuple[HierarchyRule, ...]
+    declaration: HierarchyMeta
+    """The class that declares it."""
+
+
 class Catalog:
     """A project's checked catalog."""
 
-    def __init__(self, entity_types: Iterable[EntityTypeInfo]) -> None:
+    def __init__(
+        self, entity_types: Iterable[EntityTypeInfo], hierarchies: Iterable[HierarchyInfo] = ()
+    ) -> None:
         self.entity_types: Mapping[str, EntityTypeInfo] = {t.code: t for t in entity_types}
         """The entity types by code, each after its parent type."""
+        self.hierarchies: Mapping[str, HierarchyInfo] = {h.code: h for h in hierarchies}
+        """The hierarchies by code."""
+
+    def lineage(self, code: str) -> list[str]:
+        """The codes of the entity type `code` and of every type above it, nearest first."""
+        codes: list[str] = []
+        current: str | None = code
+        while current is not None and current not in codes:
+            codes.append(current)
+            info = self.entity_types.get(current)
+            current = info.parent if info else None
+        return codes
+
+    def allows(self, hierarchy: str, parent_type: str | None, child_type: str) -> bool:
+        """Whether `hierarchy` lets an entity of `child_type` sit under one of `parent_type`
+        (None: be a root). Rules match subtypes on both sides."""
+        children = self.lineage(child_type)
+        parents = [None] if parent_type is None else self.lineage(parent_type)
+        return any(
+            rule.child in children and rule.parent in parents
+            for rule in self.hierarchies[hierarchy].rules
+        )
 
     def subtypes(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type below it."""
@@ -64,19 +121,32 @@ def load_catalog(modules: Iterable[ModuleType]) -> Catalog:
     """
     scope = [module.__name__ for module in modules]
     declarations = sorted(
-        {id(cls): cls for cls in _declarations(scope)}.values(), key=lambda cls: cls._meta.order
+        _declarations(scope, EntityTypeMeta, is_declaration), key=lambda cls: cls._meta.order
     )
-    return _Checker(scope, declarations).check()
+    hierarchies = sorted(
+        _declarations(scope, HierarchyMeta, lambda cls: cls is not Hierarchy),
+        key=lambda cls: cls._meta.order,
+    )
+    extensions = sorted(
+        _declarations(scope, HierarchyRulesMeta, lambda cls: cls is not HierarchyRules),
+        key=lambda cls: cls._meta.order,
+    )
+    return _Checker(scope, declarations, hierarchies, extensions).check()
 
 
-def _declarations(scope: list[str]) -> Iterator[EntityTypeMeta]:
+def _declarations[M: type](
+    scope: list[str], kind: type[M], declared: Callable[[M], bool]
+) -> list[M]:
+    """The classes of the metaclass `kind` that the modules in `scope` define at their top level,
+    the base classes left out by `declared`."""
+    found: dict[int, M] = {}
     for name, module in list(sys.modules.items()):
         if not _in_scope(name, scope):
             continue
         for value in vars(module).values():
-            if is_declaration(value) and value.__module__ == name:
-                assert isinstance(value, EntityTypeMeta)
-                yield value
+            if isinstance(value, kind) and declared(value) and value.__module__ == name:
+                found[id(value)] = value
+    return list(found.values())
 
 
 def _in_scope(module_name: str, scope: list[str]) -> bool:
@@ -94,16 +164,26 @@ def _join(items: Sequence[str]) -> str:
 class _Checker:
     """Checks declarations against each other, collecting every mistake."""
 
-    def __init__(self, scope: list[str], declarations: list[EntityTypeMeta]) -> None:
+    def __init__(
+        self,
+        scope: list[str],
+        declarations: list[EntityTypeMeta],
+        hierarchies: Sequence[HierarchyMeta] = (),
+        extensions: Sequence[HierarchyRulesMeta] = (),
+    ) -> None:
         self.scope = scope
         self.declarations = declarations
+        self.hierarchies = hierarchies
+        self.extensions = extensions
+        """The declarations of more rules for a hierarchy."""
         self.problems: list[str] = []
 
     def check(self) -> Catalog:
         entity_types = self._entity_types()
+        hierarchies = self._hierarchies({info.code for info in entity_types})
         if self.problems:
             raise CatalogError(self.problems)
-        return Catalog(entity_types)
+        return Catalog(entity_types, hierarchies)
 
     def _entity_types(self) -> list[EntityTypeInfo]:
         by_code: dict[str, list[EntityTypeMeta]] = {}
@@ -154,3 +234,113 @@ class _Checker:
                 f" ({parent.__module__}, which declares it, is not in MODELS)"
             )
         return parent._meta.code
+
+    def _hierarchies(self, type_codes: set[str]) -> list[HierarchyInfo]:
+        codes = self._hierarchy_codes()
+        rules: dict[str, list[HierarchyRule]] = {code: [] for code in codes.values()}
+        for cls, code in codes.items():
+            rules[code] += self._rules(cls, code, cls._meta.rules, type_codes)
+        for extension in self.extensions:
+            extended = self._extended_hierarchy(extension, codes)
+            if extended is not None:
+                rules[extended] += self._rules(
+                    extension, extended, extension._meta.rules, type_codes
+                )
+        hierarchies = []
+        for cls, code in codes.items():
+            unique = list(dict.fromkeys(rules[code]))
+            for rule in unique:
+                if rules[code].count(rule) > 1:
+                    self.problems.append(f"the rule {rule} of {code} is declared more than once")
+            meta = cls._meta
+            hierarchies.append(
+                HierarchyInfo(code, meta.name or code, meta.description, tuple(unique), cls)
+            )
+        return hierarchies
+
+    def _hierarchy_codes(self) -> dict[HierarchyMeta, str]:
+        """The code of every hierarchy declared with one, each code once."""
+        codes: dict[HierarchyMeta, str] = {}
+        for cls in self.hierarchies:
+            code = cls._meta.code
+            if code is None:
+                self.problems.append(f"{_qualified(cls)}: its Meta has no code")
+                continue
+            namesakes = [c for c in self.hierarchies if c._meta.code == code]
+            if namesakes[0] is cls and len(namesakes) > 1:
+                times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
+                self.problems.append(
+                    f"the hierarchy code {code} is declared {times}:"
+                    f" {_join([_qualified(c) for c in namesakes])}"
+                )
+            if code not in codes.values():
+                codes[cls] = code
+        return codes
+
+    def _extended_hierarchy(
+        self, extension: HierarchyRulesMeta, codes: dict[HierarchyMeta, str]
+    ) -> str | None:
+        """The code of the hierarchy that `extension` adds rules to, if it is in the catalog."""
+        hierarchy = extension._meta.hierarchy
+        where = _qualified(extension)
+        if isinstance(hierarchy, HierarchyMeta):
+            if hierarchy in codes:
+                return codes[hierarchy]
+            self.problems.append(
+                f"{where}: its hierarchy {hierarchy._meta.code} is not in the catalog"
+                f" ({hierarchy.__module__}, which declares it, is not in MODELS)"
+            )
+        elif isinstance(hierarchy, str):
+            if hierarchy in codes.values():
+                return hierarchy
+            self.problems.append(f"{where}: there is no hierarchy {hierarchy} in the catalog")
+        else:
+            self.problems.append(f"{where}: its Meta names no hierarchy")
+        return None
+
+    def _rules(
+        self, cls: type, hierarchy: str, declared: object, type_codes: set[str]
+    ) -> list[HierarchyRule]:
+        """The rules `cls` declares for `hierarchy`, each type known to the catalog."""
+        where = _qualified(cls)
+        if not isinstance(declared, list | tuple):
+            self.problems.append(
+                f"{where}: its rules are a list of (parent type, child type) pairs,"
+                f" not {declared!r}"
+            )
+            return []
+        rules = []
+        for pair in declared:
+            if not (isinstance(pair, list | tuple) and len(pair) == 2):
+                self.problems.append(
+                    f"{where}: a rule is a (parent type, child type) pair, not {pair!r}"
+                )
+                continue
+            parent, child = pair
+            if child is None:
+                self.problems.append(f"{where}: a rule's child type can't be None: {pair!r}")
+                continue
+            rule = HierarchyRule(hierarchy, None if parent is None else _code(parent), _code(child))
+            unknown = [
+                ref
+                for ref in (parent, child)
+                if ref is not None and not self._known_type(ref, type_codes)
+            ]
+            for ref in unknown:
+                self.problems.append(
+                    f"{where}: its rule {rule} names the entity type {_code(ref)},"
+                    " which is not in the catalog"
+                )
+            if not unknown:
+                rules.append(rule)
+        return rules
+
+    def _known_type(self, ref: object, type_codes: set[str]) -> bool:
+        if isinstance(ref, EntityTypeMeta):
+            return ref in self.declarations
+        return ref in type_codes
+
+
+def _code(ref: object) -> str:
+    """The code of the entity type `ref` names, as its class or its code."""
+    return str(ref._meta.code) if isinstance(ref, EntityTypeMeta) else str(ref)

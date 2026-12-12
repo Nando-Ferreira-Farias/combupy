@@ -10,8 +10,20 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+import sqlalchemy as sa
 
-from combupy.sync import AttributeVersion, Claim, Close, Dataset, Delete, DesiredState, Insert, sync
+from combupy.registry import Registry
+from combupy.sync import (
+    AttributeVersion,
+    Claim,
+    Close,
+    Dataset,
+    Delete,
+    DesiredState,
+    Insert,
+    RuleViolationError,
+    sync,
+)
 from tests.testproject.models import Machine, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
@@ -220,3 +232,100 @@ def test_each_type_of_attribute_reads_back_in_its_python_type_and_syncs_again_un
         datetime(2024, 1, 15, 15, 30, tzinfo=UTC),
     )
     assert sync(desired).entries == ()
+
+
+def violations(desired: DesiredState) -> list[str]:
+    """The violations that syncing `desired` reports."""
+    with pytest.raises(RuleViolationError) as error:
+        sync(desired)
+    return [str(violation) for violation in error.value.violations]
+
+
+def test_a_version_outside_its_entitys_lifetime_is_a_violation() -> None:
+    desired = DesiredState(
+        SAMPLE, claims=[SITE_S], attributes=[site(100, "operating", "2010-01-01", "2016-01-01")]
+    )
+
+    assert violations(desired) == [
+        "test.sample: cl.site.s: its site version in [2010-01-01T03:00:00+00:00,"
+        " 2016-01-01T03:00:00+00:00) lies outside its lifetime [2015-03-01T03:00:00+00:00, ∞)"
+    ]
+    assert list(Site.objects.all()) == []
+
+
+def test_a_version_of_an_unclaimed_key_or_of_another_types_attributes_is_a_violation() -> None:
+    machine = Claim("cl.machine.m1", Machine, "Machine 1")
+    desired = DesiredState(
+        SAMPLE,
+        claims=[machine],
+        attributes=[
+            site(100, "operating", "2015-03-01"),
+            AttributeVersion("cl.machine.m1", Site, {"status": "operating"}),
+        ],
+    )
+
+    assert violations(desired) == [
+        "test.sample: cl.site.s: no dataset claims it, so it can't have site attributes",
+        "test.sample: cl.machine.m1: it is a machine, not a site, so it can't have site attributes",
+    ]
+
+
+def test_every_problem_with_the_values_of_versions_is_reported_together() -> None:
+    def version(type: str, **attributes: object) -> AttributeVersion:
+        return AttributeVersion("cl.site.s", type, attributes, start="2016-01-01")
+
+    desired = DesiredState(
+        SAMPLE,
+        claims=[SITE_S],
+        attributes=[
+            version("planet", mass=1),
+            version("facility", status="operating"),
+            version("site", status="operating", voltage_kv=220),
+            version("site", capacity_mw=100),
+            version("site", capacity_mw="lots", status=7),
+        ],
+    )
+
+    assert violations(desired) == [
+        "test.sample: cl.site.s: there is no entity type planet",
+        "test.sample: cl.site.s: the entity type facility has no attributes",
+        "test.sample: cl.site.s: site has no attribute voltage_kv",
+        "test.sample: cl.site.s: its site version in [2016-01-01T03:00:00+00:00, ∞) needs status",
+        "test.sample: cl.site.s: capacity_mw: 'lots' is not a number",
+        "test.sample: cl.site.s: status: 7 is not text",
+    ]
+
+
+def test_overlapping_versions_from_one_dataset_are_a_violation() -> None:
+    desired = DesiredState(
+        SAMPLE,
+        claims=[SITE_S],
+        attributes=[
+            site(100, "operating", "2015-03-01", "2020-07-01"),
+            site(130, "operating", "2019-01-01"),
+        ],
+    )
+
+    assert violations(desired) == [
+        "test.sample: cl.site.s: its site versions in [2015-03-01T03:00:00+00:00,"
+        " 2020-07-01T04:00:00+00:00) and [2019-01-01T03:00:00+00:00, ∞) overlap"
+    ]
+
+
+def test_the_database_refuses_overlapping_versions_from_one_dataset_written_without_combupy(
+    registry: Registry,
+) -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "operating", "2015-03-01")]))
+    schema = registry.settings.REGISTRY_SCHEMA
+    overlapping = sa.text(
+        f'INSERT INTO "{schema}".site (entity_id, dataset_id, valid, status)'
+        " SELECT entity_id, dataset_id, tstzrange('2019-01-01', NULL), 'reserve'"
+        f' FROM "{schema}".site'
+    )
+
+    with pytest.raises(sa.exc.IntegrityError) as error, registry.engine.begin() as connection:
+        connection.execute(overlapping)
+
+    assert error.value.orig is not None
+    assert error.value.orig.sqlstate == "23P01"  # type: ignore[attr-defined]
+    assert error.value.orig.diag.constraint_name == "ex_site"  # type: ignore[attr-defined]

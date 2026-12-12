@@ -52,32 +52,31 @@ def normalize(
 def _typed(
     version: AttributeVersion, catalog: Catalog, time_zone: str
 ) -> tuple[AttributeVersion, list[str]]:
-    """`version` with its values of its attributes' types, and what is wrong with it."""
+    """`version` with its values in its attributes' Python types, and what is wrong with it."""
     code = version.type_code
     entity_type = catalog.entity_types.get(code)
     if entity_type is None:
         return version, [f"there is no entity type {code}"]
-    if not entity_type.attributes:
+    declared = entity_type.attributes
+    if not declared:
         return version, [f"the entity type {code} has no attributes"]
     problems = [
-        f"{code} has no attribute {name}"
-        for name in version.attributes.keys() - entity_type.attributes.keys()
+        f"{code} has no attribute {name}" for name in version.attributes if name not in declared
     ]
     missing = [
         name
-        for name, attribute in entity_type.attributes.items()
+        for name, attribute in declared.items()
         if not attribute.null and name not in version.attributes
     ]
     if missing:
-        problems.append(f"its {code} version {version.period} needs {', '.join(missing)}")
+        problems.append(f"its {code} version in {version.period} needs {', '.join(missing)}")
     values = {}
     for name, value in version.attributes.items():
-        if name not in entity_type.attributes:
-            continue
-        try:
-            values[name] = entity_type.attributes[name].to_python(value, time_zone)
-        except ValueError as error:
-            problems.append(f"{name}: {error}")
+        if name in declared:
+            try:
+                values[name] = declared[name].to_python(value, time_zone)
+            except ValueError as error:
+                problems.append(f"{name}: {error}")
     return dataclasses.replace(version, attributes=values), problems
 
 

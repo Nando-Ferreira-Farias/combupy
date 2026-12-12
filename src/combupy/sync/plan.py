@@ -90,3 +90,22 @@ def diff(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
             closes.append(Close(old, fact.period.end))
     deletes: list[PlanEntry] = [Delete(fact) for fact in remaining.values()]
     return deletes + closes + inserts
+
+
+def keep_left_out(
+    entries: Sequence[PlanEntry], desired: Sequence[Fact]
+) -> tuple[list[PlanEntry], list[Fact]]:
+    """`entries` without the deletes of the facts that `desired` leaves out, and those facts.
+
+    This is a sync with `no_delete`. A fact that `desired` still states is synced as usual: the
+    deletes of its versions that `desired` changes stay.
+    """
+    stated = {(type(fact), fact.identity) for fact in desired}
+    kept: list[Fact] = []
+    remaining: list[PlanEntry] = []
+    for entry in entries:
+        if isinstance(entry, Delete) and (type(entry.fact), entry.fact.identity) not in stated:
+            kept.append(entry.fact)
+        else:
+            remaining.append(entry)
+    return remaining, kept

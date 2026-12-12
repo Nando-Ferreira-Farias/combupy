@@ -8,16 +8,17 @@ from combupy.facts import Dataset, DesiredState
 from combupy.registry import current
 from combupy.rules import RuleViolationError, check
 from combupy.sync.normalize import normalize
-from combupy.sync.plan import Plan, PriorityChange, diff
+from combupy.sync.plan import Plan, PriorityChange, diff, keep_left_out
 from combupy.sync.store import Store
 
 
-def sync(desired: DesiredState, *, dry_run: bool = False) -> Plan:
+def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = False) -> Plan:
     """Make the dataset's facts in the registry match `desired`, and return the plan carried out.
 
     Raises `RuleViolationError` with every violation, changing nothing, when the result would
     break the registry's rules. With `dry_run`, changes nothing and returns the plan with its
-    violations instead.
+    violations instead. With `no_delete`, the facts that `desired` leaves out stay, and the rules
+    check the registry with them.
     """
     registry = current()
     with registry.engine.connect() as connection, connection.begin() as transaction:
@@ -26,12 +27,16 @@ def sync(desired: DesiredState, *, dry_run: bool = False) -> Plan:
         state, stored = store.load()
         normalized, violations = normalize(desired, registry.settings.TIME_ZONE)
         before = state.datasets.get(desired.dataset.key)
+        entries = diff(before.claims if before else (), normalized.claims)
+        if no_delete:
+            entries, kept = keep_left_out(entries, normalized.claims)
+            normalized = dataclasses.replace(normalized, claims=(*kept, *normalized.claims))
         result = state.replace(normalized)
         violations += check(result, registry.catalog, before=state)
         resolved = result.entities()
         plan = Plan(
             dataset=desired.dataset.key,
-            entries=tuple(diff(before.claims if before else (), normalized.claims)),
+            entries=tuple(entries),
             created=tuple(sorted(resolved.keys() - stored.keys())),
             removed=tuple(sorted(stored.keys() - resolved.keys())),
             priority_change=_priority_change(before.dataset if before else None, desired.dataset),

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import dataclasses
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
@@ -112,6 +114,30 @@ def test_a_change_of_the_datasets_priority_appears_in_the_plan() -> None:
     assert plan == Plan(dataset="test.sample", priority_change=PriorityChange(0, 5), executed=True)
 
 
+def test_with_no_delete_a_claim_left_out_of_the_desired_state_stays() -> None:
+    chile, nuble = Claim("cl", Country, "Chile"), Claim("cl.region.nuble", Region, "Ñuble")
+    sync(DesiredState(SAMPLE, claims=[chile, nuble]))
+
+    plan = sync(DesiredState(SAMPLE, claims=[chile]), no_delete=True)
+
+    assert plan == Plan(dataset="test.sample", executed=True)
+    assert [area.key for area in AdminArea.objects.all()] == ["cl", "cl.region.nuble"]
+
+
+def test_with_no_delete_a_changed_claim_still_changes() -> None:
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.region.nuble", Region, "Nuble")]))
+
+    plan = sync(
+        DesiredState(SAMPLE, claims=[Claim("cl.region.nuble", Region, "Ñuble")]), no_delete=True
+    )
+
+    assert plan.entries == (
+        Delete(Claim("cl.region.nuble", "region", "Nuble")),
+        Insert(Claim("cl.region.nuble", "region", "Ñuble")),
+    )
+    assert [region.name for region in Region.objects.all()] == ["Ñuble"]
+
+
 def test_claiming_an_entity_as_an_abstract_type_is_a_violation_and_changes_nothing() -> None:
     desired = DesiredState(
         SAMPLE, claims=[Claim("cl", Country, "Chile"), Claim("cl.area.x", AdminArea, "X")]
@@ -151,6 +177,65 @@ def test_every_violation_of_a_sync_is_reported_together() -> None:
         "test.sample: cl.area.x: admin_area is an abstract type, so no entity can have it as its"
         " own type",
     ]
+
+
+def test_a_sync_that_breaks_a_rule_changes_nothing_at_all() -> None:
+    desired = DesiredState(
+        SAMPLE, claims=[Claim("cl", Country, "Chile"), Claim("cl.region.biobio", Region, "Biobío")]
+    )
+    sync(desired)
+
+    with pytest.raises(RuleViolationError):
+        sync(
+            DesiredState(
+                dataclasses.replace(SAMPLE, priority=5),
+                claims=[
+                    Claim("cl", Country, "República de Chile"),
+                    Claim("cl.region.nuble", Region, "Ñuble"),
+                    Claim("cl.area.x", AdminArea, "X"),
+                ],
+            )
+        )
+
+    assert sync(desired, dry_run=True) == Plan(dataset="test.sample")
+    assert [(area.key, area.name) for area in AdminArea.objects.all()] == [
+        ("cl", "Chile"),
+        ("cl.region.biobio", "Biobío"),
+    ]
+
+
+def test_syncing_an_empty_desired_state_removes_the_datasets_claims() -> None:
+    chile, nuble = Claim("cl", Country, "Chile"), Claim("cl.region.nuble", Region, "Ñuble")
+    sync(DesiredState(SAMPLE, claims=[chile, nuble]))
+    sync(DesiredState(Dataset("cl.curated", kind="curated"), claims=[chile]))
+
+    plan = sync(DesiredState(SAMPLE))
+
+    assert plan == Plan(
+        dataset="test.sample",
+        entries=(
+            Delete(Claim("cl", "country", "Chile")),
+            Delete(Claim("cl.region.nuble", "region", "Ñuble")),
+        ),
+        removed=("cl.region.nuble",),
+        executed=True,
+    )
+    assert [area.key for area in AdminArea.objects.all()] == ["cl"]
+
+
+def test_syncs_run_one_at_a_time() -> None:
+    datasets = [Dataset(f"test.source{n}", kind="source") for n in range(8)]
+    start = threading.Barrier(len(datasets))
+
+    def claim_chile(dataset: Dataset) -> Plan:
+        start.wait()
+        return sync(DesiredState(dataset, claims=[Claim("cl", Country, "Chile")]))
+
+    with ThreadPoolExecutor(len(datasets)) as pool:
+        plans = list(pool.map(claim_chile, datasets))
+
+    assert sorted(plan.created for plan in plans) == [()] * 7 + [("cl",)]
+    assert [area.key for area in AdminArea.objects.all()] == ["cl"]
 
 
 def test_a_dataset_needs_a_known_kind_and_time_zone_and_claims_a_key_once() -> None:

@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any, cast
 import sqlalchemy as sa
 from sqlalchemy.sql.selectable import LateralFromClause
 
+from combupy.facts import AttributeVersion, Claim, Dataset
 from combupy.models import Attribute
 from combupy.periods import InstantLike, Period
 from combupy.registry import Registry, current
@@ -213,7 +214,7 @@ def _version_in_force(registry: Registry, code: str, at: datetime) -> LateralFro
         sa.select(*[table.c[name] for name in registry.catalog.entity_types[code].attributes])
         .join_from(table, t.dataset)
         .where(table.c.entity_id == t.entity.c.id, table.c.valid.contains(at))
-        .order_by(t.dataset.c.priority, t.dataset.c.key.collate("C"))
+        .order_by(*_rank(registry))
         .limit(1)
         .lateral(f"{code}_in_force")
     )
@@ -257,6 +258,71 @@ class _Where:
             return self.attributes[name].to_python(value, self.time_zone)
         except ValueError as error:
             raise QueryError(f"{lookup}: {error}") from None
+
+
+def claims_of(entity: EntityType) -> list[tuple[Dataset, Claim]]:
+    """Every dataset's claim of `entity`, each with its dataset, the winning claim first."""
+    registry = current()
+    t = registry.tables
+    claim = t.entity_claim
+    query = (
+        sa.select(*_dataset_columns(registry), claim.c.name, claim.c.lifetime)
+        .join_from(claim, t.dataset)
+        .where(claim.c.entity_id == entity.id)
+        .order_by(*_rank(registry))
+    )
+    with registry.engine.connect() as connection:
+        rows = connection.execute(query).all()
+    code = type(entity)._meta.code
+    assert code is not None
+    claims = []
+    for *dataset, name, lifetime in rows:
+        period = Period.from_range(lifetime)
+        claims.append((Dataset(*dataset), Claim(entity.key, code, name, period.start, period.end)))
+    return claims
+
+
+def attribute_versions_of(entity: EntityType) -> list[tuple[Dataset, AttributeVersion]]:
+    """Every dataset's versions of `entity`'s attributes, each with its dataset: type by type of
+    its lineage (the root type first), then by start (an open start first), then by rank."""
+    registry = current()
+    t = registry.tables
+    code = type(entity)._meta.code
+    assert code is not None
+    versions = []
+    with registry.engine.connect() as connection:
+        for table_code in registry.catalog.lineage(code):
+            if table_code not in t.attributes:
+                continue
+            table = t.attributes[table_code]
+            names = list(registry.catalog.entity_types[table_code].attributes)
+            query = (
+                sa.select(*_dataset_columns(registry), table.c.valid)
+                .add_columns(*[table.c[name] for name in names])
+                .join_from(table, t.dataset)
+                .where(table.c.entity_id == entity.id)
+                .order_by(sa.func.lower(table.c.valid).nulls_first(), *_rank(registry))
+            )
+            for row in connection.execute(query):
+                dataset = Dataset(*row[:5])
+                period = Period.from_range(row[5])
+                values = dict(zip(names, row[6:], strict=True))
+                version = AttributeVersion(entity.key, table_code, values, period.start, period.end)
+                versions.append((dataset, version))
+    return versions
+
+
+def _dataset_columns(registry: Registry) -> list[Column]:
+    """A dataset's columns, in the order of `Dataset`'s fields."""
+    dataset = registry.tables.dataset
+    names = ("key", "kind", "priority", "timezone", "description")
+    return [dataset.c[name] for name in names]
+
+
+def _rank(registry: Registry) -> list[Column]:
+    """The order in which datasets win: by priority, then by key (as Python sorts it)."""
+    dataset = registry.tables.dataset
+    return [dataset.c.priority, dataset.c.key.collate("C")]
 
 
 class Manager[E: EntityType]:

@@ -36,6 +36,7 @@ CURATED = Dataset("cl.curated", kind="curated", timezone="America/Santiago")
 
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
 
+JUNE_1_2014_IN_CHILE = datetime(2014, 6, 1, 4, tzinfo=UTC)
 MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
@@ -475,3 +476,39 @@ def test_get_fetches_one_entity_by_key_or_id() -> None:
         Machine.MultipleEntitiesReturned, match="2 machine entities match status='operating'"
     ):
         Machine.objects.get(status="operating")
+
+
+def test_an_entitys_claims_and_every_datasets_attribute_versions_stay_readable() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S],
+            attributes=[
+                site(100, "operating", "2015-03-01", "2020-07-01"),
+                site(130, "operating", "2020-07-01"),
+            ],
+        )
+    )
+    sync(
+        DesiredState(
+            OTHER,
+            claims=[Claim("cl.site.s", Site, "S solar park", start="2014-06-01")],
+            attributes=[site(95, "operating", "2014-06-01")],
+        )
+    )
+
+    site_s = Site.objects.get(key="cl.site.s")
+
+    def version(capacity_mw: int, start: datetime, end: datetime | None = None) -> AttributeVersion:
+        values = {"capacity_mw": Decimal(capacity_mw), "status": "operating"}
+        return AttributeVersion("cl.site.s", "site", values, start, end)
+
+    assert site_s.claims() == [
+        (SAMPLE, Claim("cl.site.s", "site", "Site S", MARCH_1_2015_IN_CHILE)),
+        (OTHER, Claim("cl.site.s", "site", "S solar park", JUNE_1_2014_IN_CHILE)),
+    ]
+    assert site_s.attribute_versions() == [
+        (OTHER, version(95, JUNE_1_2014_IN_CHILE)),
+        (SAMPLE, version(100, MARCH_1_2015_IN_CHILE, JULY_1_2020_IN_CHILE)),
+        (SAMPLE, version(130, JULY_1_2020_IN_CHILE)),
+    ]

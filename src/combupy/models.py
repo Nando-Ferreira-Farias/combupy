@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, overload
 from combupy.periods import InstantLike, PeriodError, instant
 
 if TYPE_CHECKING:
+    from combupy.facts import AttributeVersion, Claim, Dataset
     from combupy.periods import Period
     from combupy.query import Manager
 
@@ -282,6 +283,20 @@ class EntityType(metaclass=EntityTypeMeta):
         self.lifetime = lifetime
         for attribute, value in attributes.items():
             setattr(self, attribute, value)
+
+    def claims(self) -> list[tuple[Dataset, Claim]]:
+        """Every dataset's claim of the entity, each with its dataset, the winning claim first."""
+        from combupy.query import claims_of
+
+        return claims_of(self)
+
+    def attribute_versions(self) -> list[tuple[Dataset, AttributeVersion]]:
+        """Every dataset's versions of the entity's attributes, each with its dataset, whether
+        readers see them or not: type by type (the root type first), then by start, then in the
+        order datasets win."""
+        from combupy.query import attribute_versions_of
+
+        return attribute_versions_of(self)
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, EntityType) and type(other) is type(self) and other.id == self.id

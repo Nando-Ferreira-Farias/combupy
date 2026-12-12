@@ -24,12 +24,13 @@ from combupy.sync import (
     RuleViolationError,
     sync,
 )
-from tests.testproject.models import Machine, Site
+from tests.testproject.models import AdminArea, Country, Facility, Machine, Region, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
 OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
+CURATED = Dataset("cl.curated", kind="curated", timezone="America/Santiago")
 
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
 
@@ -329,3 +330,67 @@ def test_the_database_refuses_overlapping_versions_from_one_dataset_written_with
     assert error.value.orig is not None
     assert error.value.orig.sqlstate == "23P01"  # type: ignore[attr-defined]
     assert error.value.orig.diag.constraint_name == "ex_site"  # type: ignore[attr-defined]
+
+
+def test_a_subtypes_attributes_read_together_with_its_parent_types() -> None:
+    sync(
+        DesiredState(
+            CURATED,
+            claims=[Claim("cl", Country, "Chile")],
+            attributes=[
+                AttributeVersion("cl", Country, {"currency": "CLP", "timezone": "America/Santiago"})
+            ],
+        )
+    )
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[Claim("cl.region.nuble", "region", "Ñuble", start="2018-09-06")],
+            attributes=[
+                AttributeVersion("cl", AdminArea, {"area_km2": Decimal("752842.93")}),
+                AttributeVersion(
+                    "cl.region.nuble", AdminArea, {"area_km2": Decimal("13089.22")}, "2018-09-06"
+                ),
+            ],
+        )
+    )
+
+    [chile] = Country.objects.all()
+    areas = AdminArea.objects.as_of("2019-01-01")
+
+    assert (chile.area_km2, chile.currency, chile.timezone) == (
+        Decimal("752842.93"),
+        "CLP",
+        "America/Santiago",
+    )
+    assert [(type(area), area.key, area.area_km2) for area in areas] == [
+        (Country, "cl", Decimal("752842.93")),
+        (Region, "cl.region.nuble", Decimal("13089.22")),
+    ]
+    assert [area.currency for area in areas if isinstance(area, Country)] == ["CLP"]
+
+
+def test_a_parent_types_read_gives_each_entity_the_attributes_of_its_own_type() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S, Claim("cl.machine.m1", Machine, "Machine 1", start="2015-03-01")],
+            attributes=[
+                site(100, "operating", "2015-03-01"),
+                AttributeVersion(
+                    "cl.machine.m1", Machine, {"status": "reserve", "units": 2}, "2015-03-01"
+                ),
+            ],
+        )
+    )
+
+    facilities = Facility.objects.as_of("2016-01-01")
+
+    assert [(type(f), f.key, f.status) for f in facilities] == [
+        (Machine, "cl.machine.m1", "reserve"),
+        (Site, "cl.site.s", "operating"),
+    ]
+    assert [getattr(f, "units", "not a machine attribute") for f in facilities] == [
+        2,
+        "not a machine attribute",
+    ]

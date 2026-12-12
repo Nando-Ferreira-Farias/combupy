@@ -6,12 +6,13 @@ its capacity. Plain dates are local days in America/Santiago.
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
-from combupy.sync import AttributeVersion, Claim, Dataset, DesiredState, sync
-from tests.testproject.models import Site
+from combupy.sync import AttributeVersion, Claim, Close, Dataset, Delete, DesiredState, Insert, sync
+from tests.testproject.models import Machine, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -19,6 +20,9 @@ SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
 OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
 
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
+
+MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
+JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
 
 
 def site(
@@ -102,3 +106,117 @@ def test_between_datasets_of_equal_priority_the_dataset_key_that_sorts_first_win
         )
 
     assert site_s_as_of("2016-01-01") == (Decimal(1), "operating")
+
+
+def test_moving_only_the_end_of_a_version_plans_a_close() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "operating", "2015-03-01")]))
+
+    plan = sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S],
+            attributes=[
+                site(100, "operating", "2015-03-01", "2020-07-01"),
+                site(130, "operating", "2020-07-01"),
+            ],
+        )
+    )
+
+    stored = {"capacity_mw": Decimal(100), "status": "operating"}
+    assert plan.entries == (
+        Close(
+            AttributeVersion("cl.site.s", "site", stored, MARCH_1_2015_IN_CHILE),
+            end=JULY_1_2020_IN_CHILE,
+        ),
+        Insert(
+            AttributeVersion(
+                "cl.site.s",
+                "site",
+                {"capacity_mw": Decimal(130), "status": "operating"},
+                JULY_1_2020_IN_CHILE,
+            )
+        ),
+    )
+    assert [site_s_as_of(f"{year}-01-01") for year in (2019, 2021)] == [
+        (Decimal(100), "operating"),
+        (Decimal(130), "operating"),
+    ]
+
+
+def test_any_other_change_to_a_version_plans_a_delete_and_an_insert() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "operating", "2015-03-01")]))
+
+    changed_value = sync(
+        DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "reserve", "2015-03-01")])
+    )
+    changed_start = sync(
+        DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "reserve", "2016-01-01")])
+    )
+
+    assert [type(entry) for entry in changed_value.entries] == [Delete, Insert]
+    assert [type(entry) for entry in changed_start.entries] == [Delete, Insert]
+    assert [entry.fact.attributes["status"] for entry in changed_value.entries] == [
+        "operating",
+        "reserve",
+    ]
+    assert site_s_as_of("2015-06-01") == (None, None)
+    assert site_s_as_of("2016-06-01") == (Decimal(100), "reserve")
+
+
+def test_syncing_the_same_attribute_versions_again_plans_nothing() -> None:
+    desired = DesiredState(
+        SAMPLE,
+        claims=[SITE_S],
+        attributes=[
+            site(100, "operating", "2015-03-01", "2020-07-01"),
+            site(130, "reserve", "2020-07-01"),
+        ],
+    )
+    sync(desired)
+
+    assert sync(desired).entries == ()
+
+
+def test_each_type_of_attribute_reads_back_in_its_python_type_and_syncs_again_unchanged() -> None:
+    desired = DesiredState(
+        SAMPLE,
+        claims=[Claim("cl.machine.m1", Machine, "Machine 1", start="2015-03-01")],
+        attributes=[
+            AttributeVersion(
+                "cl.machine.m1",
+                Machine,
+                {
+                    "capacity_mw": 99.5,
+                    "status": "operating",
+                    "units": 3,
+                    "efficiency": Decimal("0.42"),
+                    "hybrid": True,
+                    "commissioned": "2015-03-01",
+                    "inspected": "2024-01-15T12:30",
+                },
+                start="2015-03-01",
+            )
+        ],
+    )
+    sync(desired)
+
+    [machine] = Machine.objects.as_of("2020-01-01")
+
+    assert (
+        machine.capacity_mw,
+        machine.status,
+        machine.units,
+        machine.efficiency,
+        machine.hybrid,
+        machine.commissioned,
+        machine.inspected,
+    ) == (
+        Decimal("99.5"),
+        "operating",
+        3,
+        0.42,
+        True,
+        date(2015, 3, 1),
+        datetime(2024, 1, 15, 15, 30, tzinfo=UTC),
+    )
+    assert sync(desired).entries == ()

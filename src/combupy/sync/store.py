@@ -16,12 +16,13 @@ from combupy.facts import Dataset, DesiredState, Fact
 from combupy.periods import Period
 from combupy.schema.tables import RegistryTables
 from combupy.state import RegistryState, ResolvedEntity
+from combupy.sync.aliases import AliasTable
 from combupy.sync.attributes import AttributeTable
 from combupy.sync.claims import ClaimTable
 from combupy.sync.fact_table import FactTable, Ids
 from combupy.sync.plan import Close, Delete, Insert, Plan
 
-FACT_TABLES: list[type[FactTable[Any]]] = [ClaimTable, AttributeTable]
+FACT_TABLES: list[type[FactTable[Any]]] = [ClaimTable, AttributeTable, AliasTable]
 """Where each kind of fact is stored."""
 
 

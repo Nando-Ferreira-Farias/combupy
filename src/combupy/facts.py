@@ -170,6 +170,41 @@ class AttributeVersion:
         return AttributeVersion(self.key, self.type_code, self.attributes, start, end)
 
 
+@dataclass(frozen=True)
+class Alias:
+    """A dataset's statement that, during a validity period, `code` in another system's `scheme`
+    means the entity `key`.
+
+    A code means one entity at a time, across all datasets: the versions of a (scheme, code)
+    never overlap, whichever datasets state them.
+    """
+
+    key: str
+    scheme: str
+    code: str
+    start: InstantLike | None = None
+    end: InstantLike | None = None
+
+    @property
+    def identity(self) -> tuple[str, ...]:
+        return (self.scheme, self.code)
+
+    @property
+    def subject(self) -> str:
+        return self.key
+
+    @property
+    def values(self) -> tuple[object, ...]:
+        return (self.key,)
+
+    @property
+    def period(self) -> Period:
+        return period(self.start, self.end)
+
+    def normalized(self, start: datetime | None, end: datetime | None) -> Alias:
+        return Alias(self.key, self.scheme, self.code, start, end)
+
+
 def period(start: InstantLike | None, end: InstantLike | None) -> Period:
     """The period of a normalized fact."""
     assert isinstance(start, datetime | None), start
@@ -189,6 +224,7 @@ class DesiredState:
     dataset: Dataset
     claims: Sequence[Claim] = field(default=(), metadata=facts_of(Claim))
     attributes: Sequence[AttributeVersion] = field(default=(), metadata=facts_of(AttributeVersion))
+    aliases: Sequence[Alias] = field(default=(), metadata=facts_of(Alias))
 
     def facts(self) -> list[Fact]:
         """Every fact the dataset states, kind by kind in the order of the fields."""

@@ -65,7 +65,18 @@ def no_abstract_entities(context: RuleContext) -> Iterable[Violation]:
             )
 
 
+def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
+    """A dataset claims a key once."""
+    for desired in context.state.datasets.values():
+        seen: set[str] = set()
+        for claim in desired.claims:
+            if claim.key in seen:
+                yield Violation(desired.dataset.key, f"{claim.key} is claimed twice")
+            seen.add(claim.key)
+
+
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
+    one_claim_per_key,
     known_entity_types,
     no_abstract_entities,
 ]

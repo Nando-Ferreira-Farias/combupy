@@ -6,10 +6,13 @@ from datetime import UTC, datetime
 
 import pytest
 
+from combupy.periods import Period
 from combupy.registry import Registry
 from combupy.sync import (
     Claim,
+    Close,
     Dataset,
+    Delete,
     DesiredState,
     Insert,
     Plan,
@@ -17,7 +20,7 @@ from combupy.sync import (
     Violation,
     sync,
 )
-from tests.testproject.models import AdminArea, Country, Region
+from tests.testproject.models import AdminArea, Country, Province, Region
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -54,6 +57,48 @@ def test_syncing_the_same_desired_state_again_plans_nothing() -> None:
     plan = sync(desired)
 
     assert plan == Plan(dataset="test.sample", executed=True)
+
+
+def test_moving_only_the_end_of_a_claim_plans_a_close() -> None:
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.province.nuble", Province, "Ñuble")]))
+
+    plan = sync(
+        DesiredState(
+            SAMPLE, claims=[Claim("cl.province.nuble", Province, "Ñuble", end="2018-09-06")]
+        )
+    )
+
+    assert plan.entries == (
+        Close(Claim("cl.province.nuble", "province", "Ñuble"), end=SEPTEMBER_6_2018_IN_CHILE),
+    )
+    provinces = Province.objects.as_of("2018-01-01")
+    assert [province.lifetime for province in provinces] == [
+        Period(None, SEPTEMBER_6_2018_IN_CHILE)
+    ]
+    assert list(Province.objects.as_of("2019-01-01")) == []
+
+
+def test_any_other_change_to_a_claim_plans_a_delete_and_an_insert() -> None:
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.region.nuble", Region, "Nuble")]))
+
+    plan = sync(DesiredState(SAMPLE, claims=[Claim("cl.region.nuble", Region, "Ñuble")]))
+
+    assert plan.entries == (
+        Delete(Claim("cl.region.nuble", "region", "Nuble")),
+        Insert(Claim("cl.region.nuble", "region", "Ñuble")),
+    )
+    assert [region.name for region in Region.objects.all()] == ["Ñuble"]
+
+
+def test_a_claim_left_out_of_the_desired_state_is_deleted_and_its_entity_removed() -> None:
+    chile, nuble = Claim("cl", Country, "Chile"), Claim("cl.region.nuble", Region, "Ñuble")
+    sync(DesiredState(SAMPLE, claims=[chile, nuble]))
+
+    plan = sync(DesiredState(SAMPLE, claims=[chile]))
+
+    assert plan.entries == (Delete(Claim("cl.region.nuble", "region", "Ñuble")),)
+    assert plan.removed == ("cl.region.nuble",)
+    assert [area.key for area in AdminArea.objects.all()] == ["cl"]
 
 
 def test_claiming_an_entity_as_an_abstract_type_is_a_violation_and_changes_nothing() -> None:
@@ -94,6 +139,23 @@ def test_every_violation_of_a_sync_is_reported_together() -> None:
         "test.sample: cl.planet.mars: there is no entity type planet",
         "test.sample: cl.area.x: admin_area is an abstract type, so no entity can have it as its"
         " own type",
+    ]
+
+
+def test_a_dataset_needs_a_known_kind_and_time_zone_and_claims_a_key_once() -> None:
+    dataset = Dataset("test.bad", kind="guessed", timezone="Mars/Olympus")  # type: ignore[arg-type]
+    desired = DesiredState(
+        dataset,
+        claims=[Claim("cl", Country, "Chile", start="2000-01-01"), Claim("cl", Country, "Chile")],
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(desired)
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.bad: the dataset's kind must be curated, source or derived, not 'guessed'",
+        "test.bad: the dataset's time zone 'Mars/Olympus' is not a known time zone",
+        "test.bad: cl is claimed twice",
     ]
 
 

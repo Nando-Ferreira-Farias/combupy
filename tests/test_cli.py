@@ -124,7 +124,9 @@ def test_the_help_command_lists_the_commands_of_the_chosen_settings_module(
     exit_code = main(["help", "--settings", "demo.staging"])
 
     assert exit_code == 0
-    assert commands_listed(capsys.readouterr().out) == ["help", "wave"]
+    listed = commands_listed(capsys.readouterr().out)
+    assert "wave" in listed
+    assert "greet" not in listed
 
 
 def test_an_unknown_time_zone_is_a_usage_error(

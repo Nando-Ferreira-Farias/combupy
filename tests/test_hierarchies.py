@@ -224,3 +224,42 @@ def test_a_dataset_places_a_child_under_one_parent_at_a_time() -> None:
         " cl.province.diguillin in [2018-09-06T03:00:00+00:00, ∞) and"
         " cl.province.diguillin in [2019-01-01T03:00:00+00:00, 2020-01-01T03:00:00+00:00)"
     ]
+
+
+def test_an_edge_names_claimed_entities_and_lies_within_their_lifetimes() -> None:
+    sync(chile())
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(
+                SAMPLE,
+                claims=[
+                    Claim("cl.region.nuble", Region, "Ñuble", start=SPLIT),
+                    Claim("cl.province.nuble", Province, "Ñuble", end=SPLIT),
+                    Claim("cl.province.diguillin", Province, "Diguillín", start=SPLIT),
+                    Claim("cl.site.s", Site, "Site S", start="2015-03-01"),
+                ],
+                edges=[
+                    Edge("planets", "cl.region.nuble", "cl", start=SPLIT),
+                    Edge(GeoAdmin, "cl.region.nuble", "cl"),
+                    Edge(GeoAdmin, "cl.province.diguillin", "cl.region.biobio", start=SPLIT),
+                    Edge(GeoAdmin, "cl.commune.chillan", "cl.province.diguillin", start=SPLIT),
+                    Edge(GeoAdmin, "cl.province.nuble", "cl.region.nuble", end=SPLIT),
+                    Edge(SiteComposition, "cl.site.s", "cl.site.s", start="2015-03-01"),
+                ],
+            )
+        )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.region.nuble: there is no hierarchy planets",
+        "test.sample: cl.region.nuble: its edge in geo_admin in [-∞, ∞) lies outside its"
+        " lifetime [2018-09-06T03:00:00+00:00, ∞)",
+        "test.sample: cl.province.diguillin: no dataset claims cl.region.biobio, so it can't be"
+        " its parent in geo_admin",
+        "test.sample: cl.commune.chillan: no dataset claims it, so it can't have an edge in"
+        " geo_admin",
+        "test.sample: cl.province.nuble: its edge in geo_admin in"
+        " [-∞, 2018-09-06T03:00:00+00:00) lies outside the lifetime"
+        " [2018-09-06T03:00:00+00:00, ∞) of its parent cl.region.nuble",
+        "test.sample: cl.site.s: it can't be its own parent in site_composition",
+    ]

@@ -96,6 +96,38 @@ def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
             seen.add(claim.key)
 
 
+def edges_of_entities(context: RuleContext) -> Iterable[Violation]:
+    """An edge names a hierarchy of the catalog and entities that some dataset claims, never a
+    child as its own parent, and lies within the lifetimes of the child and the parent."""
+    entities = context.state.entities()
+    for dataset, edge in context.state.facts(Edge):
+        hierarchy, period = edge.hierarchy_code, edge.period
+        problems = []
+        if hierarchy not in context.catalog.hierarchies:
+            problems.append(f"there is no hierarchy {hierarchy}")
+        child = entities.get(edge.child)
+        if child is None:
+            problems.append(f"no dataset claims it, so it can't have an edge in {hierarchy}")
+        elif not child.lifetime.contains(period):
+            problems.append(
+                f"its edge in {hierarchy} in {period} lies outside its lifetime {child.lifetime}"
+            )
+        parent = None if edge.parent is None else entities.get(edge.parent)
+        if edge.parent == edge.child:
+            problems.append(f"it can't be its own parent in {hierarchy}")
+        elif edge.parent is not None and parent is None:
+            problems.append(
+                f"no dataset claims {edge.parent}, so it can't be its parent in {hierarchy}"
+            )
+        elif parent is not None and not parent.lifetime.contains(period):
+            problems.append(
+                f"its edge in {hierarchy} in {period} lies outside the lifetime"
+                f" {parent.lifetime} of its parent {parent.key}"
+            )
+        for problem in problems:
+            yield Violation(dataset.key, f"{edge.child}: {problem}")
+
+
 def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
     """An edge follows its hierarchy's rules, which match subtypes on both sides: a rule allows
     the child's type under the parent's, or as a root for an edge with no parent."""
@@ -190,6 +222,7 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     known_entity_types,
     no_abstract_entities,
     permanent_entity_types,
+    edges_of_entities,
     edges_follow_hierarchy_rules,
     one_parent_at_a_time,
     aliases_of_entities,

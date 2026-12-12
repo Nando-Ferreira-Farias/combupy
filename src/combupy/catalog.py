@@ -4,8 +4,11 @@
 `CatalogError` with every mistake it finds. The resulting `Catalog` is what the rest of combupy
 works from: the schema, the rules, sync and the reads.
 
-To add a kind of declaration (attributes, relations, code tables, hierarchies, rules): read it in
-`load_catalog`, check it in `_Checker`, and give `Catalog` a lookup for it.
+Hierarchies hold their rules, both those their own class declares and those that
+`HierarchyRules` classes add. `Catalog.allows` tells whether a hierarchy's rules allow an edge.
+
+To add a kind of declaration (attributes, relations, code tables): read it in `load_catalog`,
+check it in `_Checker`, and give `Catalog` a lookup for it.
 """
 
 from __future__ import annotations

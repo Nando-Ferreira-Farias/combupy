@@ -108,7 +108,7 @@ class HierarchyManager:
             entities = _entities(
                 registry,
                 connection,
-                [id for row in rows for id in row.path] + _ids(rows, "parent_id"),
+                [node for row in rows for node in row.path] + _ids(rows, "parent_id"),
             )
         if start_id is not None and len(rows) == 1 and not rows[0].placed:
             return []
@@ -117,7 +117,7 @@ class HierarchyManager:
                 entity=entities[row.entity_id],
                 parent=None if row.parent_id is None else entities[row.parent_id],
                 depth=row.depth,
-                path=tuple(entities[id] for id in row.path),
+                path=tuple(entities[node] for node in row.path),
             )
             for row in rows
         ]
@@ -185,24 +185,28 @@ def _tree(registry: Registry, edges: sa.CTE, start_id: int | None) -> sa.CTE:
 
 
 def _ids(rows: Iterable[sa.Row[tuple[object, ...]]], column: str) -> list[int]:
-    return [id for row in rows if (id := getattr(row, column)) is not None]
+    return [value for row in rows if (value := getattr(row, column)) is not None]
 
 
 def _entity_id(registry: Registry, connection: sa.Connection, entity: EntityType | str) -> int:
     if not isinstance(entity, str):
         return entity.id
     t = registry.tables
-    id = connection.execute(sa.select(t.entity.c.id).where(t.entity.c.key == entity)).scalar()
-    if id is None:
+    found = connection.execute(sa.select(t.entity.c.id).where(t.entity.c.key == entity)).scalar()
+    if found is None:
         raise LookupError(f"there is no entity {entity}")
-    return int(id)
+    return int(found)
 
 
 def _entities(
     registry: Registry, connection: sa.Connection, ids: Iterable[int]
 ) -> dict[int, EntityType]:
-    """The entities with the ids `ids`, each an instance of its own type's class, by id."""
+    """The entities with the ids `ids`, each an instance of its own type's class, by id.
+
+    The ids go as one array, so that a large tree stays within PostgreSQL's limit on parameters.
+    """
     t = registry.tables
+    array = sa.bindparam("ids", sorted(set(ids)), type_=postgresql.ARRAY(sa.BigInteger))
     query = (
         sa.select(
             t.entity.c.id,
@@ -212,7 +216,7 @@ def _entities(
             t.entity_type.c.code,
         )
         .join_from(t.entity, t.entity_type)
-        .where(t.entity.c.id.in_(set(ids)))
+        .where(t.entity.c.id == sa.any_(array))
     )
     return {
         row.id: cast("type[EntityType]", registry.catalog.entity_types[row.code].declaration)(

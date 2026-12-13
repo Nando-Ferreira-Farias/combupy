@@ -463,3 +463,28 @@ def test_an_instant_a_write_cant_read_is_a_violation_as_in_a_sync() -> None:
     assert [str(violation) for violation in error.value.violations] == [
         "test.sample: cl.site.s: '2024-02-30' is not a date or an ISO timestamp"
     ]
+
+
+def test_a_move_that_closes_a_cycle_with_another_datasets_edges_is_refused_as_a_sync_would() -> (
+    None
+):
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S, SITE_T],
+            edges=[Edge(SiteComposition, "cl.site.t", "cl.site.s", start="2019-01-01")],
+        )
+    )
+    equivalent = DesiredState(
+        OTHER, edges=[Edge(SiteComposition, "cl.site.s", "cl.site.t", start="2019-01-01")]
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        Writer(OTHER).move("cl.site.s", SiteComposition, "cl.site.t", "2019-01-01")
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.other: cl.site.s: placing it under cl.site.t in site_composition in"
+        " [2019-01-01T03:00:00+00:00, ∞) makes a cycle, as test.sample places cl.site.t under"
+        " cl.site.s in [2019-01-01T03:00:00+00:00, ∞)"
+    ]
+    assert error.value.violations == list(sync(equivalent, dry_run=True).violations)

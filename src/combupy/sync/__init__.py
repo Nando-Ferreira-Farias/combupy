@@ -18,6 +18,7 @@ from combupy.facts import Alias, AttributeVersion, Claim, Dataset, DesiredState,
 from combupy.rules import RuleViolationError, Violation
 from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
 from combupy.sync.run import sync
+from combupy.sync.writes import Writer
 
 __all__ = [
     "Alias",
@@ -34,5 +35,6 @@ __all__ = [
     "PriorityChange",
     "RuleViolationError",
     "Violation",
+    "Writer",
     "sync",
 ]

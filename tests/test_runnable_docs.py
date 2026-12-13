@@ -297,3 +297,48 @@ def test_exporting_the_database_url_gives_the_test_database(tmp_path: Path, read
             """,
         )
     )
+
+
+def test_a_file_written_again_must_emphasize_the_lines_it_changes(
+    tmp_path: Path, reader: Reader
+) -> None:
+    (reader.root / "settings.py").write_text('TIME_ZONE = "UTC"\nMODELS = ["grid.models"]\n')
+
+    reader.follow(
+        page(
+            tmp_path,
+            """
+            ```{code-block} python
+            :caption: `settings.py`
+            :emphasize-lines: 1,3
+
+            TIME_ZONE = "America/Santiago"
+            MODELS = ["grid.models"]
+            DATA_DIR = "data"
+            ```
+            """,
+        )
+    )
+
+    assert (reader.root / "settings.py").read_text() == (
+        'TIME_ZONE = "America/Santiago"\nMODELS = ["grid.models"]\nDATA_DIR = "data"\n'
+    )
+
+
+@pytest.mark.parametrize(
+    ("emphasized", "new_text", "problem"),
+    [
+        ("", 'TIME_ZONE = "America/Santiago"\nMODELS = ["grid.models"]\n', "changes line 1"),
+        ("2", 'TIME_ZONE = "America/Santiago"\nMODELS = ["grid.models"]\n', "changes line 1"),
+        ("1", 'TIME_ZONE = "America/Santiago"\n', "removes 1 line"),
+    ],
+)
+def test_a_file_written_again_must_not_change_lines_it_doesn_t_emphasize(
+    tmp_path: Path, reader: Reader, emphasized: str, new_text: str, problem: str
+) -> None:
+    (reader.root / "settings.py").write_text('TIME_ZONE = "UTC"\nMODELS = ["grid.models"]\n')
+    options = f":emphasize-lines: {emphasized}\n" if emphasized else ""
+    text = f"```{{code-block}} python\n:caption: `settings.py`\n{options}\n{new_text}```\n"
+
+    with pytest.raises(StepFailed, match=f"settings.py {problem}"):
+        reader.follow(page(tmp_path, text))

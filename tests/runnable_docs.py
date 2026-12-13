@@ -15,9 +15,11 @@ Each code block of a page is a step, run in the order of the page:
   examples run as doctests: what each prints must match what the page shows. A run of `pycon`
   blocks with only prose between them is one session.
 - A `{code-block}` whose `:caption:` names a file writes the file, with the block as its whole
-  content. A caption ``At the start of `f()` in `path` `` or ``At the end of `f()` in `path` ``
-  adds the block's lines there in the function `f` of the existing Python file. A path may hold
-  `*`, which must match one file.
+  content. When the file exists, the block must show what changes: it emphasizes every line it
+  changes or adds (`:emphasize-lines:`), and removes none. A caption
+  ``At the start of `f()` in `path` `` or ``At the end of `f()` in `path` `` adds the block's
+  lines there in the function `f` of an existing Python file, such as a generated migration. That
+  path may hold `*`, which must match one file.
 
 Any other code block fails the page: a runnable page shows nothing that the reader can't run.
 
@@ -28,6 +30,7 @@ the test's database, whatever URL the page shows.
 from __future__ import annotations
 
 import ast
+import difflib
 import doctest
 import os
 import re
@@ -71,6 +74,15 @@ def function_lines(path: Path, name: str) -> tuple[int, int]:
     return first.lineno - 1, body[-1].end_lineno or body[-1].lineno
 
 
+def line_numbers(ranges: str) -> set[int]:
+    """The line numbers of `:emphasize-lines:`, such as `3,5-7`."""
+    numbers: set[int] = set()
+    for part in filter(None, (part.strip() for part in ranges.split(","))):
+        first, _, last = part.partition("-")
+        numbers.update(range(int(first), int(last or first) + 1))
+    return numbers
+
+
 @dataclass(frozen=True)
 class Block:
     """A code block of a page."""
@@ -109,6 +121,17 @@ def blocks(page: Path) -> list[Block]:
     return found
 
 
+def toctree(index: Path) -> list[Path]:
+    """The pages that the `{toctree}` of the page `index` lists, in its order."""
+    return [
+        index.parent / f"{line.strip()}.md"
+        for block in blocks(index)
+        if block.language == "{toctree}"
+        for line in block.content.splitlines()
+        if line.strip()
+    ]
+
+
 def base_environment() -> dict[str, str]:
     """The environment of a reader's commands: this one, without combupy's settings, with this
     Python environment's scripts first on the PATH."""
@@ -137,7 +160,7 @@ class Reader:
     cwd: Path = field(init=False)
     environment: dict[str, str] = field(default_factory=base_environment)
     commands: list[str] = field(default_factory=list)
-    """The commands run so far, as the pages write them."""
+    """The commands run so far, as the pages write them, and `python` for each Python session."""
 
     def __post_init__(self) -> None:
         self.cwd = self.root
@@ -167,6 +190,7 @@ class Reader:
         """
         if not session:
             return
+        self.commands.append("python")
         lines = [""] * (session[-1].line + session[-1].content.count("\n"))
         for block in session:
             for number, line in enumerate(block.content.splitlines(), start=block.line):
@@ -222,8 +246,31 @@ class Reader:
             path.write_text("".join([*lines[:at], block.content, *lines[at:]]))
             return
         path = self.cwd / caption.strip("`")
+        if path.exists():
+            self.check_changes(block, path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(block.content)
+
+    def check_changes(self, block: Block, path: Path) -> None:
+        """Check that a block that writes `path` again emphasizes every line it changes or adds,
+        and removes none, so that the page shows what changes."""
+        emphasized = line_numbers(block.options.get("emphasize-lines", ""))
+        old = path.read_text().splitlines()
+        new = block.content.splitlines()
+        matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
+        for tag, old_start, old_end, start, end in matcher.get_opcodes():
+            count = (old_end - old_start) - (end - start)
+            if tag != "equal" and count > 0:
+                raise StepFailed(
+                    f"{block.where()}: {path.name} removes {count} line{'s' * (count > 1)}"
+                    f" (from line {old_start + 1} of the file), which the page can't show"
+                )
+            for number in range(start + 1, end + 1):
+                if tag != "equal" and number not in emphasized:
+                    raise StepFailed(
+                        f"{block.where()}: {path.name} changes line {number} without emphasizing"
+                        " it (:emphasize-lines:)"
+                    )
 
     def existing(self, block: Block, pattern: str) -> Path:
         """The one file in the working folder that `pattern` names."""

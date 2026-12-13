@@ -44,7 +44,8 @@ from tests.testproject.models import (
 
 DATA = Path(__file__).parent / "testproject" / "data"
 """The test project's dataset folders: the Biobío/Ñuble split, as cl.curated, test.sample and
-test.other state it."""
+test.other state it. The two curated datasets rank first, cl.curated (priority 0) ahead of
+test.sample (priority 10), then the source test.other (priority 100)."""
 
 SEPTEMBER_6_2018_IN_CHILE = datetime(2018, 9, 6, 3, tzinfo=UTC)
 SPLIT = "2018-09-06"
@@ -78,6 +79,7 @@ TEST_SAMPLE = DesiredState(
     Dataset(
         "test.sample",
         kind="curated",
+        priority=10,
         timezone="America/Santiago",
         description="Biobío and Ñuble around the 2018 split, and two sites with their machines.",
     ),

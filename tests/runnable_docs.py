@@ -35,6 +35,7 @@ import doctest
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -164,6 +165,16 @@ class Reader:
 
     def __post_init__(self) -> None:
         self.cwd = self.root
+
+    def copy(self, root: Path, database_url: str) -> Reader:
+        """A reader who has followed the same pages, in a copy of this reader's folder at `root`,
+        with the database at `database_url`, a copy of this reader's."""
+        shutil.copytree(self.root, root, symlinks=True)
+        copy = Reader(root, database_url, environment=dict(self.environment))
+        copy.cwd = root / self.cwd.relative_to(self.root)
+        if DATABASE_URL in copy.environment:
+            copy.environment[DATABASE_URL] = database_url
+        return copy
 
     def follow(self, page: Path) -> None:
         """Run every step of `page`. Raises `StepFailed` at the first step that fails."""

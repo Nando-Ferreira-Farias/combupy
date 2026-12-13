@@ -34,6 +34,9 @@ cd grid
 export COMBUPY_DATABASE_URL=postgresql://user:password@localhost/grid
 ```
 
+`startproject` also installs combupy's agent skills into `.claude/skills/`, so that a coding agent
+knows how to use combupy from the start.
+
 Declare your catalog in `grid/models/`, then create its tables:
 
 ```console
@@ -41,9 +44,11 @@ combupy makemigrations -m "First catalog"
 combupy migrate
 ```
 
-Put a dataset folder under `data/`. `apply` shows the plan, and `apply --execute` carries it out:
+Put a dataset folder under `data/`. `validate` checks it offline, `apply` shows the plan, and
+`apply --execute` carries it out:
 
 ```console
+combupy validate
 combupy apply
 combupy apply --execute
 ```

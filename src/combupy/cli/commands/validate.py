@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from combupy.cli.base import BaseCommand
+from combupy.cli.base import BaseCommand, CommandError
 from combupy.conf import Settings
 from combupy.data_contract import dataset_folders, validate_folder
 
@@ -20,6 +20,11 @@ class Command(BaseCommand):
 
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:
         folders = args.folders or [_shown(folder) for folder in dataset_folders(settings.DATA_DIR)]
+        if not folders:
+            raise CommandError(
+                "there is no dataset folder (a folder with a _dataset.tsv) in"
+                f" {_shown(settings.DATA_DIR)}: give the folders to validate, or set DATA_DIR"
+            )
         failed = False
         for folder in folders:
             validation = validate_folder(folder)

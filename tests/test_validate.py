@@ -146,3 +146,16 @@ def test_with_no_folder_validate_checks_every_dataset_folder_in_the_data_folder(
         " another dataset must claim it",
         "data/test.sample: 35 facts, 0 errors, 1 warning",
     ]
+
+
+@pytest.mark.usefixtures("demo")
+def test_with_no_folder_and_no_dataset_folder_in_the_data_folder_validate_is_a_usage_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code, out, err = run(["validate"], capsys)
+
+    assert (exit_code, out) == (2, "")
+    assert err == (
+        "combupy: error: there is no dataset folder (a folder with a _dataset.tsv) in data:"
+        " give the folders to validate, or set DATA_DIR\n"
+    )

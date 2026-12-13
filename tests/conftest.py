@@ -104,12 +104,15 @@ def fresh_database(
     project: Project, postgres: str, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[str]:
     """Give the test's project a database of its own in the session's container, which nothing
-    has touched: no registry schema and no extensions beyond the server's defaults. Returns its
-    URL."""
+    has touched: no registry schema and no extensions beyond PostgreSQL's own. Returns its URL.
+
+    It is made from `template0`, because the image installs TimescaleDB in `template1`, which
+    `CREATE DATABASE` copies by default.
+    """
     name = f"fresh_{uuid.uuid4().hex[:12]}"
     admin = sa.create_engine(postgres, poolclass=NullPool, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
-        connection.execute(sa.text(f'CREATE DATABASE "{name}"'))
+        connection.execute(sa.text(f'CREATE DATABASE "{name}" TEMPLATE template0'))
     url = sa.make_url(postgres).set(database=name).render_as_string(hide_password=False)
     monkeypatch.setenv("COMBUPY_DATABASE_URL", url)
     yield url

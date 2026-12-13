@@ -40,12 +40,10 @@ def tables(url: str, schema: str) -> set[str]:
 
 @pytest.fixture
 def fresh_demo(project: Project, fresh_database: str, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A project made by `startproject demo`, run from its directory, on a fresh database without
-    the timescaledb extension (the server has TimescaleDB). Returns the database's URL."""
-    engine = sa.create_engine(fresh_database, poolclass=NullPool)
-    with engine.begin() as connection:
-        connection.execute(sa.text("DROP EXTENSION IF EXISTS timescaledb"))
-    engine.dispose()
+    """A project made by `startproject demo`, run from its directory, on a fresh database: the
+    server has TimescaleDB, but the database doesn't have the extension yet. Returns the
+    database's URL."""
+    assert "timescaledb" not in extensions(fresh_database)
     assert main(["startproject", "demo"]) == 0
     monkeypatch.chdir(project.root / "demo")
     return fresh_database
@@ -74,6 +72,21 @@ def test_migrate_with_time_series_off_creates_no_time_series_schema_and_no_times
     assert result == (0, CORE, "")
     assert "timescaledb" not in extensions(fresh_demo)
     assert "timeseries" not in schemas(fresh_demo)
+
+
+def test_turning_time_series_off_again_leaves_migrate_as_in_0_1(
+    fresh_demo: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("COMBUPY_TIMESERIES", "true")
+    assert main(["migrate"]) == 0
+    monkeypatch.delenv("COMBUPY_TIMESERIES")
+
+    result = run(["migrate"], capsys)
+    check = run(["makemigrations", "--check"], capsys)
+
+    assert result == (0, "No migrations to apply.\n", "")
+    assert check == (0, "No changes detected.\n", "")
+    assert CATALOG_TABLES <= tables(fresh_demo, "timeseries")
 
 
 def test_migrate_with_time_series_on_stops_on_a_database_without_timescaledb_changing_nothing(

@@ -158,10 +158,12 @@ class Settings:
                 self._values[setting.name] = setting.check(written[setting.name].value)
             except ValueError as error:
                 raise self._error(setting.name, str(error)) from None
-        if self.TIMESERIES and self.TIMESERIES_SCHEMA == self.REGISTRY_SCHEMA:
+        # makemigrations compares every table on the search path, where the registry schema and
+        # public are, and data tables are made at runtime, so it must not see them.
+        if self.TIMESERIES and self.TIMESERIES_SCHEMA in (self.REGISTRY_SCHEMA, "public"):
             raise SettingsError(
-                f"REGISTRY_SCHEMA and TIMESERIES_SCHEMA are both {self.REGISTRY_SCHEMA!r}, but"
-                " time series need a schema of their own"
+                f"TIMESERIES_SCHEMA is {self.TIMESERIES_SCHEMA!r}, but time series need a schema"
+                " of their own, neither REGISTRY_SCHEMA nor public"
             )
 
     @property

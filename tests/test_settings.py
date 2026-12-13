@@ -218,8 +218,24 @@ def test_time_series_need_a_schema_other_than_the_registry_s(
         load_settings()
 
     assert str(raised.value) == (
-        "REGISTRY_SCHEMA and TIMESERIES_SCHEMA are both 'timeseries', but time series need a"
-        " schema of their own"
+        "TIMESERIES_SCHEMA is 'timeseries', but time series need a schema of their own, neither"
+        " REGISTRY_SCHEMA nor public"
+    )
+
+
+def test_time_series_can_t_be_in_the_public_schema(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """public is on every search path, where makemigrations would see the data tables."""
+    monkeypatch.setenv("COMBUPY_TIMESERIES", "on")
+    monkeypatch.setenv("COMBUPY_TIMESERIES_SCHEMA", "public")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == (
+        "TIMESERIES_SCHEMA is 'public', but time series need a schema of their own, neither"
+        " REGISTRY_SCHEMA nor public"
     )
 
 

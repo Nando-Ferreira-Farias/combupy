@@ -3,7 +3,7 @@
 
 It reads the ticker's definition, checks the query against it (`QueryError`), compiles it
 (`combupy.timeseries.compiler`) and runs the statement. The result's timestamps are in the
-query's time zone, or TIME_ZONE.
+query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars DataFrame.
 """
 
 from __future__ import annotations
@@ -14,12 +14,16 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+from combupy.timeseries import frames
 from combupy.timeseries.catalog import transaction
 from combupy.timeseries.compiler import compile_query
 from combupy.timeseries.definitions import Ticker
 from combupy.timeseries.query_model import Query
 
 if TYPE_CHECKING:
+    import pandas
+    import polars
+
     from combupy.timeseries.builder import QueryBuilder
 
 TIMESTAMP_COLUMNS = ("ref_ts", "issue_ts")
@@ -45,6 +49,43 @@ class QueryResult:
     def rows(self) -> list[dict[str, Any]]:
         """Each row, as a dict of its values by column name."""
         return [dict(zip(self.names, record, strict=True)) for record in self.records]
+
+    def to_pandas(self) -> pandas.DataFrame:
+        """The rows as a pandas DataFrame, with the columns `names`. Raises
+        `ModuleNotFoundError` if pandas is not installed.
+
+        Each column's dtype follows its values: float64, Int64, object (of Decimals), boolean,
+        str, and datetime64[us, `time_zone`] for timestamps. Missing values are NaN, NA or NaT.
+        A column with no values (none read, or only NULLs) is typed as the ticker's values, or
+        as text for a dimension."""
+        return frames.pandas_frame(self._columns(), self.time_zone)
+
+    def to_polars(self) -> polars.DataFrame:
+        """The rows as a polars DataFrame, with the columns `names`. Raises
+        `ModuleNotFoundError` if polars is not installed.
+
+        Each column's type follows its values: Float64, Int64, Decimal, Boolean, String, and
+        Datetime("us", `time_zone`) for timestamps. Missing values are null. A column with no
+        values (none read, or only NULLs) is typed as the ticker's values, or as text for a
+        dimension."""
+        return frames.polars_frame(self._columns(), self.time_zone)
+
+    def _columns(self) -> list[frames.Column]:
+        """The result's columns, each with the type of its values. The type depends only on the
+        column's name and values (and the ticker, for a column without values), so that a wide
+        result converts as a long one does."""
+        dimensions = {dimension.name for dimension in self.ticker.dimensions}
+        by_column = list(zip(*self.records, strict=True)) or [() for _ in self.names]
+        columns = []
+        for name, values in zip(self.names, by_column, strict=True):
+            if name in TIMESTAMP_COLUMNS:
+                column_type: frames.ColumnType = "instant"
+            else:
+                given = frames.column_type(values)
+                fallback = "text" if name in dimensions else self.ticker.value_type
+                column_type = given or fallback
+            columns.append(frames.Column(name, column_type, values))
+        return columns
 
 
 def read_points(query: Query | QueryBuilder) -> QueryResult:

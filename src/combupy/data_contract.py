@@ -155,6 +155,17 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     return FolderReading(root, state, tuple(problems))
 
 
+def dataset_folders(root: Path) -> list[Path]:
+    """Every dataset folder under `root`, `root` included: each folder that holds a
+    `_dataset.tsv`, at any depth, sorted. Hidden folders are left out."""
+    return sorted(
+        file.parent
+        for file in root.rglob("_dataset.tsv")
+        if file.is_file()
+        and not any(part.startswith(".") for part in file.parent.relative_to(root).parts)
+    )
+
+
 @dataclass(frozen=True)
 class FolderValidation:
     """What validating a dataset folder offline found."""

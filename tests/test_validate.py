@@ -7,6 +7,7 @@ cl.curated claims, and test.other references the province of Diguillín, which t
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -125,4 +126,23 @@ def test_a_broken_folder_fails_with_every_problem_listed(
         "test.broken: warning: cl.site.t: test.broken references it but doesn't claim it, so"
         " another dataset must claim it",
         "test.broken: 10 facts, 5 errors, 1 warning",
+    ]
+
+
+def test_with_no_folder_validate_checks_every_dataset_folder_in_the_data_folder(
+    demo: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shutil.copytree(DATA, demo.root / "data", dirs_exist_ok=True)
+
+    exit_code, out, err = run(["validate"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out.splitlines() == [
+        "data/cl.curated: 5 facts, 0 errors, 0 warnings",
+        "data/test.other: warning: cl.province.diguillin: test.other references it but doesn't"
+        " claim it, so another dataset must claim it",
+        "data/test.other: 5 facts, 0 errors, 1 warning",
+        "data/test.sample: warning: cl: test.sample references it but doesn't claim it, so"
+        " another dataset must claim it",
+        "data/test.sample: 35 facts, 0 errors, 1 warning",
     ]

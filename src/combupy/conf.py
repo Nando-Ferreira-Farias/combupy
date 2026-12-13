@@ -65,7 +65,7 @@ def module_names(value: Any) -> tuple[str, ...]:
 
 
 def boolean(value: Any) -> bool:
-    """`true` or `false`."""
+    """`True` or `False` (`true` or `false` in `pyproject.toml`)."""
     if not isinstance(value, bool):
         raise ValueError(f"{value!r} is not true or false")
     return value

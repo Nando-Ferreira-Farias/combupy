@@ -13,7 +13,9 @@ A query states:
   of them open when left out;
 - `time_zone`, for plain dates and naive timestamps in the query, and for the result's
   timestamps (default: TIME_ZONE);
-- one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`.
+- one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`;
+- optionally, `resample`: buckets of `ref_ts` that the points are aggregated into, after the
+  dimension operations and before pivot (`{"every": "1 day", "agg": "sum"}`).
 
 Each operation has an object form, named by its key:
 - `{"filter": [...]}` keeps only the given values, and the dimension as a column;
@@ -30,12 +32,14 @@ validation, so the model always holds the object form, and a query reads back th
 it was written.
 
 Parsing checks the query on its own, and raises `pydantic.ValidationError`. `Query.problems`
-checks it against the ticker's definition: every dimension stated, none unknown, and each
-operation fit for its dimension. Reading a query raises `QueryError` with those problems.
+checks it against the ticker's definition: every dimension stated, none unknown, each operation
+fit for its dimension, and resampling only of numbers. Reading a query raises `QueryError` with
+those problems.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal, Self
 
@@ -253,6 +257,12 @@ def _operation(value: Any) -> Any:
     )
 
 
+_EVERY_PART = r"(\d+)\s*(minute|hour|day|week|month|year)s?"
+_EVERY = re.compile(rf"\s*{_EVERY_PART}(?:\s+{_EVERY_PART})*\s*")
+_CALENDAR_UNITS = {"month", "year"}
+"""The units of a bucket's length that `time_bucket` can't mix with the others."""
+
+
 class Resample(_Strict):
     """Resampling: the points in buckets of `ref_ts`, each `every` long. Points that differ
     only by their `ref_ts` within a bucket become one point, at the bucket's start, whose value
@@ -261,10 +271,47 @@ class Resample(_Strict):
     Buckets follow the local calendar of the query's time zone: a day's bucket starts at local
     midnight and lasts 23 or 25 hours across a DST change."""
 
-    every: StrictStr
-    """How long each bucket is, such as `1 day`."""
+    every: StrictStr = Field(json_schema_extra={"pattern": f"^{_EVERY.pattern}$"})
+    """How long each bucket is: a number of minutes, hours, days, weeks, months or years, such
+    as `1 day`, `15 minutes` or `1 hour 30 minutes`. Months and years don't mix with the other
+    units. Weeks start on Mondays."""
     agg: Aggregation
     """How the points' values in a bucket are aggregated."""
+
+    @field_validator("every")
+    @classmethod
+    def _length_of_time(cls, value: str) -> str:
+        parts = re.findall(_EVERY_PART, value) if _EVERY.fullmatch(value) else []
+        if not parts:
+            raise PydanticCustomError(
+                "every",
+                "{every} is not a length of time in minutes, hours, days, weeks, months or years,"
+                " such as 1 day",
+                {"every": repr(value)},
+            )
+        if not any(int(number) for number, _ in parts):
+            raise PydanticCustomError(
+                "every", "buckets need a length above 0, not {every}", {"every": repr(value)}
+            )
+        units = {unit for _, unit in parts}
+        if units & _CALENDAR_UNITS and units - _CALENDAR_UNITS:
+            raise PydanticCustomError(
+                "every",
+                "buckets of months or years can't add weeks, days, hours or minutes, as {every}"
+                " does",
+                {"every": repr(value)},
+            )
+        return value
+
+    def problems(self, ticker: Ticker) -> list[str]:
+        """What makes resampling unfit for `ticker`, if anything: as reduce does, it needs
+        numbers."""
+        if ticker.value_type not in NUMERIC_VALUE_TYPES:
+            return [
+                f"{ticker.code} can't be resampled, since it holds {ticker.value_type} values,"
+                " not numbers"
+            ]
+        return []
 
 
 class Query(_Strict):
@@ -335,6 +382,8 @@ class Query(_Strict):
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))
+        if self.resample is not None:
+            found.extend(self.resample.problems(ticker))
         return found
 
     def check(self, ticker: Ticker) -> None:

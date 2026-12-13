@@ -1,5 +1,5 @@
 """One entity's facts from every dataset, each marked with whether readers see it at an as-of
-instant: the read model behind `combupy show`.
+instant: the read model behind `combupy show`::
 
     facts = entity_facts("cl.site.s", "2019-01-01")
     [(stated.dataset.key, stated.version.attributes, stated.seen) for stated in facts.attributes]

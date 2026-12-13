@@ -41,6 +41,11 @@ exclude_patterns = [
     "agents",
 ]
 
+# Docstrings mark names with single backquotes, as Markdown does: read them as Python objects,
+# which become links where autodoc documents them.
+default_role = "py:obj"
+autodoc_member_order = "bysource"
+
 html_theme = "pydata_sphinx_theme"
 html_title = "combupy"
 html_baseurl = f"{SITE_URL}{DOCS_VERSION}/"

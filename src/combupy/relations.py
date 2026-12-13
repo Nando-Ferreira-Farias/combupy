@@ -1,4 +1,4 @@
-"""Reading relations as of an instant: every dataset's versions in force, each with its dataset.
+"""Reading relations as of an instant: every dataset's versions in force, each with its dataset::
 
     Supply.objects.as_of("2019-01-01")      # every dataset's supplies then
     with combupy.as_of("2019-01-01"):

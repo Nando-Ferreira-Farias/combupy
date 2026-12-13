@@ -1,4 +1,4 @@
-"""Reading hierarchies as of an instant: each child's edge, the tree, ancestors and descendants.
+"""Reading hierarchies as of an instant: each child's edge, the tree, ancestors and descendants::
 
     GeoAdmin.objects.as_of("2019-01-01").edges()   # each child's edge then
     GeoAdmin.objects.as_of("2019-01-01").tree()    # the tree from its roots

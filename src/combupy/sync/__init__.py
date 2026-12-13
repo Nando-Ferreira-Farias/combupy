@@ -1,4 +1,4 @@
-"""Sync: make a dataset's facts in the registry match its desired state, and nothing else.
+"""Sync: make a dataset's facts in the registry match its desired state, and nothing else::
 
     from combupy.sync import Claim, Dataset, DesiredState, sync
 
@@ -14,7 +14,7 @@ A dataset owns exactly the facts it states: syncing an empty desired state remov
 `no_delete`, the facts the desired state leaves out stay instead.
 
 A `Writer` changes a dataset fact by fact instead (claim, set, move, retire, add or end an alias),
-each write a sync of the dataset's facts as they stand with that change (`combupy.sync.writes`):
+each write a sync of the dataset's facts as they stand with that change (`combupy.sync.writes`)::
 
     Writer(Dataset("cl.curated", kind="curated")).set("cl.site.s", "2024-03-01", capacity_mw=145)
 """

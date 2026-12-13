@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from combupy.data_contract import read_folder
+from combupy.data_contract import DataContractError, Problem, read_folder
 from combupy.sync import (
     Alias,
     AttributeVersion,
@@ -384,3 +384,51 @@ def test_folders_sync_into_the_registry_that_their_desired_states_written_in_pyt
     assert [sync(desired) for desired in datasets] == [
         Plan(desired.dataset.key, executed=True) for desired in datasets
     ]
+
+
+def test_unparsable_values_are_reported_with_their_file_line_and_column(folder: Folder) -> None:
+    path = folder.write(
+        "attribute/machine.tsv",
+        "key|valid_from|valid_to|capacity_mw|status|hybrid|technology",
+        "cl.machine.m1|2015-03-01||lots|operating|maybe|nuclear",
+        "cl.machine.m2|2010-13-01|||reserve||",
+        "cl.machine.m3|2021-01-01|2020-01-01||reserve||",
+        "|||||",
+        "cl.machine.m5|||1|operating|||8",
+        "cl.machine.m6|||1|operating|false|solar",
+    )
+
+    reading = read_folder(folder.root)
+
+    assert reading.problems == (
+        Problem(path, 2, "capacity_mw", "'lots' is not a number"),
+        Problem(path, 2, "hybrid", "'maybe' is not true or false"),
+        Problem(path, 2, "technology", "the code table technology has no code nuclear"),
+        Problem(path, 3, "valid_from", "'2010-13-01' is not a date or an ISO timestamp"),
+        Problem(
+            path,
+            4,
+            "valid_to",
+            "the period from 2021-01-01 to 2020-01-01 is empty: it must end after it starts",
+        ),
+        Problem(path, 5, "key", "a value is required"),
+        Problem(path, 5, "status", "a value is required"),
+        Problem(path, 6, None, "the line has 8 cells, but the header has 7 columns"),
+    )
+    assert str(reading.problems[0]) == f"{path}:2: capacity_mw: 'lots' is not a number"
+    assert reading.state is not None
+    assert reading.state.attributes == (
+        AttributeVersion(
+            "cl.machine.m6",
+            "machine",
+            {
+                "capacity_mw": Decimal(1),
+                "status": "operating",
+                "hybrid": False,
+                "technology": "solar",
+            },
+        ),
+    )
+    with pytest.raises(DataContractError) as error:
+        reading.desired_state()
+    assert error.value.problems == list(reading.problems)

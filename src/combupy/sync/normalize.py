@@ -30,8 +30,7 @@ def normalize(
     """`desired` normalized, and the violations met on the way."""
     dataset = desired.dataset
     violations = [Violation(dataset.key, problem) for problem in _problems(dataset)]
-    if dataset.timezone is not None and _time_zone_problem(dataset.timezone) is None:
-        time_zone = dataset.timezone
+    time_zone = time_zone_of(dataset, time_zone)
     facts: list[Fact] = []
     for fact in desired.facts():
         try:
@@ -47,6 +46,14 @@ def normalize(
                 continue
         facts.append(fact)
     return desired.with_facts(facts), violations
+
+
+def time_zone_of(dataset: Dataset, default: str) -> str:
+    """The time zone that plain dates in `dataset`'s facts are local to: its own, if it is a known
+    one, else `default` (TIME_ZONE)."""
+    if dataset.timezone is not None and _time_zone_problem(dataset.timezone) is None:
+        return dataset.timezone
+    return default
 
 
 def _typed(

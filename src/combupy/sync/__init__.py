@@ -12,12 +12,18 @@ entities created and removed, and a change of the dataset's priority.
 
 A dataset owns exactly the facts it states: syncing an empty desired state removes them all. With
 `no_delete`, the facts the desired state leaves out stay instead.
+
+A `Writer` changes a dataset fact by fact instead (claim, set, move, retire, add or end an alias),
+each write a sync of the dataset's facts as they stand with that change (`combupy.sync.writes`):
+
+    Writer(Dataset("cl.curated", kind="curated")).set("cl.site.s", "2024-03-01", capacity_mw=145)
 """
 
 from combupy.facts import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge
 from combupy.rules import RuleViolationError, Violation
 from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
 from combupy.sync.run import sync
+from combupy.sync.writes import Writer
 
 __all__ = [
     "Alias",
@@ -34,5 +40,6 @@ __all__ = [
     "PriorityChange",
     "RuleViolationError",
     "Violation",
+    "Writer",
     "sync",
 ]

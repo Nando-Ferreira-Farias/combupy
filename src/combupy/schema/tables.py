@@ -7,16 +7,24 @@ files never name the schema. Reads and writes build them in the registry schema.
 Every versioned fact table gets an exclusion constraint, made with `no_overlap`, that keeps one
 dataset's versions of a fact from overlapping (ADR-0002). Validity periods are never empty.
 
-To add the catalog's tables (attribute tables, relations, code tables), build them in
-`RegistryTables.__init__` from the catalog.
+Each entity type that declares attributes gets an attribute table named after its code: the
+entity, the dataset, the validity period, and a column per attribute the type declares itself.
+
+To add the catalog's tables (relations, code tables), build them in `RegistryTables.__init__` from
+the catalog.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from functools import partial
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint
 
 from combupy.catalog import Catalog
+from combupy.models import Attribute
 
 NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
@@ -27,6 +35,17 @@ NAMING_CONVENTION = {
 }
 
 DATASET_KINDS = ("curated", "source", "derived")
+
+COLUMN_TYPES: dict[str, Callable[[], sa.types.TypeEngine[Any]]] = {
+    "text": sa.Text,
+    "integer": sa.BigInteger,
+    "numeric": sa.Numeric,
+    "float": sa.Double,
+    "boolean": sa.Boolean,
+    "date": sa.Date,
+    "timestamp": partial(sa.DateTime, timezone=True),
+}
+"""The column type of each kind of attribute (`Attribute.kind`)."""
 
 
 def no_overlap(table: str, *keys: str, period: str = "valid") -> ExcludeConstraint:
@@ -137,4 +156,25 @@ class RegistryTables:
             sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), nullable=False),
             not_empty("valid"),
             no_overlap("entity_alias", "scheme", "code"),
+        )
+        self.attributes: dict[str, sa.Table] = {
+            code: self._attribute_table(code, info.attributes)
+            for code, info in catalog.entity_types.items()
+            if info.attributes
+        }
+        """The attribute tables, by the code of the entity type that declares the attributes."""
+
+    def _attribute_table(self, code: str, attributes: Mapping[str, Attribute[Any]]) -> sa.Table:
+        return sa.Table(
+            code,
+            self.metadata,
+            sa.Column("entity_id", sa.BigInteger, sa.ForeignKey("entity.id"), nullable=False),
+            sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), nullable=False),
+            sa.Column("valid", TSTZRANGE, nullable=False),
+            *[
+                sa.Column(name, COLUMN_TYPES[attribute.kind](), nullable=attribute.null)
+                for name, attribute in attributes.items()
+            ],
+            not_empty("valid"),
+            no_overlap(code, "entity_id", "dataset_id"),
         )

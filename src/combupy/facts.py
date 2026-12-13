@@ -120,6 +120,57 @@ class Claim:
 
 
 @dataclass(frozen=True)
+class AttributeVersion:
+    """A version of an entity's attributes: their values over one validity period.
+
+    `type` is the entity type that declares the attributes, as its class or its code: the
+    entity's own type or a type above it. A version holds the attributes of that one type (its
+    table's columns), so an entity of a subtype has versions for each type of its lineage. An
+    attribute left out, or None, is null.
+
+    Before sync normalizes the version, `attributes` may hold any value the attribute's type
+    reads (see `combupy.models.Attribute.to_python`). Afterwards they are of its Python type.
+    """
+
+    key: str
+    type: EntityTypeMeta | str
+    attributes: Mapping[str, object] = field(default_factory=dict)
+    start: InstantLike | None = None
+    end: InstantLike | None = None
+
+    def __post_init__(self) -> None:
+        values = {name: value for name, value in self.attributes.items() if value is not None}
+        object.__setattr__(self, "attributes", values)
+
+    def __hash__(self) -> int:
+        return hash((self.key, self.type_code, self.values, self.start, self.end))
+
+    @property
+    def identity(self) -> tuple[str, ...]:
+        return (self.type_code, self.key)
+
+    @property
+    def subject(self) -> str:
+        return self.key
+
+    @property
+    def values(self) -> tuple[tuple[str, object], ...]:
+        return tuple(sorted(self.attributes.items()))
+
+    @property
+    def type_code(self) -> str:
+        return self.type if isinstance(self.type, str) else str(self.type._meta.code)
+
+    @property
+    def period(self) -> Period:
+        """The validity period, once normalized."""
+        return period(self.start, self.end)
+
+    def normalized(self, start: datetime | None, end: datetime | None) -> AttributeVersion:
+        return AttributeVersion(self.key, self.type_code, self.attributes, start, end)
+
+
+@dataclass(frozen=True)
 class Alias:
     """A dataset's statement that, during a validity period, `code` in another system's `scheme`
     means the entity `key`.
@@ -214,6 +265,7 @@ class DesiredState:
 
     dataset: Dataset
     claims: Sequence[Claim] = field(default=(), metadata=facts_of(Claim))
+    attributes: Sequence[AttributeVersion] = field(default=(), metadata=facts_of(AttributeVersion))
     edges: Sequence[Edge] = field(default=(), metadata=facts_of(Edge))
     aliases: Sequence[Alias] = field(default=(), metadata=facts_of(Alias))
 

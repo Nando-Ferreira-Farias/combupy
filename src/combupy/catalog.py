@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import ModuleType
+from typing import Any
 
 from combupy.models import (
+    Attribute,
     EntityTypeMeta,
     Hierarchy,
     HierarchyMeta,
@@ -26,6 +28,41 @@ from combupy.models import (
     HierarchyRulesMeta,
     is_declaration,
 )
+
+RESERVED_NAMES = frozenset(
+    {
+        "id",
+        "key",
+        "name",
+        "lifetime",
+        "objects",
+        "claims",
+        "attribute_versions",
+        "DoesNotExist",
+        "MultipleEntitiesReturned",
+        "Meta",
+        "entity_id",
+        "dataset_id",
+        "valid",
+    }
+)
+"""Names an attribute can't have: an entity's own, and its attribute table's columns."""
+
+CORE_TABLES = frozenset(
+    {
+        "dataset",
+        "entity_type",
+        "entity",
+        "entity_claim",
+        "hierarchy",
+        "hierarchy_rule",
+        "hierarchy_edge",
+        "entity_alias",
+        "alembic_version",
+    }
+)
+"""The tables of the registry schema that combupy makes itself (see `combupy.schema.tables`),
+which an attribute table can't be named after."""
 
 
 class CatalogError(Exception):
@@ -48,6 +85,8 @@ class EntityTypeInfo:
     abstract: bool
     declaration: EntityTypeMeta
     """The class that declares it."""
+    attributes: Mapping[str, Attribute[Any]] = field(default_factory=dict)
+    """The attributes it declares itself, by name (not its parent type's): its table's columns."""
 
 
 @dataclass(frozen=True)
@@ -106,6 +145,14 @@ class Catalog:
             rule.child in children and rule.parent in parents
             for rule in self.hierarchies[hierarchy].rules
         )
+
+    def attributes(self, code: str) -> dict[str, Attribute[Any]]:
+        """Every attribute an entity of the type `code` has, the root type's first."""
+        return {
+            name: attribute
+            for ancestor in reversed(self.lineage(code))
+            for name, attribute in self.entity_types[ancestor].attributes.items()
+        }
 
     def subtypes(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type below it."""
@@ -183,6 +230,7 @@ class _Checker:
 
     def check(self) -> Catalog:
         entity_types = self._entity_types()
+        self._check_attributes(entity_types)
         hierarchies = self._hierarchies({info.code for info in entity_types})
         if self.problems:
             raise CatalogError(self.problems)
@@ -216,9 +264,41 @@ class _Checker:
                     parent=parent,
                     abstract=meta.abstract,
                     declaration=cls,
+                    attributes={attribute.name: attribute for attribute in meta.attributes},
                 )
             )
         return entity_types
+
+    def _check_attributes(self, entity_types: list[EntityTypeInfo]) -> None:
+        by_code = {info.code: info for info in entity_types}
+        for info in entity_types:
+            where = _qualified(info.declaration)
+            if info.attributes and info.code in CORE_TABLES:
+                self.problems.append(
+                    f"{where}: its attributes would go in a table named {info.code}, one of"
+                    " combupy's own tables"
+                )
+            above: dict[str, str] = {}
+            ancestor = by_code.get(info.parent or "")
+            while ancestor is not None and ancestor.code != info.code:
+                above |= {name: ancestor.code for name in ancestor.attributes if name not in above}
+                ancestor = by_code.get(ancestor.parent or "")
+            for name in info.attributes:
+                if name in above:
+                    self.problems.append(
+                        f"{where}.{name}: {above[name]}, a type above {info.code}, already has an"
+                        f" attribute {name}"
+                    )
+                elif name in RESERVED_NAMES:
+                    self.problems.append(
+                        f"{where}.{name}: combupy uses the name {name} itself, so an attribute"
+                        " can't have it"
+                    )
+                elif "__" in name:
+                    self.problems.append(
+                        f"{where}.{name}: an attribute's name can't contain __, which reads"
+                        " filters apart"
+                    )
 
     def _parent(self, cls: EntityTypeMeta) -> str | None:
         parents = cls._meta.parents

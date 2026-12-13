@@ -6,7 +6,8 @@ its fact's table: it deletes, closes and inserts versions of its own dataset onl
 To store a new kind of fact, subclass `FactTable`, then add the subclass to
 `combupy.sync.store.FACT_TABLES`. It names the fact class it stores, its table and the column of
 the validity period, and it writes `load`, `version` and `columns`. Deleting, closing and inserting
-follow from those.
+follow from those. A kind stored in several tables (attribute versions, one table per entity type)
+writes `table_of` instead of `table`.
 """
 
 from __future__ import annotations
@@ -47,9 +48,13 @@ class FactTable[F: Fact](ABC):
         self.tables = tables
 
     @property
-    @abstractmethod
     def table(self) -> sa.Table:
         """The table, which has a `dataset_id` column."""
+        raise NotImplementedError
+
+    def table_of(self, fact: F) -> sa.Table:
+        """The table that holds `fact`'s versions: `table`, for a kind stored in one table."""
+        return self.table
 
     @abstractmethod
     def load(self) -> Iterable[tuple[str, F]]:
@@ -64,19 +69,19 @@ class FactTable[F: Fact](ABC):
         """The row of the version `fact`, but for its dataset and validity period."""
 
     def delete(self, fact: F, ids: Ids) -> None:
-        self.connection.execute(sa.delete(self.table).where(self._row(fact, ids)))
+        self.connection.execute(sa.delete(self.table_of(fact)).where(self._row(fact, ids)))
 
     def close(self, fact: F, end: datetime | None, ids: Ids) -> None:
         period = Period(fact.period.start, end)
         self.connection.execute(
-            sa.update(self.table)
+            sa.update(self.table_of(fact))
             .where(self._row(fact, ids))
             .values({self.period_column: period.to_range()})
         )
 
     def insert(self, fact: F, ids: Ids) -> None:
         self.connection.execute(
-            sa.insert(self.table).values(
+            sa.insert(self.table_of(fact)).values(
                 {
                     **self.columns(fact, ids),
                     "dataset_id": ids.dataset,
@@ -86,4 +91,4 @@ class FactTable[F: Fact](ABC):
         )
 
     def _row(self, fact: F, ids: Ids) -> sa.ColumnElement[bool]:
-        return sa.and_(self.table.c.dataset_id == ids.dataset, self.version(fact, ids))
+        return sa.and_(self.table_of(fact).c.dataset_id == ids.dataset, self.version(fact, ids))

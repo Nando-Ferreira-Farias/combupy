@@ -23,6 +23,10 @@ class Command(BaseCommand):
         for folder in args.folders:
             validation = validate_folder(folder)
             state = validation.reading.state
+            for problem in validation.reading.problems:
+                print(problem)
+            for violation in validation.violations:
+                print(f"{folder}: {violation.message}")
             for key in validation.unclaimed:
                 assert state is not None
                 dataset = state.dataset.key

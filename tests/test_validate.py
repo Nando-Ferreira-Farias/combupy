@@ -13,6 +13,7 @@ import pytest
 
 from combupy.cli import main
 from tests.support import Project
+from tests.test_data_contract import Folder
 
 DATA = Path(__file__).parent / "testproject" / "data"
 """The test project's dataset folders: cl.curated, test.sample and test.other."""
@@ -60,4 +61,68 @@ def test_a_key_that_a_folder_references_without_claiming_it_is_a_warning(
         f"{folder}: warning: cl.province.diguillin: test.other references it but doesn't claim"
         " it, so another dataset must claim it",
         f"{folder}: 5 facts, 0 errors, 1 warning",
+    ]
+
+
+@pytest.mark.usefixtures("demo")
+def test_a_broken_folder_fails_with_every_problem_listed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    broken = Folder(Path("test.broken"))
+    broken.write(
+        "_dataset.tsv",
+        "field|value",
+        "key|test.broken",
+        "kind|curated",
+        "timezone|America/Santiago",
+    )
+    broken.write("entity/country.tsv", "key|name|exists_from|exists_to", "cl|Chile||")
+    broken.write(
+        "entity/commune.tsv", "key|name|exists_from|exists_to", "cl.commune.chillan|Chillán||"
+    )
+    broken.write("entity/site.tsv", "key|name|exists_from|exists_to", "cl.site.s|Site S|2015-03-01|")
+    broken.write(
+        "entity/machine.tsv", "key|name|exists_from|exists_to", "cl.machine.m1|M1|2015-03-01|"
+    )
+    broken.write(
+        "attribute/site.tsv",
+        "key|valid_from|valid_to|capacity_mw|status",
+        "cl.site.s|2015-03-01|2020-07-01|100|operating",
+        "cl.site.s|2019-01-01||130|operating",
+        "cl.site.s|2020-07-01||lots|operating",
+    )
+    broken.write(
+        "attribute/machine.tsv",
+        "key|valid_from|valid_to|status|technology",
+        "cl.machine.m1|2015-03-01||operating|nuclear",
+    )
+    broken.write(
+        "hierarchy/geo_admin.tsv",
+        "child|parent|valid_from|valid_to",
+        "cl|||",
+        "cl.commune.chillan|cl||",
+        "cl.site.s|cl.commune.chillan|2014-06-01|",
+    )
+    broken.write(
+        "hierarchy/site_composition.tsv",
+        "child|parent|valid_from|valid_to",
+        "cl.machine.m1|cl.site.t|2018-01-01|",
+    )
+
+    exit_code, out, err = run(["validate", "test.broken"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    assert out.splitlines() == [
+        "test.broken/attribute/machine.tsv:2: technology: the code table technology has no code"
+        " nuclear",
+        "test.broken/attribute/site.tsv:4: capacity_mw: 'lots' is not a number",
+        "test.broken: cl.site.s: its edge in geo_admin in [2014-06-01T04:00:00+00:00, ∞) lies"
+        " outside its lifetime [2015-03-01T03:00:00+00:00, ∞)",
+        "test.broken: cl.commune.chillan: geo_admin does not allow a commune under a country (cl)",
+        "test.broken: cl.site.s: its site versions in"
+        " [2015-03-01T03:00:00+00:00, 2020-07-01T04:00:00+00:00) and"
+        " [2019-01-01T03:00:00+00:00, ∞) overlap",
+        "test.broken: warning: cl.site.t: test.broken references it but doesn't claim it, so"
+        " another dataset must claim it",
+        "test.broken: 10 facts, 5 errors, 1 warning",
     ]

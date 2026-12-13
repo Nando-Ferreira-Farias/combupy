@@ -18,7 +18,16 @@ from combupy.cli.output import fact_json, json_value, print_json
 from combupy.conf import Settings
 from combupy.data_contract import dataset_folders, read_folder
 from combupy.facts import DesiredState
-from combupy.sync import Close, Delete, Insert, Plan, PlanEntry, sync_all
+from combupy.sync import (
+    Close,
+    Delete,
+    Insert,
+    Plan,
+    PlanEntry,
+    RuleViolationError,
+    Violation,
+    sync_all,
+)
 
 DATA_ERROR = 1
 
@@ -51,17 +60,28 @@ class Command(BaseCommand):
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:
         folders = args.folders or dataset_folders(settings.DATA_DIR)
         states = [read_folder(folder).desired_state() for folder in folders]
-        plans = sync_all(states, dry_run=not args.execute, no_delete=args.no_delete)
-        print_json(as_json(plans, settings.TIME_ZONE))
-        return 0
+        try:
+            plans = sync_all(states, dry_run=not args.execute, no_delete=args.no_delete)
+            violations = [violation for plan in plans[:1] for violation in plan.violations]
+        except RuleViolationError as error:
+            # Nothing changed: plan again, to show what the violations refuse.
+            plans = sync_all(states, dry_run=True, no_delete=args.no_delete)
+            violations = error.violations
+        executed = any(plan.executed for plan in plans)
+        print_json(as_json(plans, violations, executed, settings.TIME_ZONE))
+        return DATA_ERROR if violations else 0
 
 
-def as_json(plans: Sequence[Plan], time_zone: str) -> dict[str, object]:
-    """Each dataset's plan, and the write's violations, as a JSON object."""
+def as_json(
+    plans: Sequence[Plan], violations: Sequence[Violation], executed: bool, time_zone: str
+) -> dict[str, object]:
+    """Each dataset's plan and the write's violations as a JSON object."""
     return {
-        "executed": all(plan.executed for plan in plans),
+        "executed": executed,
         "plans": [plan_json(plan, time_zone) for plan in plans],
-        "violations": [],
+        "violations": [
+            {"dataset": violation.dataset, "message": violation.message} for violation in violations
+        ],
     }
 
 

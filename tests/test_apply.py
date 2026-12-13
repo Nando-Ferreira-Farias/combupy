@@ -93,3 +93,64 @@ def test_apply_shows_the_plan_execute_carries_it_out_and_then_the_plan_is_empty(
         }
         for dataset in ("cl.curated", "test.other", "test.sample")
     ]
+
+
+def test_a_row_removed_from_a_file_stays_with_no_delete_and_goes_without_it(
+    data: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    apply_json(["--execute"], capsys)
+    sites = data / "test.sample" / "attribute" / "site.tsv"
+    lines = sites.read_text().splitlines(keepends=True)
+    sites.write_text("".join(line for line in lines if not line.startswith("cl.site.t\t")))
+
+    kept = apply_json(["--execute", "--no-delete"], capsys)
+
+    assert all(not facts for plan in kept["plans"] for facts in plan["deletes"].values())
+    assert site_t_capacity(capsys) == "20"
+
+    deleted = apply_json(["--execute"], capsys)
+
+    sample = deleted["plans"][2]
+    assert [version["key"] for version in sample["deletes"]["attributes"]] == ["cl.site.t"]
+    assert site_t_capacity(capsys) is None
+
+
+def site_t_capacity(capsys: pytest.CaptureFixture[str]) -> str | None:
+    """Site T's capacity as `show` gives it, None if no dataset gives it one."""
+    exit_code, out, _ = run(["show", "cl.site.t", "--json"], capsys)
+    assert exit_code == 0
+    versions = json.loads(out)["attributes"]
+    return next((v["attributes"]["capacity_mw"] for v in versions if v["type"] == "site"), None)
+
+
+def drop_row(file: Path, key: str) -> None:
+    """Remove the rows of `file` whose first cell is `key`."""
+    lines = file.read_text().splitlines(keepends=True)
+    file.write_text("".join(line for line in lines if line.split("\t")[0] != key))
+
+
+def test_folders_that_break_rules_exit_1_with_every_violation_and_change_nothing(
+    data: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    apply_json(["--execute"], capsys)
+    drop_row(data / "test.sample" / "entity" / "province.tsv", "cl.province.diguillin")
+
+    exit_code, out, err = run(["apply", "--execute", "--json"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    shown = json.loads(out)
+    assert shown["executed"] is False
+    violations = sorted((v["dataset"], v["message"]) for v in shown["violations"])
+    assert [dataset for dataset, _ in violations] == [
+        "test.other",
+        "test.sample",
+        "test.sample",
+        "test.sample",
+    ]
+    assert all("cl.province.diguillin" in message for _, message in violations)
+    assert violations[0][1].startswith("cl.commune.pinto: ")
+    assert violations[0][1].endswith(
+        ", now that test.sample no longer claims cl.province.diguillin"
+    )
+    assert [plan["removed"] for plan in shown["plans"]] == [[], [], ["cl.province.diguillin"]]
+    assert entity_exists("cl.province.diguillin", capsys)

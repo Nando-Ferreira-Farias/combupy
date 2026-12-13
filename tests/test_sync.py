@@ -17,18 +17,21 @@ from combupy.sync import (
     Dataset,
     Delete,
     DesiredState,
+    Edge,
     Insert,
     Plan,
     PriorityChange,
     RuleViolationError,
     Violation,
     sync,
+    sync_all,
 )
-from tests.testproject.models import AdminArea, Country, Province, Region
+from tests.testproject.models import AdminArea, Country, GeoAdmin, Province, Region
 
 pytestmark = pytest.mark.usefixtures("registry")
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
+OTHER = Dataset("test.other", kind="source", priority=100)
 SEPTEMBER_6_2018_IN_CHILE = datetime(2018, 9, 6, 3, tzinfo=UTC)
 
 
@@ -280,3 +283,42 @@ def test_a_dry_run_returns_the_plan_with_its_violations_and_changes_nothing(
         ),
     )
     assert list(AdminArea.objects.all()) == []
+
+
+def test_datasets_synced_together_may_reference_each_others_entities_in_any_order() -> None:
+    other = DesiredState(
+        OTHER,
+        claims=[Claim("cl.region.nuble", Region, "Ñuble")],
+        edges=[Edge(GeoAdmin, "cl.region.nuble", "cl")],
+    )
+    sample = DesiredState(SAMPLE, claims=[Claim("cl", Country, "Chile")])
+
+    plans = sync_all([other, sample])
+
+    assert [(plan.dataset, plan.created, plan.executed) for plan in plans] == [
+        ("test.other", ("cl.region.nuble",), True),
+        ("test.sample", ("cl",), True),
+    ]
+    assert [area.key for area in AdminArea.objects.all()] == ["cl", "cl.region.nuble"]
+
+
+def test_a_broken_rule_in_any_dataset_synced_together_changes_none_of_them() -> None:
+    sample = DesiredState(SAMPLE, claims=[Claim("cl", Country, "Chile")])
+    other = DesiredState(OTHER, claims=[Claim("cl.area.x", AdminArea, "X")])
+    abstract = Violation(
+        "test.other",
+        "cl.area.x: admin_area is an abstract type, so no entity can have it as its own type",
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        sync_all([sample, other])
+
+    assert error.value.violations == [abstract]
+    assert list(AdminArea.objects.all()) == []
+    plans = sync_all([sample, other], dry_run=True)
+    assert [plan.violations for plan in plans] == [(abstract,), (abstract,)]
+
+
+def test_two_desired_states_of_one_dataset_cant_sync_together() -> None:
+    with pytest.raises(ValueError, match=r"more than one desired state of test\.sample$"):
+        sync_all([DesiredState(SAMPLE), DesiredState(OTHER), DesiredState(SAMPLE)])

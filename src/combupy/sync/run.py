@@ -3,12 +3,17 @@
 `sync` takes a desired state as given. `sync_with` makes it from the registry's state inside the
 sync's lock, which is how versioned writes (`combupy.sync.writes`) change a dataset's facts as they
 stand: whatever makes the desired state, the plan, the rules and the execution are the same.
+
+`sync_all` syncs several datasets as one write: one lock, one check of the rules on the state they
+leave together, one transaction. Datasets that reference each other's entities, such as a source
+placing its communes under a curated dataset's provinces, then sync in any order, and a broken
+rule in any of them changes none.
 """
 
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 
 from combupy.facts import Dataset, DesiredState
 from combupy.registry import current
@@ -22,6 +27,9 @@ type DesiredStateOf = Callable[[RegistryState], tuple[DesiredState, list[Violati
 """What makes a dataset's desired state from the registry's state, with the violations met on the
 way."""
 
+type DesiredStatesOf = Callable[[RegistryState], tuple[Sequence[DesiredState], list[Violation]]]
+"""What makes the desired states of the datasets a write syncs, from the registry's state."""
+
 
 def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = False) -> Plan:
     """Make the dataset's facts in the registry match `desired`, and return the plan carried out.
@@ -34,6 +42,28 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
     return sync_with(lambda state: (desired, []), dry_run=dry_run, no_delete=no_delete)
 
 
+def sync_all(
+    desired: Iterable[DesiredState], *, dry_run: bool = False, no_delete: bool = False
+) -> list[Plan]:
+    """Sync several datasets as one write, and return each one's plan, in the order given.
+
+    The rules check the registry as all the datasets leave it, so a dataset may reference entities
+    that another one claims, in any order. A broken rule in any of them changes nothing: this
+    raises `RuleViolationError` with every violation, or, with `dry_run`, returns plans that each
+    list every violation of the write. Each plan lists the entities created that its dataset
+    claims, and those removed that it claimed. Otherwise as `sync`.
+
+    Raises `ValueError` if two desired states are of the same dataset.
+    """
+    states = list(desired)
+    keys = [state.dataset.key for state in states]
+    if repeated := sorted({key for key in keys if keys.count(key) > 1}):
+        raise ValueError(f"more than one desired state of {', '.join(repeated)}")
+    if not states:
+        return []
+    return _sync(lambda state: (states, []), dry_run=dry_run, no_delete=no_delete)
+
+
 def sync_with(
     desired_of: DesiredStateOf, *, dry_run: bool = False, no_delete: bool = False
 ) -> Plan:
@@ -42,38 +72,71 @@ def sync_with(
     `desired_of` runs inside the sync's lock, on the state the sync loaded. Its violations are
     reported with the sync's own. Otherwise this is `sync`.
     """
+
+    def desired_states_of(state: RegistryState) -> tuple[list[DesiredState], list[Violation]]:
+        desired, violations = desired_of(state)
+        return [desired], violations
+
+    [plan] = _sync(desired_states_of, dry_run=dry_run, no_delete=no_delete)
+    return plan
+
+
+def _sync(desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool) -> list[Plan]:
+    """Sync the datasets whose desired states `desired_of` makes, as one write."""
     registry = current()
     with registry.engine.connect() as connection, connection.begin() as transaction:
         store = Store(connection, registry.tables)
         store.lock()
         state, stored = store.load()
-        desired, violations = desired_of(state)
-        normalized, problems = normalize(desired, registry.settings.TIME_ZONE, registry.catalog)
-        violations = [*violations, *problems]
-        dataset = desired.dataset
-        before = state.datasets.get(dataset.key)
-        entries = diff(before.facts() if before else (), normalized.facts())
-        if no_delete:
-            entries, kept = keep_left_out(entries, normalized.facts())
-            normalized = normalized.with_facts([*kept, *normalized.facts()])
-        result = state.replace(normalized)
+        desired_states, violations = desired_of(state)
+        result = state
+        changes = []
+        for desired in desired_states:
+            normalized, problems = normalize(desired, registry.settings.TIME_ZONE, registry.catalog)
+            violations = [*violations, *problems]
+            before = state.datasets.get(desired.dataset.key)
+            entries = diff(before.facts() if before else (), normalized.facts())
+            if no_delete:
+                entries, kept = keep_left_out(entries, normalized.facts())
+                normalized = normalized.with_facts([*kept, *normalized.facts()])
+            result = result.replace(normalized)
+            changes.append((before, normalized, entries))
         violations += check(result, registry.catalog, before=state)
         resolved = result.entities()
-        plan = Plan(
-            dataset=dataset.key,
-            entries=tuple(entries),
-            created=tuple(sorted(resolved.keys() - stored.keys())),
-            removed=tuple(sorted(stored.keys() - resolved.keys())),
-            priority_change=_priority_change(before.dataset if before else None, dataset),
-            violations=tuple(violations),
-        )
+        created = resolved.keys() - stored.keys()
+        removed = stored.keys() - resolved.keys()
+        plans = [
+            Plan(
+                dataset=normalized.dataset.key,
+                entries=tuple(entries),
+                created=tuple(sorted(created & _claimed(normalized))),
+                removed=tuple(sorted(removed & _claimed(before))),
+                priority_change=_priority_change(
+                    before.dataset if before else None, normalized.dataset
+                ),
+                violations=tuple(violations),
+            )
+            for before, normalized, entries in changes
+        ]
         if violations and not dry_run:
             raise RuleViolationError(violations)
         if dry_run:
             transaction.rollback()
-            return plan
-        store.write(normalized.dataset, plan, stored, resolved)
-    return dataclasses.replace(plan, executed=True)
+            return plans
+        store.write(
+            [
+                (normalized.dataset, plan)
+                for (_, normalized, _), plan in zip(changes, plans, strict=True)
+            ],
+            stored,
+            resolved,
+        )
+    return [dataclasses.replace(plan, executed=True) for plan in plans]
+
+
+def _claimed(desired: DesiredState | None) -> set[str]:
+    """The keys of the entities that `desired` claims."""
+    return {claim.key for claim in desired.claims} if desired else set()
 
 
 def _priority_change(before: Dataset | None, after: Dataset) -> PriorityChange | None:

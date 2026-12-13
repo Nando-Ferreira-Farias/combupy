@@ -13,6 +13,7 @@ from testcontainers.community.postgres import PostgresContainer
 
 import combupy
 from combupy.catalog import load_catalog
+from combupy.cli import main
 from combupy.conf import Settings, Written
 from combupy.registry import Registry, teardown
 from combupy.schema import make_migrations, migrate
@@ -111,3 +112,13 @@ def registry(
     registry = combupy.setup()
     migrate(registry)
     return registry
+
+
+@pytest.fixture
+def demo(project: Project, registry: Registry, monkeypatch: pytest.MonkeyPatch) -> Project:
+    """A project made by `startproject demo`, run from its directory, on the test project's
+    registry, with plain dates read in America/Santiago."""
+    assert main(["startproject", "demo"]) == 0
+    monkeypatch.chdir(project.root / "demo")
+    monkeypatch.setenv("COMBUPY_TIME_ZONE", "America/Santiago")
+    return Project(project.root / "demo")

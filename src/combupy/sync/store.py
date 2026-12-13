@@ -6,6 +6,7 @@ dataset and entity rows itself, and each kind of fact's rows through its `FactTa
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -101,14 +102,17 @@ class Store:
 
     def write(
         self,
-        dataset: Dataset,
-        plan: Plan,
+        plans: Sequence[tuple[Dataset, Plan]],
         before: dict[str, StoredEntity],
         after: dict[str, ResolvedEntity],
     ) -> None:
-        """Carry out `plan`, and store the entities as they now resolve."""
+        """Carry out each dataset's plan, and store the entities as they now resolve.
+
+        Every dataset's deletes run first, then their closes, then their inserts, so that no
+        version overlaps another on the way, even across datasets (as an alias's may not).
+        """
         t = self.tables
-        dataset_id = self._save_dataset(dataset)
+        dataset_ids = [self._save_dataset(dataset) for dataset, _ in plans]
         type_ids = {
             code: id
             for code, id in self.connection.execute(
@@ -116,7 +120,7 @@ class Store:
             )
         }
         entity_ids = {key: stored.id for key, stored in before.items()}
-        for key in plan.created:
+        for key in sorted(after.keys() - before.keys()):
             entity = after[key]
             entity_ids[key] = self.connection.execute(
                 sa.insert(t.entity)
@@ -129,16 +133,20 @@ class Store:
                 .returning(t.entity.c.id)
             ).scalar_one()
 
-        ids = Ids(dataset_id, entity_ids)
-        for entry in plan.entries:
-            table = self.fact_tables[type(entry.fact)]
-            match entry:
-                case Delete(fact=fact):
-                    table.delete(fact, ids)
-                case Close(fact=fact, end=end):
-                    table.close(fact, end, ids)
-                case Insert(fact=fact):
-                    table.insert(fact, ids)
+        for op in (Delete, Close, Insert):
+            for dataset_id, (_, plan) in zip(dataset_ids, plans, strict=True):
+                ids = Ids(dataset_id, entity_ids)
+                for entry in plan.entries:
+                    if not isinstance(entry, op):
+                        continue
+                    table = self.fact_tables[type(entry.fact)]
+                    match entry:
+                        case Delete(fact=fact):
+                            table.delete(fact, ids)
+                        case Close(fact=fact, end=end):
+                            table.close(fact, end, ids)
+                        case Insert(fact=fact):
+                            table.insert(fact, ids)
 
         for key, entity in after.items():
             if key in before and before[key].resolved != entity:
@@ -151,7 +159,7 @@ class Store:
                         lifetime=entity.lifetime.to_range(),
                     )
                 )
-        for key in plan.removed:
+        for key in sorted(before.keys() - after.keys()):
             self.connection.execute(sa.delete(t.entity).where(t.entity.c.id == entity_ids[key]))
 
     def _save_dataset(self, dataset: Dataset) -> int:

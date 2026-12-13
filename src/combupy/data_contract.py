@@ -34,8 +34,9 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+from combupy import conf
 from combupy.catalog import Catalog, EntityTypeInfo
 from combupy.facts import (
     Alias,
@@ -51,6 +52,7 @@ from combupy.facts import (
 from combupy.models import Attribute, Code
 from combupy.periods import PeriodError, instant
 from combupy.registry import current
+from combupy.schema.tables import DATASET_KINDS
 
 
 @dataclass(frozen=True)
@@ -102,18 +104,17 @@ class FolderReading:
 def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     """Read the dataset folder `folder` with the current registry's catalog and TIME_ZONE."""
     root = Path(folder)
+    dataset_file = root / "_dataset.tsv"
+    if not root.is_dir():
+        return FolderReading(root, None, (Problem(root, None, None, "there is no such folder"),))
+    if not dataset_file.is_file():
+        problem = "there is no _dataset.tsv, so this is not a dataset folder"
+        return FolderReading(root, None, (Problem(dataset_file, None, None, problem),))
     registry = current()
     problems: list[Problem] = []
-    rows, _ = _table(root / "_dataset.tsv", ("field", "value"), ("field", "value"), "")
-    fields = {row.cells["field"]: row.cells["value"] for row in rows}
-    dataset = Dataset(
-        key=fields["key"],
-        kind=_kind(fields["kind"]),
-        priority=int(fields.get("priority") or 0),
-        timezone=fields.get("timezone") or None,
-        description=fields.get("description", ""),
-    )
-    time_zone = dataset.timezone or registry.settings.TIME_ZONE
+    fields = _fields(dataset_file, problems)
+    dataset = None if problems else _dataset(fields)
+    time_zone = fields.get("timezone") or registry.settings.TIME_ZONE
     facts: list[Fact] = []
     for path in _entries(root):
         if path.name == "_dataset.tsv":
@@ -139,7 +140,73 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
                 problems += row.problems
                 if fact is not None and not row.problems:
                     facts.append(fact)
-    return FolderReading(root, DesiredState(dataset).with_facts(facts), tuple(problems))
+    state = None if dataset is None else DesiredState(dataset).with_facts(facts)
+    return FolderReading(root, state, tuple(problems))
+
+
+_FIELDS = ("key", "kind", "priority", "timezone", "description")
+"""The fields of `_dataset.tsv`."""
+_REQUIRED_FIELDS = ("key", "kind")
+
+
+def _fields(path: Path, problems: list[Problem]) -> dict[str, str]:
+    """The fields that `_dataset.tsv` (at `path`) states, each with a value it may have. Adds
+    every problem with them to `problems`."""
+    columns = ("field", "value")
+    rows, header_problems = _table(path, columns, columns, "")
+    problems += header_problems
+    if header_problems:
+        return {}
+    fields: dict[str, str] = {}
+    stated: set[str] = set()
+    for row in rows:
+        field = row.text("field")
+        if field and field not in _FIELDS:
+            row.problem("field", f"unknown field; the fields are {_join(_FIELDS)}")
+        elif field in stated:
+            row.problem("field", f"the field {field} appears more than once")
+        elif field:
+            stated.add(field)
+            value = row.text("value") if field in _REQUIRED_FIELDS else row.cells.get("value", "")
+            if problem := _field_problem(field, value):
+                row.problem("value", problem)
+            elif not row.problems:
+                fields[field] = value
+        problems += row.problems
+    problems += [
+        Problem(path, None, None, f"the field {field} is missing")
+        for field in _REQUIRED_FIELDS
+        if field not in stated
+    ]
+    return fields
+
+
+def _field_problem(field: str, value: str) -> str | None:
+    """What is wrong with `value` as the value of `field`, if anything."""
+    if field == "kind" and value and value not in DATASET_KINDS:
+        return f"the kind must be {_join(DATASET_KINDS, 'or')}, not {value!r}"
+    if field == "priority" and value:
+        try:
+            int(value)
+        except ValueError:
+            return f"the priority must be a whole number, not {value!r}"
+    if field == "timezone" and value:
+        try:
+            conf.time_zone(value)
+        except ValueError as error:
+            return str(error)
+    return None
+
+
+def _dataset(fields: Mapping[str, str]) -> Dataset:
+    """The dataset that the checked `fields` of `_dataset.tsv` state."""
+    return Dataset(
+        key=fields["key"],
+        kind=cast(DatasetKind, fields["kind"]),
+        priority=int(fields.get("priority") or 0),
+        timezone=fields.get("timezone") or None,
+        description=fields.get("description", ""),
+    )
 
 
 def _entries(folder: Path) -> list[Path]:
@@ -334,8 +401,8 @@ _FILES = {
 """What each folder of a dataset folder holds."""
 
 
-def _join(items: Sequence[str]) -> str:
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+def _join(items: Sequence[str], conjunction: str = "and") -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} {conjunction} {items[-1]}"
 
 
 _DATASET_FOLDER = (
@@ -389,8 +456,3 @@ def _header_problems(
         if name not in header
     ]
     return problems
-
-
-def _kind(value: str) -> DatasetKind:
-    assert value in ("curated", "source", "derived")
-    return value  # type: ignore[return-value]

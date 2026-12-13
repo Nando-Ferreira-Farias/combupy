@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from combupy.data_contract import DataContractError, Problem, read_folder
+from combupy.data_contract import DataContractError, FolderReading, Problem, read_folder
 from combupy.sync import (
     Alias,
     AttributeVersion,
@@ -516,3 +516,54 @@ def test_unknown_files_are_reported_and_the_rest_of_the_folder_is_still_read(
     ]
     assert reading.state is not None
     assert reading.state.claims == (Claim("cl.region.biobio", "region", "Biobío"),)
+
+
+def test_dataset_file_problems_leave_the_folder_without_a_desired_state(folder: Folder) -> None:
+    dataset = folder.write(
+        "_dataset.tsv",
+        "field|value",
+        "kind|weird",
+        "priority|high",
+        "timezone|Mars/Olympus",
+        "colour|blue",
+        "kind|curated",
+    )
+    region = folder.write(
+        "entity/region.tsv", "key|name|exists_from|exists_to", "cl.region.biobio||"
+    )
+
+    reading = read_folder(folder.root)
+
+    assert reading.problems == (
+        Problem(dataset, 2, "value", "the kind must be curated, source or derived, not 'weird'"),
+        Problem(dataset, 3, "value", "the priority must be a whole number, not 'high'"),
+        Problem(dataset, 4, "value", "'Mars/Olympus' is not a known time zone"),
+        Problem(
+            dataset,
+            5,
+            "field",
+            "unknown field; the fields are key, kind, priority, timezone and description",
+        ),
+        Problem(dataset, 6, "field", "the field kind appears more than once"),
+        Problem(dataset, None, None, "the field key is missing"),
+        Problem(region, 2, "name", "a value is required"),
+    )
+    assert reading.state is None
+
+
+def test_a_folder_without_a_dataset_file_is_not_a_dataset_folder(folder: Folder) -> None:
+    (folder.root / "_dataset.tsv").unlink()
+    folder.write("entity/region.tsv", "key|name|exists_from|exists_to", "cl.region.biobio|Biobío||")
+    missing = folder.root.parent / "missing"
+
+    assert read_folder(folder.root).problems == (
+        Problem(
+            folder.root / "_dataset.tsv",
+            None,
+            None,
+            "there is no _dataset.tsv, so this is not a dataset folder",
+        ),
+    )
+    assert read_folder(missing) == FolderReading(
+        missing, None, (Problem(missing, None, None, "there is no such folder"),)
+    )

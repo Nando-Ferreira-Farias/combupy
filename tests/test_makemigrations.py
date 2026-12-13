@@ -126,3 +126,71 @@ def test_makemigrations_writes_nothing_when_the_catalog_has_not_changed(
 
     assert again == (0, "No changes detected.\n")
     assert len(list((demo.root / "migrations").glob("*.py"))) == 1
+
+
+SITES = """
+    from combupy import models
+
+
+    class Site(models.EntityType):
+        capacity_mw = models.Numeric(null=True)
+        status = models.Text()
+
+        class Meta:
+            code = "site"
+            name = "Site"
+"""
+
+
+def test_makemigrations_check_finds_an_exclusion_constraint_that_no_migration_holds(
+    demo: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    demo.write("demo/models/__init__.py", SITES)
+    assert main(["makemigrations"]) == 0
+    [initial] = (demo.root / "migrations").glob("*.py")
+    without_constraint, removed = re.subn(
+        r"\n *postgresql\.ExcludeConstraint\([^\n]*name='ex_site'\),", "", initial.read_text()
+    )
+    assert removed == 1
+    initial.write_text(without_constraint)
+
+    check = run(["makemigrations", "--check"], capsys)
+    written = run(["makemigrations", "-m", "constraints"], capsys)
+    after = run(["makemigrations", "--check"], capsys)
+
+    assert check == (
+        1,
+        "The catalog has changes that no migration holds (run combupy makemigrations):\n"
+        "  add exclusion constraint ex_site on site\n",
+    )
+    assert written[0] == 0
+    assert after == (0, "No changes detected.\n")
+    assert main(["migrate"]) == 0
+
+
+def test_makemigrations_check_finds_an_exclusion_constraint_that_the_catalog_lacks(
+    demo: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    demo.write("demo/models/__init__.py", SITES)
+    assert main(["makemigrations"]) == 0
+    [initial] = (demo.root / "migrations").glob("*.py")
+    extra = (
+        "\n    op.create_exclude_constraint("
+        '"ex_site_status", "site", ("status", "="), ("valid", "&&"), using="gist")\n'
+    )
+    initial.write_text(
+        initial.read_text().replace("\n\n\ndef downgrade", extra + "\n\ndef downgrade")
+    )
+
+    check = run(["makemigrations", "--check"], capsys)
+    written = run(["makemigrations", "-m", "constraints"], capsys)
+    after = run(["makemigrations", "--check"], capsys)
+
+    assert check == (
+        1,
+        "The catalog has changes that no migration holds (run combupy makemigrations):\n"
+        "  remove exclusion constraint ex_site_status on site\n",
+    )
+    assert written[0] == 0
+    assert after == (0, "No changes detected.\n")
+    assert main(["migrate"]) == 0

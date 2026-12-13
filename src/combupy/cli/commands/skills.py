@@ -32,7 +32,10 @@ class Command(BaseCommand):
         install = actions.add_parser(
             "install",
             help="copy the skills into the project",
-            description="Copy combupy's agent skills into the project.",
+            description=(
+                "Copy combupy's agent skills into the project. A skill you have edited is left as"
+                " it is, unless --force replaces it; one an older combupy installed is updated."
+            ),
             parents=[settings_option_parser()],
         )
         install.add_argument(

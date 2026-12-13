@@ -98,12 +98,12 @@ def copy(source: Path, path: Path) -> None:
 def digest(folder: Path) -> str:
     """A digest of the files in a skill's folder, its record left out: their paths within it,
     and their contents."""
-    hash = hashlib.sha256()
+    sha = hashlib.sha256()
     for path in sorted(folder.rglob("*")):
         if path.is_file() and path != folder / RECORD:
-            hash.update(path.relative_to(folder).as_posix().encode() + b"\0")
-            hash.update(hashlib.sha256(path.read_bytes()).digest())
-    return f"sha256:{hash.hexdigest()}"
+            sha.update(path.relative_to(folder).as_posix().encode() + b"\0")
+            sha.update(hashlib.sha256(path.read_bytes()).digest())
+    return f"sha256:{sha.hexdigest()}"
 
 
 def recorded_digest(folder: Path) -> str | None:

@@ -1,0 +1,41 @@
+# combupy
+
+> combupy is a Django-style Python framework for a temporal, multi-source registry of real-world entities on PostgreSQL. Readers ask what was true at an instant, according to the best source.
+
+The documentation of combupy 0.1.0.dev0 starts at its [home page](https://nando-ferreira-farias.github.io/combupy/dev/index.html).
+
+## Tutorial
+
+- [Tutorial](https://nando-ferreira-farias.github.io/combupy/dev/tutorial/index.html): A step-by-step walk from `combupy startproject` through declaring a catalog, migrating, applying a curated dataset and reading the registry as of an instant.
+- [Part 1: Starting a project](https://nando-ferreira-farias.github.io/combupy/dev/tutorial/project.html): Part 1 of the tutorial - create a project with `combupy startproject`, set its time zone, and give it a PostgreSQL database.
+- [Part 2: Declaring the catalog](https://nando-ferreira-farias.github.io/combupy/dev/tutorial/catalog.html): Part 2 of the tutorial - declare entity types, attributes, a code table and a hierarchy as Python classes, then create their tables with `makemigrations` and `migrate`.
+- [Part 3: Applying a curated dataset](https://nando-ferreira-farias.github.io/combupy/dev/tutorial/dataset.html): Part 3 of the tutorial - write a curated dataset as a folder of TSV files, check it with `combupy validate`, and apply it with `combupy apply --execute`.
+- [Part 4: Reading the registry](https://nando-ferreira-farias.github.io/combupy/dev/tutorial/reads.html): Part 4 of the tutorial - read the registry as of an instant, with `combupy show` and from Python, through entity types, hierarchies and `combupy.as_of`.
+
+## Topic guides
+
+- [Topic guides](https://nando-ferreira-farias.github.io/combupy/dev/topics/index.html): Explanations of combupy's concepts in depth - the registry, reading it, datasets and sync, the TSV data contract, and settings.
+- [The registry and its catalog](https://nando-ferreira-farias.github.io/combupy/dev/topics/registry.html): The registry's concepts - entities and keys, entity types, attributes, code tables, relations, hierarchies and aliases - and how a project declares its catalog and migrates it.
+- [Reading the registry](https://nando-ferreira-farias.github.io/combupy/dev/topics/reads.html): Reading the registry as of an instant - entities with their attributes, filters and ordering, which dataset readers see, hierarchies, aliases, relations and every dataset's versions.
+- [Datasets and sync](https://nando-ferreira-farias.github.io/combupy/dev/topics/sync.html): Datasets, claims and priority, facts and their versions, the registry's rules, and how a sync plans and carries out a dataset's changes - from Python with sync, sync_all and Writer.
+- [The TSV data contract](https://nando-ferreira-farias.github.io/combupy/dev/topics/data-contract.html): The TSV data contract - the files of a dataset folder, their columns and cells, how periods are written, the problems reading reports, and how validate and apply use folders.
+- [Settings](https://nando-ferreira-farias.github.io/combupy/dev/topics/settings.html): Where a combupy project's settings live - the settings module, pyproject.toml and environment variables - which one wins, the time zone, and how a project adds its own commands.
+
+## How-to guides
+
+- [How-to guides](https://nando-ferreira-farias.github.io/combupy/dev/howto/index.html): Recipes for common changes to a catalog and its data - correcting a source with a curated dataset, splitting an entity type into subtypes, and inserting a level in a hierarchy.
+- [How to correct a source with a curated dataset](https://nando-ferreira-farias.github.io/combupy/dev/howto/correct-a-source.html): How to correct what a source dataset states, with a curated dataset of a higher priority, so that readers see the correction while the source's data stays as it is.
+- [How to split an entity type into subtypes](https://nando-ferreira-farias.github.io/combupy/dev/howto/split-an-entity-type.html): How to split an entity type into subtypes - declare and migrate them, claim the existing entities with their subtypes so that their keys and ids stay, then make the parent type abstract.
+- [How to insert a level in a hierarchy](https://nando-ferreira-farias.github.io/combupy/dev/howto/insert-a-level.html): How to insert a level in a hierarchy - declare the new entity type and its rules, add its entities, and move the edges under them, without breaking reads that ask for ancestors by type.
+
+## Reference
+
+- [Reference](https://nando-ferreira-farias.github.io/combupy/dev/reference/index.html): The exact behaviour of every combupy command, every setting and the Python API.
+- [Commands](https://nando-ferreira-farias.github.io/combupy/dev/reference/commands.html): Every combupy command, its arguments, its output and its exit codes, generated from the command registry.
+- [Settings](https://nando-ferreira-farias.github.io/combupy/dev/reference/settings.html): Every combupy setting, its default, its value and where it can be written, generated from the settings table.
+- [Python API](https://nando-ferreira-farias.github.io/combupy/dev/reference/api.html): combupy's Python API, from its docstrings - the catalog's classes, reads, sync and versioned writes, the data contract, settings and commands.
+
+## Release notes
+
+- [Release notes](https://nando-ferreira-farias.github.io/combupy/dev/releases/index.html): What changed in each combupy release.
+- [combupy 0.1 release notes](https://nando-ferreira-farias.github.io/combupy/dev/releases/0.1.html): What combupy 0.1, its first release, holds - the registry, its catalog and migrations, datasets and sync, the TSV data contract, the commands, the reads and the agent skills.

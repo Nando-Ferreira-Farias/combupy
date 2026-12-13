@@ -1,0 +1,386 @@
+"""The data contract: a dataset as a folder of TSV files, read into a desired state.
+
+The folders here re-tell the Biobío/Ñuble 2018 split: the Ñuble region was created on 2018-09-06,
+a local day in America/Santiago, which began at 03:00 UTC. Reading a folder needs the project's
+catalog, never its database.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from combupy.data_contract import read_folder
+from combupy.sync import (
+    Alias,
+    AttributeVersion,
+    Claim,
+    Dataset,
+    DesiredState,
+    Edge,
+    Plan,
+    RelationVersion,
+    sync,
+)
+from tests.support import Project
+from tests.testproject.models import (
+    AdminArea,
+    Commune,
+    Country,
+    GeoAdmin,
+    Machine,
+    Province,
+    Region,
+    Site,
+    SiteComposition,
+    Supply,
+)
+
+DATA = Path(__file__).parent / "testproject" / "data"
+"""The test project's dataset folders: the Biobío/Ñuble split, as cl.curated, test.sample and
+test.other state it."""
+
+SEPTEMBER_6_2018_IN_CHILE = datetime(2018, 9, 6, 3, tzinfo=UTC)
+SPLIT = "2018-09-06"
+
+CL_CURATED = DesiredState(
+    Dataset(
+        "cl.curated",
+        kind="curated",
+        timezone="America/Santiago",
+        description="Hand-maintained registry data for Chile: what no source provides.",
+    ),
+    claims=[Claim("cl", Country, "Chile")],
+    attributes=[
+        AttributeVersion("cl", Country, {"currency": "CLP", "timezone": "America/Santiago"})
+    ],
+    edges=[Edge(GeoAdmin, "cl", None)],
+    aliases=[Alias("cl", "iso3166.alpha2", "CL"), Alias("cl", "iso3166.alpha3", "CHL")],
+)
+"""What the folder cl.curated states, written in Python."""
+
+
+def area(key: str, km2: str, start: str | None = None, end: str | None = None) -> AttributeVersion:
+    return AttributeVersion(key, AdminArea, {"area_km2": km2}, start, end)
+
+
+def site(key: str, mw: int, start: str, end: str | None = None) -> AttributeVersion:
+    return AttributeVersion(key, Site, {"capacity_mw": mw, "status": "operating"}, start, end)
+
+
+TEST_SAMPLE = DesiredState(
+    Dataset(
+        "test.sample",
+        kind="curated",
+        timezone="America/Santiago",
+        description="Biobío and Ñuble around the 2018 split, and two sites with their machines.",
+    ),
+    claims=[
+        Claim("cl.region.biobio", Region, "Biobío"),
+        Claim("cl.region.nuble", Region, "Ñuble", start=SPLIT),
+        Claim("cl.province.nuble", Province, "Ñuble", end=SPLIT),
+        Claim("cl.province.diguillin", Province, "Diguillín", start=SPLIT),
+        Claim("cl.commune.chillan", Commune, "Chillán"),
+        Claim("cl.site.s", Site, "Site S", start="2015-03-01"),
+        Claim("cl.site.t", Site, "Site T", start="2018-01-01"),
+        Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01"),
+        Claim("cl.machine.m2", Machine, "Old machine", "2010-01-01", "2024-07-01"),
+    ],
+    attributes=[
+        area("cl", "752842.93"),
+        area("cl.region.biobio", "23990.58"),
+        area("cl.region.nuble", "13089.22", start=SPLIT),
+        area("cl.province.nuble", "13178", end=SPLIT),
+        area("cl.province.diguillin", "5192.08", start=SPLIT),
+        area("cl.commune.chillan", "477.18"),
+        site("cl.site.s", 100, "2015-03-01", "2020-07-01"),
+        site("cl.site.s", 130, "2020-07-01"),
+        site("cl.site.t", 20, "2018-01-01"),
+        AttributeVersion(
+            "cl.machine.m1",
+            Machine,
+            {
+                "capacity_mw": 100,
+                "status": "operating",
+                "technology": "solar",
+                "commissioned": date(2015, 3, 1),
+            },
+            "2015-03-01",
+        ),
+        AttributeVersion(
+            "cl.machine.m2",
+            Machine,
+            {
+                "capacity_mw": 50,
+                "status": "operating",
+                "technology": "hydro",
+                "commissioned": date(2009, 12, 15),
+            },
+            "2010-01-01",
+            "2021-01-01",
+        ),
+        AttributeVersion(
+            "cl.machine.m2",
+            Machine,
+            {
+                "capacity_mw": 50,
+                "status": "reserve",
+                "technology": "hydro",
+                "commissioned": date(2009, 12, 15),
+                "backs_up": "cl.machine.m1",
+            },
+            "2021-01-01",
+            "2024-07-01",
+        ),
+    ],
+    edges=[
+        Edge(GeoAdmin, "cl.region.biobio", "cl"),
+        Edge(GeoAdmin, "cl.region.nuble", "cl", start=SPLIT),
+        Edge(GeoAdmin, "cl.province.nuble", "cl.region.biobio", end=SPLIT),
+        Edge(GeoAdmin, "cl.province.diguillin", "cl.region.nuble", start=SPLIT),
+        Edge(GeoAdmin, "cl.commune.chillan", "cl.province.nuble", end=SPLIT),
+        Edge(GeoAdmin, "cl.commune.chillan", "cl.province.diguillin", start=SPLIT),
+        Edge(GeoAdmin, "cl.site.s", "cl.commune.chillan", start="2015-03-01"),
+        Edge(GeoAdmin, "cl.site.t", "cl.commune.chillan", start="2018-01-01"),
+        Edge(SiteComposition, "cl.site.s", None, start="2015-03-01"),
+        Edge(SiteComposition, "cl.site.t", None, start="2018-01-01"),
+        Edge(SiteComposition, "cl.machine.m1", "cl.site.s", start="2015-03-01"),
+    ],
+    relations=[
+        RelationVersion(
+            Supply, {"machine": "cl.machine.m1", "site": "cl.site.s"}, {"share": 1}, "2015-03-01"
+        )
+    ],
+    aliases=[
+        Alias("cl.commune.chillan", "cl.cut", "08401", end=SPLIT),
+        Alias("cl.commune.chillan", "cl.cut", "16101", start=SPLIT),
+    ],
+)
+"""What the folder test.sample states, written in Python."""
+
+TEST_OTHER = DesiredState(
+    Dataset(
+        "test.other",
+        kind="source",
+        priority=100,
+        timezone="America/Santiago",
+        description="A second source, which disagrees with test.sample about site S.",
+    ),
+    claims=[
+        Claim("cl.commune.pinto", Commune, "Pinto"),
+        Claim("cl.site.s", Site, "S solar park", start="2014-06-01"),
+    ],
+    attributes=[site("cl.site.s", 95, "2014-06-01")],
+    edges=[
+        Edge(GeoAdmin, "cl.commune.pinto", "cl.province.diguillin", start=SPLIT),
+        Edge(GeoAdmin, "cl.site.s", "cl.commune.pinto", start=SPLIT),
+    ],
+)
+"""What the folder test.other states, written in Python."""
+
+
+class Folder:
+    """A dataset folder that a test writes TSV files into. In the rows a test writes, `|`
+    separates the cells (a TAB in the file)."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def write(self, relative_path: str, *rows: str) -> Path:
+        path = self.root / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(row.replace("|", "\t") + "\n" for row in rows))
+        return path
+
+
+@pytest.fixture
+def folder(project: Project, monkeypatch: pytest.MonkeyPatch) -> Folder:
+    """The folder of test.sample, a curated dataset in America/Santiago, in a project whose
+    catalog is the test project's, with no database configured."""
+    monkeypatch.setenv("COMBUPY_MODELS", "tests.testproject.models")
+    folder = Folder(project.root / "test.sample")
+    folder.write(
+        "_dataset.tsv",
+        "field|value",
+        "key|test.sample",
+        "kind|curated",
+        "timezone|America/Santiago",
+    )
+    return folder
+
+
+def test_a_plain_date_is_the_local_midnight_of_the_datasets_time_zone(folder: Folder) -> None:
+    folder.write(
+        "entity/region.tsv",
+        "key|name|exists_from|exists_to",
+        "cl.region.nuble|Ñuble|2018-09-06|",
+    )
+
+    desired = read_folder(folder.root).desired_state()
+
+    assert desired.dataset == Dataset("test.sample", kind="curated", timezone="America/Santiago")
+    assert desired.claims == (
+        Claim("cl.region.nuble", "region", "Ñuble", SEPTEMBER_6_2018_IN_CHILE, None),
+    )
+
+
+def test_without_a_time_zone_of_its_own_a_dataset_reads_plain_dates_in_time_zone(
+    folder: Folder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_TIME_ZONE", "America/Santiago")
+    folder.write(
+        "_dataset.tsv",
+        "field|value",
+        "key|test.other",
+        "kind|source",
+        "priority|-5",
+        "description|A second source, which disagrees about Ñuble.",
+    )
+    folder.write(
+        "entity/province.tsv",
+        "key|name|exists_from|exists_to",
+        "cl.province.nuble|Ñuble||2018-09-06",
+        "cl.province.diguillin|Diguillín|2018-09-06T00:00:00-03:00|",
+        "cl.province.punilla|Punilla|2018-09-06T03:00:00+00:00|2100-01-01T00:00",
+    )
+
+    desired = read_folder(folder.root).desired_state()
+
+    assert desired.dataset == Dataset(
+        "test.other",
+        kind="source",
+        priority=-5,
+        description="A second source, which disagrees about Ñuble.",
+    )
+    assert desired.claims == (
+        Claim("cl.province.nuble", "province", "Ñuble", None, SEPTEMBER_6_2018_IN_CHILE),
+        Claim("cl.province.diguillin", "province", "Diguillín", SEPTEMBER_6_2018_IN_CHILE, None),
+        Claim(
+            "cl.province.punilla",
+            "province",
+            "Punilla",
+            SEPTEMBER_6_2018_IN_CHILE,
+            datetime(2100, 1, 1, 3, tzinfo=UTC),
+        ),
+    )
+
+
+def test_an_attribute_file_holds_versions_of_its_entity_types_own_attributes(
+    folder: Folder,
+) -> None:
+    folder.write(
+        "attribute/admin_area.tsv",
+        "key|valid_from|valid_to|area_km2",
+        "cl.region.nuble|2018-09-06||13089.22",
+        "cl.commune.chillan|||",
+    )
+    folder.write(
+        "attribute/machine.tsv",
+        "key|valid_from|valid_to|status|units|hybrid|commissioned|inspected|technology|backs_up",
+        "cl.machine.m2|2021-01-01|2024-07-01|reserve|2|false|2010-01-01|2023-05-02T10:30|hydro"
+        "|cl.machine.m1",
+    )
+
+    desired = read_folder(folder.root).desired_state()
+
+    assert desired.attributes == (
+        AttributeVersion(
+            "cl.region.nuble",
+            "admin_area",
+            {"area_km2": Decimal("13089.22")},
+            SEPTEMBER_6_2018_IN_CHILE,
+            None,
+        ),
+        AttributeVersion("cl.commune.chillan", "admin_area", {}, None, None),
+        AttributeVersion(
+            "cl.machine.m2",
+            "machine",
+            {
+                "status": "reserve",
+                "units": 2,
+                "hybrid": False,
+                "commissioned": date(2010, 1, 1),
+                "inspected": datetime(2023, 5, 2, 14, 30, tzinfo=UTC),
+                "technology": "hydro",
+                "backs_up": "cl.machine.m1",
+            },
+            datetime(2021, 1, 1, 3, tzinfo=UTC),
+            datetime(2024, 7, 1, 4, tzinfo=UTC),
+        ),
+    )
+
+
+def test_a_hierarchy_file_holds_edges_and_an_empty_parent_makes_a_root(folder: Folder) -> None:
+    folder.write(
+        "hierarchy/geo_admin.tsv",
+        "child|parent|valid_from|valid_to",
+        "cl.commune.chillan|cl.province.nuble||2018-09-06",
+        "cl.commune.chillan|cl.province.diguillin|2018-09-06|",
+    )
+    folder.write(
+        "hierarchy/site_composition.tsv", "child|parent|valid_from|valid_to", "cl.site.s|||"
+    )
+
+    desired = read_folder(folder.root).desired_state()
+
+    assert desired.edges == (
+        Edge(
+            "geo_admin", "cl.commune.chillan", "cl.province.nuble", None, SEPTEMBER_6_2018_IN_CHILE
+        ),
+        Edge("geo_admin", "cl.commune.chillan", "cl.province.diguillin", SEPTEMBER_6_2018_IN_CHILE),
+        Edge("site_composition", "cl.site.s", None),
+    )
+
+
+def test_a_relation_file_holds_the_entities_keys_and_the_other_columns_values(
+    folder: Folder,
+) -> None:
+    folder.write(
+        "relation/supply.tsv",
+        "site|machine|valid_from|valid_to|share",
+        "cl.site.s|cl.machine.m1|2015-03-01||1",
+    )
+
+    desired = read_folder(folder.root).desired_state()
+
+    assert desired.relations == (
+        RelationVersion(
+            "supply",
+            {"machine": "cl.machine.m1", "site": "cl.site.s"},
+            {"share": Decimal(1)},
+            datetime(2015, 3, 1, 3, tzinfo=UTC),
+        ),
+    )
+
+
+def test_an_alias_file_is_named_after_its_scheme(folder: Folder) -> None:
+    folder.write(
+        "alias/cl.cut.tsv",
+        "key|code|valid_from|valid_to",
+        "cl.commune.chillan|08401||2018-09-06",
+        "cl.commune.chillan|16101|2018-09-06|",
+    )
+
+    desired = read_folder(folder.root).desired_state()
+
+    assert desired.aliases == (
+        Alias("cl.commune.chillan", "cl.cut", "08401", None, SEPTEMBER_6_2018_IN_CHILE),
+        Alias("cl.commune.chillan", "cl.cut", "16101", SEPTEMBER_6_2018_IN_CHILE, None),
+    )
+
+
+@pytest.mark.usefixtures("registry")
+def test_folders_sync_into_the_registry_that_their_desired_states_written_in_python_make() -> None:
+    datasets = [CL_CURATED, TEST_SAMPLE, TEST_OTHER]
+
+    read = [read_folder(DATA / desired.dataset.key).desired_state() for desired in datasets]
+    created = [sync(desired).created for desired in read]
+
+    assert [desired.dataset for desired in read] == [desired.dataset for desired in datasets]
+    assert [len(keys) for keys in created] == [1, 9, 1]
+    assert [sync(desired) for desired in datasets] == [
+        Plan(desired.dataset.key, executed=True) for desired in datasets
+    ]

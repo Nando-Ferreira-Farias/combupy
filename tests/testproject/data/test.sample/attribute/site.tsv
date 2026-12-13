@@ -1,0 +1,4 @@
+key	valid_from	valid_to	capacity_mw	status
+cl.site.s	2015-03-01	2020-07-01	100	operating
+cl.site.s	2020-07-01		130	operating
+cl.site.t	2018-01-01		20	operating

@@ -1,0 +1,4 @@
+child	parent	valid_from	valid_to
+cl.site.s		2015-03-01	
+cl.site.t		2018-01-01	
+cl.machine.m1	cl.site.s	2015-03-01	

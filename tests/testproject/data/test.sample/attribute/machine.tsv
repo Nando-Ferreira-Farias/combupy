@@ -1,0 +1,4 @@
+key	valid_from	valid_to	capacity_mw	status	technology	commissioned	backs_up
+cl.machine.m1	2015-03-01		100	operating	solar	2015-03-01	
+cl.machine.m2	2010-01-01	2021-01-01	50	operating	hydro	2009-12-15	
+cl.machine.m2	2021-01-01	2024-07-01	50	reserve	hydro	2009-12-15	cl.machine.m1

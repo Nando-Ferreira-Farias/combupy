@@ -1,0 +1,3 @@
+key	name	exists_from	exists_to
+cl.machine.m1	Site S machine 1	2015-03-01	
+cl.machine.m2	Old machine	2010-01-01	2024-07-01

@@ -562,3 +562,22 @@ def test_one_transaction_counts_a_tickers_series_and_points_and_changes_it_sever
 def test_a_ticker_without_series_counts_none(registry: Registry) -> None:
     with registry.engine.begin() as connection:
         assert TickerCatalog(connection, registry).counts("FPOWERGEN") == TickerCounts(0, 0)
+
+
+def test_deleting_a_double_axis_series_points_over_a_range_deletes_every_issue_of_them() -> None:
+    create_ticker(Ticker("FDEMANDFC", "Demand forecast", "float", "double", "forecasts"))
+    write_points(
+        "FDEMANDFC",
+        [
+            {"ref_ts": at(2, hour), "issue_ts": at(1, issued), "value": float(hour + issued)}
+            for hour in (0, 1)
+            for issued in (0, 12)
+        ],
+    )
+
+    delete_points("FDEMANDFC", {}, at(2, 0), at(2, 1))
+
+    assert query("FDEMANDFC").all_issues().rows() == [
+        {"ref_ts": at(2, 1), "issue_ts": at(1, 0), "value": 1.0},
+        {"ref_ts": at(2, 1), "issue_ts": at(1, 12), "value": 13.0},
+    ]

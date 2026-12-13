@@ -236,7 +236,8 @@ class _Where:
         if operation not in LOOKUPS:
             raise QueryError(f"{lookup}: there is no lookup {operation} ({', '.join(LOOKUPS)})")
         if operation == "in":
-            assert isinstance(value, Iterable), f"{lookup} needs a collection of values"
+            if not isinstance(value, Iterable) or isinstance(value, str | bytes):
+                raise QueryError(f"{lookup} needs a collection of values")
             value = [self.typed(lookup, name, each) for each in value]
         elif operation != "isnull":
             value = self.typed(lookup, name, value)

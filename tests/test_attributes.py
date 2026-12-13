@@ -14,6 +14,7 @@ from typing import cast
 import pytest
 import sqlalchemy as sa
 
+from combupy.query import QueryError
 from combupy.registry import Registry
 from combupy.sync import (
     AttributeVersion,
@@ -512,3 +513,36 @@ def test_an_entitys_claims_and_every_datasets_attribute_versions_stay_readable()
         (SAMPLE, version(100, MARCH_1_2015_IN_CHILE, JULY_1_2020_IN_CHILE)),
         (SAMPLE, version(130, JULY_1_2020_IN_CHILE)),
     ]
+
+
+def test_syncing_an_empty_desired_state_removes_the_datasets_versions_with_its_entities() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "operating", "2015-03-01")]))
+
+    plan = sync(DesiredState(SAMPLE))
+
+    assert [type(entry) for entry in plan.entries] == [Delete, Delete]
+    assert plan.removed == ("cl.site.s",)
+    assert list(Site.objects.all()) == []
+
+
+def test_another_datasets_versions_keep_an_entity_from_losing_its_last_claim() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S]))
+    sync(DesiredState(OTHER, attributes=[site(95, "operating", "2015-03-01")]))
+
+    assert violations(DesiredState(SAMPLE)) == [
+        "test.other: cl.site.s: no dataset claims it, so it can't have site attributes"
+    ]
+
+
+@pytest.mark.usefixtures("machines")
+def test_a_read_naming_what_its_type_does_not_have_raises_a_query_error() -> None:
+    with pytest.raises(QueryError, match="machine entities have no voltage_kv"):
+        list(Machine.objects.filter(voltage_kv=220))
+    with pytest.raises(QueryError, match="facility entities have no status"):
+        list(Facility.objects.order_by("status"))
+    with pytest.raises(QueryError, match="capacity_mw__near: there is no lookup near"):
+        list(Machine.objects.filter(capacity_mw__near=100))
+    with pytest.raises(QueryError, match="capacity_mw__gt: 'lots' is not a number"):
+        list(Machine.objects.filter(capacity_mw__gt="lots"))
+    with pytest.raises(QueryError, match="status__in needs a collection of values"):
+        list(Machine.objects.filter(status__in="operating"))

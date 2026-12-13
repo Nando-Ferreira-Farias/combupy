@@ -1,0 +1,99 @@
+"""The Python builder of queries: `query(ticker)`, then a method per part of the query::
+
+    from combupy.timeseries import query
+
+    rows = (
+        query("FPOWERGEN", time_zone="America/Santiago")
+        .range("2026-01-01", "2026-02-01")
+        .filter(power_plant=site, fuel=["diesel", "fuel_oil"], scenario="avg")
+        .rows()
+    )
+
+Each method returns a new builder, and checks the query it builds at once, so that a mistake
+raises `pydantic.ValidationError` where it is made. `model` is the query as the query model holds
+it: equal to the same query parsed from JSON. The builder turns Python values into the model's
+JSON values: an entity into its id, a date or a datetime into an ISO string.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import date, datetime
+from typing import Any
+
+from combupy.models import EntityType
+from combupy.periods import InstantLike
+from combupy.timeseries.query_model import Query
+from combupy.timeseries.reads import QueryResult, read_points
+
+
+def query(ticker: str, *, time_zone: str | None = None) -> QueryBuilder:
+    """Start a query of the ticker `ticker`. `time_zone` is the IANA time zone of plain dates and
+    naive timestamps in the query, and of the result's timestamps (default: TIME_ZONE)."""
+    document: dict[str, Any] = {"ticker": ticker}
+    if time_zone is not None:
+        document["time_zone"] = time_zone
+    return QueryBuilder(Query.model_validate(document))
+
+
+class QueryBuilder:
+    """A query being built. Its methods return new builders, and leave this one as it is."""
+
+    def __init__(self, model: Query) -> None:
+        self.model = model
+        """The query as the query model holds it."""
+
+    def range(
+        self,
+        from_: InstantLike | None = None,
+        until: InstantLike | None = None,
+        *,
+        until_inclusive: bool = False,
+    ) -> QueryBuilder:
+        """Read the `ref_ts` from `from_` (included) until `until` (excluded, unless
+        `until_inclusive`). None leaves that side open. Plain dates and naive timestamps are
+        local to the query's time zone."""
+        return self._with(
+            {"from": _instant(from_), "until": _instant(until), "until_inclusive": until_inclusive}
+        )
+
+    def filter(self, **values: Any) -> QueryBuilder:
+        """Filter each named dimension to a value, or to any of a list of values. An entity
+        dimension's value may be an entity, an id or a key. A dimension's operation replaces
+        the one it had."""
+        return self._with_operations({name: _filter_value(value) for name, value in values.items()})
+
+    def rows(self) -> list[dict[str, Any]]:
+        """Read the query, and return its rows: see `QueryResult.rows`."""
+        return self.read().rows()
+
+    def read(self) -> QueryResult:
+        """Read the query: see `combupy.timeseries.read_points`."""
+        return read_points(self.model)
+
+    def _with(self, changes: Mapping[str, Any]) -> QueryBuilder:
+        """The query with the fields `changes` gives, as the query model reads them."""
+        document = self.model.model_dump(exclude_unset=True) | dict(changes)
+        return QueryBuilder(Query.model_validate(document))
+
+    def _with_operations(self, operations: Mapping[str, Any]) -> QueryBuilder:
+        """The query with `operations`, by dimension name, as the query model reads them."""
+        return self._with({"dimensions": self.model.model_dump()["dimensions"] | operations})
+
+
+def _instant(value: InstantLike | None) -> str | None:
+    """`value` as the query model writes an instant."""
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    return value
+
+
+def _filter_value(value: Any) -> Any:
+    """`value` as the query model writes a filter's values: entities as their ids."""
+    if isinstance(value, list | tuple):
+        return [_dimension_value(item) for item in value]
+    return _dimension_value(value)
+
+
+def _dimension_value(value: Any) -> Any:
+    return value.id if isinstance(value, EntityType) else value

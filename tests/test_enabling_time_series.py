@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 
 import pytest
 import sqlalchemy as sa
@@ -10,7 +11,16 @@ from sqlalchemy.pool import NullPool
 
 from combupy.cli import main
 from combupy.conf import SettingsError
-from combupy.timeseries import EntityDimension, Ticker, ValueDimension, create_ticker, tickers
+from combupy.timeseries import (
+    EntityDimension,
+    Query,
+    Ticker,
+    ValueDimension,
+    create_ticker,
+    read_points,
+    tickers,
+    write_points,
+)
 from tests.support import Project, run
 
 CORE = "Applied combupy_0001: the registry's core tables\n"
@@ -173,8 +183,17 @@ def test_makemigrations_check_stays_clean_once_tickers_have_created_data_tables(
 
 
 @pytest.mark.usefixtures("registry")
-def test_tickers_need_time_series_on() -> None:
+@pytest.mark.parametrize(
+    "call",
+    [
+        tickers,
+        lambda: write_points("FDEMAND", [{"ref_ts": "2026-01-01", "value": 1.0}]),
+        lambda: read_points(Query(ticker="FDEMAND")),
+    ],
+    ids=["tickers", "write_points", "read_points"],
+)
+def test_tickers_and_their_points_need_time_series_on(call: Callable[[], object]) -> None:
     with pytest.raises(
         SettingsError, match="time series are off: turn TIMESERIES on, then run migrate"
     ):
-        tickers()
+        call()

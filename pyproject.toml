@@ -78,6 +78,8 @@ ignore = ["SIM300"]
 [tool.mypy]
 strict = true
 files = ["src", "tests", "docs", "scripts"]
+# Pydantic's plugin lets models be built by field name where JSON uses an alias (`from_`).
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

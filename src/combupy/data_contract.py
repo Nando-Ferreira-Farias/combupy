@@ -5,8 +5,9 @@
 
 A dataset folder holds:
 
-    _dataset.tsv                  field, value: the dataset's key, kind, priority, timezone and
-                                  description
+    _dataset.tsv                  field, value: the dataset's key and kind (curated, source or
+                                  derived), and optionally its priority (default 0), timezone
+                                  (default TIME_ZONE) and description, one field per row
     entity/<entity type>.tsv      key, name, exists_from, exists_to: the dataset's claims
     attribute/<entity type>.tsv   key, valid_from, valid_to, then the attributes the entity type
                                   declares itself: versions of them
@@ -15,14 +16,24 @@ A dataset folder holds:
                                   columns: versions of the relation
     alias/<scheme>.tsv            key, code, valid_from, valid_to: aliases in the scheme
 
-Files hold keys, never ids: a reference column, named after its attribute, holds an entity's key,
-and a code column a code. A plain date is the first instant of that local day in the dataset's
-time zone (or TIME_ZONE when it has none), a full ISO timestamp is accepted too, and an empty cell
-in a `*_from` or `*_to` column is an open end. Any other empty cell is null.
+Each file's columns follow from the catalog (`header` lists them), so adding an attribute to the
+catalog adds its column. A file may write its columns in any order, and leave out the columns of
+attributes that may be null. Files hold keys, never ids: a reference column, named after its
+attribute, holds an entity's key, and a code column a code. A plain date is the first instant of
+that local day in the dataset's time zone (or TIME_ZONE when it has none), a full ISO timestamp
+is accepted too, and an empty cell in a `*_from` or `*_to` column is an open end. Any other
+empty cell is null.
 
 A file is UTF-8 text, one row per line, cells separated by TABs; the first line is its header.
-Reading collects every problem it meets, each with its file, line and column, rather than stopping
-at the first: a row with a problem is left out, and the rows after it are still read.
+Lines may end in CRLF, blank lines are skipped, and cells are trimmed.
+
+Reading collects every problem it meets, each with its file, line and column, rather than
+stopping at the first: unknown files and columns, missing required columns, unreadable values.
+A row with a problem is left out, as is every row of a file whose header has one, and the rest
+of the folder is still read. `FolderReading.state` holds what the rows without a problem state,
+for checking them further (with `combupy.rules`); `FolderReading.desired_state()` refuses a
+folder with any problem. Reading checks what one file says on its own; the rules check facts
+against each other (overlaps, lifetimes, hierarchy rules, the types of references).
 
 Reading needs the project's catalog and settings (see `combupy.setup`), never its database.
 """
@@ -135,9 +146,9 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
             problems += header_problems
             for row in rows:
                 fact = None if row.problems else layout.read(row)
-                problems += row.problems
                 if fact is not None and not row.problems:
                     facts.append(fact)
+                problems += row.problems
     state = None if dataset is None else DesiredState(dataset).with_facts(facts)
     return FolderReading(root, state, tuple(problems))
 

@@ -67,9 +67,11 @@ class _Edit:
         return [f for f in self.facts if isinstance(f, kind) and f.identity == identity]
 
     def change(self, old: Sequence[Fact], new: Sequence[Fact]) -> None:
-        """Replace the versions `old` with `new`."""
-        self.facts = [f for f in self.facts if not any(f is version for version in old)]
-        self.facts += new
+        """Replace the versions `old` with `new`, where the first of them stood."""
+        stays = [not any(fact is version for version in old) for fact in self.facts]
+        place = stays.index(False) if False in stays else len(stays)
+        kept = [fact for fact, stay in zip(self.facts, stays, strict=True) if stay]
+        self.facts = [*kept[:place], *new, *kept[place:]]
 
     def change_from(self, at: datetime, versions: Sequence[Fact], new: Fact) -> None:
         """Let `new` hold from `at`: the version of `versions` in force then ends at `at`."""
@@ -116,6 +118,26 @@ class _Edit:
         lifetime_end = entity.lifetime.end if entity else None
         end = old.end if old is not None else _until(versions, at, lifetime_end)
         self.change_from(at, versions, Edge(hierarchy, key, parent, at, end))
+
+    def retire(self, key: str, at: datetime) -> None:
+        claim = next(iter(self.versions(Claim, (key,))), None)
+        if claim is None:
+            self.problem(key, "the dataset doesn't claim it, so it can't retire it")
+            return
+        lifetime = claim.period
+        if at not in lifetime or at == lifetime.start:
+            self.problem(
+                key,
+                f"it can't be retired at {at.isoformat()}, which is not after the start and"
+                f" before the end of its claimed lifetime {lifetime}",
+            )
+            return
+        for fact in [fact for fact in self.facts if fact.subject == key]:
+            start = fact.period.start
+            if start is not None and start >= at:
+                self.change([fact], [])
+            elif at in fact.period:
+                self.change([fact], [fact.normalized(start, at)])
 
     def _same_values(self, version: AttributeVersion, values: dict[str, object]) -> bool:
         """Whether `version` already has `values`, read as its attributes' Python types. A value
@@ -197,6 +219,16 @@ class Writer:
         """
         code = Edge(hierarchy, key, parent).hierarchy_code
         return self._write_from(key, at, lambda edit, moment: edit.move(key, code, parent, moment))
+
+    def retire(self, key: str, at: InstantLike) -> Plan:
+        """Retire the entity `key` at the instant `at`, as far as the dataset says.
+
+        The dataset's claim of the entity ends at `at`, which must lie inside its lifetime and
+        after its start. So do its versions of facts about the entity (its attributes, its edges
+        and its aliases) in force then, and its later versions go. Other entities' edges under it
+        stay: a rule refuses them if they now outlive it.
+        """
+        return self._write_from(key, at, lambda edit, moment: edit.retire(key, moment))
 
     def _write_from(
         self, subject: str, at: InstantLike, change: Callable[[_Edit, datetime], None]

@@ -15,6 +15,7 @@ from decimal import Decimal
 import pytest
 
 from combupy.sync import (
+    Alias,
     AttributeVersion,
     Claim,
     Close,
@@ -44,6 +45,7 @@ MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
 JANUARY_1_2018_IN_CHILE = datetime(2018, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
+JANUARY_1_2024_IN_CHILE = datetime(2024, 1, 1, 3, tzinfo=UTC)
 MARCH_1_2024_IN_CHILE = datetime(2024, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2025_IN_CHILE = datetime(2025, 1, 1, 3, tzinfo=UTC)
 
@@ -255,3 +257,93 @@ def test_a_write_may_reference_entities_that_only_other_datasets_claim() -> None
     assert (site.capacity_mw, site.status) == (Decimal(90), "building")
     [edge] = SiteComposition.objects.as_of("2019-01-01").edges()
     assert (edge.parent and edge.parent.key, edge.dataset) == ("cl.site.t", "test.other")
+
+
+def m1_version(
+    status: str, start: str | datetime | None, end: str | datetime | None = None
+) -> AttributeVersion:
+    """A version of machine m1's machine attributes, as a desired state or a plan holds it."""
+    return AttributeVersion("cl.machine.m1", "machine", {"status": status}, start, end)
+
+
+def m1_code(start: str | datetime | None, end: str | datetime | None = None) -> Alias:
+    """Machine m1's code in the grid operator's scheme."""
+    return Alias("cl.machine.m1", "cl.cen", "M1", start, end)
+
+
+def test_retiring_an_entity_ends_its_claim_and_its_facts_and_removes_their_later_versions() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S, M1],
+            attributes=[
+                m1_version("operating", "2015-03-01", "2025-01-01"),
+                m1_version("reserve", "2025-01-01"),
+            ],
+            edges=[m1_in("cl.site.s", "2015-03-01")],
+            aliases=[m1_code("2015-03-01")],
+        )
+    )
+    equivalent = DesiredState(
+        SAMPLE,
+        claims=[SITE_S, dataclasses.replace(M1, end="2024-01-01")],
+        attributes=[m1_version("operating", "2015-03-01", "2024-01-01")],
+        edges=[m1_in("cl.site.s", "2015-03-01", "2024-01-01")],
+        aliases=[m1_code("2015-03-01", "2024-01-01")],
+    )
+
+    plan = same_as_sync(lambda: Writer(SAMPLE).retire("cl.machine.m1", "2024-01-01"), equivalent)
+
+    retired = JANUARY_1_2024_IN_CHILE
+    assert plan.entries == (
+        Delete(m1_version("reserve", JANUARY_1_2025_IN_CHILE)),
+        Close(
+            Claim("cl.machine.m1", "machine", "Site S machine 1", MARCH_1_2015_IN_CHILE), retired
+        ),
+        Close(m1_version("operating", MARCH_1_2015_IN_CHILE, JANUARY_1_2025_IN_CHILE), retired),
+        Close(m1_in("cl.site.s", MARCH_1_2015_IN_CHILE), retired),
+        Close(m1_code(MARCH_1_2015_IN_CHILE), retired),
+    )
+    assert [machine.key for machine in Machine.objects.as_of("2023-12-31")] == ["cl.machine.m1"]
+    assert list(Machine.objects.as_of(retired)) == []
+
+
+def test_retiring_an_entity_while_another_sits_under_it_is_refused_as_a_sync_would_refuse_it() -> (
+    None
+):
+    sync(DesiredState(SAMPLE, claims=[SITE_S, M1], edges=[m1_in("cl.site.s", "2015-03-01")]))
+    equivalent = DesiredState(
+        SAMPLE,
+        claims=[dataclasses.replace(SITE_S, end="2024-01-01"), M1],
+        edges=[m1_in("cl.site.s", "2015-03-01")],
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        Writer(SAMPLE).retire("cl.site.s", "2024-01-01")
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.machine.m1: its edge in site_composition in"
+        " [2015-03-01T03:00:00+00:00, ∞) lies outside the lifetime"
+        " [2015-03-01T03:00:00+00:00, 2024-01-01T03:00:00+00:00) of its parent cl.site.s"
+    ]
+    assert error.value.violations == list(sync(equivalent, dry_run=True).violations)
+
+
+def test_a_dataset_retires_only_what_it_claims_and_only_inside_its_lifetime() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S]))
+    sync(DesiredState(OTHER, claims=[SITE_T]))
+    writer = Writer(SAMPLE)
+
+    with pytest.raises(RuleViolationError) as error:
+        writer.retire("cl.site.t", "2024-01-01")
+    with pytest.raises(RuleViolationError) as early:
+        writer.retire("cl.site.s", "2015-03-01")
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.site.t: the dataset doesn't claim it, so it can't retire it"
+    ]
+    assert [str(violation) for violation in early.value.violations] == [
+        "test.sample: cl.site.s: it can't be retired at 2015-03-01T03:00:00+00:00, which is not"
+        " after the start and before the end of its claimed lifetime"
+        " [2015-03-01T03:00:00+00:00, ∞)"
+    ]

@@ -291,3 +291,23 @@ def test_two_folders_of_one_dataset_exit_1(data: Path, capsys: pytest.CaptureFix
         "combupy: error: data/copy and data/test.sample are both the dataset test.sample, so"
         " nothing has changed\n"
     )
+
+
+def test_apply_prints_the_refused_plan_and_every_violation_as_an_error(
+    data: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    apply_json(["--execute"], capsys)
+    drop_row(data / "test.sample" / "entity" / "province.tsv", "cl.province.diguillin")
+
+    exit_code, out, err = run(["apply"], capsys)
+
+    assert exit_code == 1
+    assert "  removes cl.province.diguillin\n" in out
+    assert "--execute" not in out
+    first, *violations = err.splitlines()
+    assert first == "combupy: error: the plan breaks 4 rules, so nothing has changed:"
+    assert len(violations) == 4
+    assert (
+        "  test.other: cl.commune.pinto: no dataset claims cl.province.diguillin, so it can't be"
+        " its parent in geo_admin, now that test.sample no longer claims cl.province.diguillin"
+    ) in violations

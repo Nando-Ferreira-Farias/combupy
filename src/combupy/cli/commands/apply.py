@@ -1,9 +1,22 @@
 """`combupy apply [FOLDER...] [--execute] [--no-delete] [--json]`: the plan that makes the registry
 match dataset folders, carried out with `--execute`.
 
-The command reads every folder (`combupy.data_contract.read_folder`), refusing them all if any has
-a problem, and syncs their desired states as one write (`combupy.sync.sync_all`), so that folders
-may reference each other's entities in any order.
+With no folder, the command applies every dataset folder in DATA_DIR (none there is a usage error,
+exit 2). It reads every folder (`combupy.data_contract.read_folder`) and refuses them all, with
+exit 1 and every problem listed, if any folder has a problem or two folders are the same dataset.
+Then it syncs their desired states as one write (`combupy.sync.sync_all`): the rules check the
+registry as all the folders leave it, so folders may reference each other's entities, in any
+order. Without `--execute` nothing changes; `--no-delete` keeps the facts the folders leave out.
+A plan that breaks a rule changes nothing and exits 1 with every violation, each under the dataset
+that holds the broken fact (which may be a dataset the command doesn't apply).
+
+The text output gives each dataset's plan: a line counting its inserts, closes and deletes, with
+its priority change, then its entries kind of fact by kind, `+` an insert, `~` a close (the old
+period, then the new one) and `-` a delete, then the entities it creates and removes. Violations go
+to stderr. The JSON output is `{"executed", "plans", "violations"}`: each plan holds its dataset,
+its `inserts`, `closes` and `deletes` by kind of fact (versions as `combupy show` prints them, a
+close with its new `end`), `created`, `removed` and `priority_change` (`{"old", "new"}` or null);
+each violation its `dataset` and `message`.
 """
 
 from __future__ import annotations
@@ -111,11 +124,11 @@ class Command(BaseCommand):
 
 
 def repeated_datasets(readings: Sequence[FolderReading]) -> list[str]:
-    """What says that several folders are the same dataset, one for each such dataset."""
+    """A message for each dataset that several of the folders read in `readings` state."""
     folders: dict[str, list[str]] = {}
     for reading in readings:
-        assert reading.state is not None
-        folders.setdefault(reading.state.dataset.key, []).append(str(reading.folder))
+        key = reading.desired_state().dataset.key
+        folders.setdefault(key, []).append(str(reading.folder))
     return [
         f"{', '.join(paths[:-1])} and {paths[-1]} are {'both' if len(paths) == 2 else 'all'}"
         f" the dataset {key}"
@@ -173,7 +186,9 @@ SIGNS: dict[type, str] = {Insert: "+", Close: "~", Delete: "-"}
 
 DESCRIPTIONS: Mapping[type, Callable[[Any, str], str]] = {
     Claim: lambda claim, time_zone: f"{claim.name} ({claim.type_code})",
-    RelationVersion: lambda relation, time_zone: values_text(relation.columns, time_zone),
+    RelationVersion: lambda relation, time_zone: (
+        values_text(relation.columns, time_zone) or "no values"
+    ),
 }
 """How the text output describes a version of each kind of fact, given the project's time zone,
 where it says more than `combupy show` does."""
@@ -201,10 +216,10 @@ def print_text(plans: Sequence[Plan], time_zone: str) -> None:
 def summary(plan: Plan) -> str:
     """What a plan does, counted: its inserts, closes and deletes, and its priority change."""
     parts = []
-    for op, name in (("insert", "insert"), ("close", "close"), ("delete", "delete")):
+    for op in ("insert", "close", "delete"):
         count = sum(entry.op == op for entry in plan.entries)
         if count:
-            parts.append(f"{count} {name}{'' if count == 1 else 's'}")
+            parts.append(f"{count} {op}{'' if count == 1 else 's'}")
     if (change := plan.priority_change) is not None:
         parts.append(f"priority {change.old} → {change.new}")
     return ", ".join(parts) or "nothing to change"

@@ -67,6 +67,12 @@ class Period:
         before_end = self.end is None or (other.end is not None and other.end <= self.end)
         return after_start and before_end
 
+    def __contains__(self, moment: datetime) -> bool:
+        """Whether the period holds the instant `moment`: `moment in period`."""
+        return (self.start is None or self.start <= moment) and (
+            self.end is None or moment < self.end
+        )
+
     def overlaps(self, other: Period) -> bool:
         """Whether the two periods share an instant."""
         return (self.start is None or other.end is None or self.start < other.end) and (

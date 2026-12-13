@@ -469,7 +469,7 @@ def _lines(path: Path) -> list[tuple[int, list[str] | None]]:
     """The lines of the file `path` that aren't blank, each with its number and its trimmed
     cells (None if it isn't UTF-8 text). A line may end in CRLF, and the file may start with a
     byte order mark."""
-    lines = []
+    lines: list[tuple[int, list[str] | None]] = []
     for number, line in enumerate(path.read_bytes().split(b"\n"), start=1):
         try:
             text = line.decode("utf-8-sig" if number == 1 else "utf-8")

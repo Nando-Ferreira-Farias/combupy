@@ -41,8 +41,11 @@ project); `combupy help <command>` lists a command's options.
   written.
 - Entity types. Subclassing an **entity type** makes it the parent type: an entity of a subtype
   counts as its parent type everywhere, in hierarchy rules, `Reference` columns and reads. An
-  **abstract type** only groups subtypes; no entity has it as its own type. An entity's type is
-  permanent: a claim that gives an existing **key** another type is refused.
+  **abstract type** only groups subtypes; no entity has it as its own type. A **key** never
+  means two kinds of thing: a claim may narrow an entity to a subtype of its type, but a claim
+  that gives it a type off its lineage (a type and the types above it) is refused. To split a
+  type, declare the subtypes and migrate, then claim each entity with its subtype (move its rows
+  to `entity/<subtype>.tsv` and apply), then make the parent abstract and migrate again.
 - Attributes. An **attribute** is required unless declared with `null=True`: every version must
   give it a value. A subtype adds attributes to its parent type's and can't redeclare one.
   Attributes suit values that rarely change; each change is a new version.

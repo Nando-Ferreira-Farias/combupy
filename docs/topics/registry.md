@@ -57,8 +57,9 @@ of a subtype counts as an entity of its parent type everywhere, in hierarchy rul
 and reads. An **abstract type** (`abstract = True`) only groups subtypes: no entity has it as its
 own type.
 
-An entity's type is permanent: a dataset that claims an existing key with another entity type is
-refused. {doc}`/howto/split-an-entity-type` shows how to move entities to new subtypes.
+An entity's type is the most specific type its claims give it, and a key never means two kinds of
+thing: a claim may narrow an entity to a subtype of its type, but not give it a type off its
+lineage. {doc}`/howto/split-an-entity-type` shows how to move entities to new subtypes.
 
 ### Attributes
 
@@ -186,8 +187,8 @@ file name begins with it; `zero` unapplies every project migration. combupy's ow
 stay applied.
 
 A migration is an [Alembic](https://alembic.sqlalchemy.org/) script. Review it before applying it,
-and edit it when a change needs more than the catalog says, such as the data migration in
-{doc}`/howto/split-an-entity-type`. Migration files never name the registry's schema: combupy
+and edit it when a change needs more than the catalog says. Migration files never name the
+registry's schema: combupy
 puts the schema first on PostgreSQL's search path while it migrates, so that the same files
 migrate whichever schema `REGISTRY_SCHEMA` names.
 

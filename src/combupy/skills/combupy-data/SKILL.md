@@ -49,6 +49,9 @@ holds the broken fact, which may not be the dataset applied.
 - A **fact** lies within the **lifetime** of every entity it names. Ending a claim (`exists_to`)
   means ending every fact about the entity by then, in every dataset.
 - An **entity** goes when its last **claim** goes, and only if no dataset still references it.
+- A **key** never means two kinds of thing. Moving an entity's row to `entity/<subtype>.tsv`
+  narrows it to a subtype of its type, keeping its key and facts; a type off its lineage (a type
+  and the types above it), such as a sibling subtype, is refused.
 - An **alias** (scheme, code) means one entity at a time, across all datasets.
 - Every edge follows the hierarchy rules, and the edges of all datasets together form no cycle.
 

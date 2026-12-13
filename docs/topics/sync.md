@@ -36,10 +36,14 @@ A **claim** is a dataset's statement that an entity exists, with the name and th
 dataset gives it. Several datasets may claim the same key, and then share one entity:
 
 - the entity's name comes from its highest-priority claim;
+- its entity type is the most specific type its claims give it;
 - its lifetime runs from the earliest start of its claims to the latest end, gaps included;
 - the entity goes when its last claim goes.
 
-A claim of an existing key must give the entity's own type: a key never means two kinds of thing.
+A key never means two kinds of thing: the types that its claims give it, and the type the entity
+already has, lie on one lineage, a type and the types above it. So a claim may narrow an entity to
+a subtype of its type, as {doc}`/howto/split-an-entity-type` does, and the entity keeps its key, its
+id and its facts, but no claim may give it a type off that lineage, such as another subtype.
 
 ## Facts and versions
 
@@ -56,8 +60,8 @@ opens a new one, so the registry keeps the history: readers can still ask what w
 combupy checks the registry's rules on every write, against the registry as the write would leave
 it, and reports every violation together rather than stopping at the first:
 
-- a dataset claims a key once, of an entity type of the catalog that isn't abstract, and an
-  existing key keeps its type;
+- a dataset claims a key once, of an entity type of the catalog; the types of a key's claims, and
+  the type the entity already has, lie on one lineage; and no entity's own type is abstract;
 - one dataset's versions of a fact never overlap;
 - every fact lies within the lifetimes of the entities it names, which some dataset must claim;
 - a reference, whether a `Reference` attribute or a relation's entity column, names an entity of

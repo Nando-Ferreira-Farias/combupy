@@ -47,7 +47,7 @@ from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, cast
 
-from combupy import conf
+from combupy import conf, rules
 from combupy.catalog import Catalog, EntityTypeInfo
 from combupy.facts import (
     Alias,
@@ -63,7 +63,9 @@ from combupy.facts import (
 from combupy.models import Attribute, Code
 from combupy.periods import PeriodError, instant
 from combupy.registry import current
+from combupy.rules import Violation
 from combupy.schema.tables import DATASET_KINDS
+from combupy.state import RegistryState
 
 
 @dataclass(frozen=True)
@@ -151,6 +153,29 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
                 problems += row.problems
     state = None if dataset is None else DesiredState(dataset).with_facts(facts)
     return FolderReading(root, state, tuple(problems))
+
+
+@dataclass(frozen=True)
+class FolderValidation:
+    """What validating a dataset folder offline found."""
+
+    reading: FolderReading
+    violations: tuple[Violation, ...]
+    """The rules that the folder's facts break among themselves."""
+
+    @property
+    def errors(self) -> int:
+        """How many problems and violations the folder has."""
+        return len(self.reading.problems) + len(self.violations)
+
+
+def validate_folder(folder: str | os.PathLike[str]) -> FolderValidation:
+    """Read the dataset folder `folder` and check its facts with the rules, offline."""
+    reading = read_folder(folder)
+    if reading.state is None:
+        return FolderValidation(reading, ())
+    violations = rules.check(RegistryState().replace(reading.state), current().catalog)
+    return FolderValidation(reading, tuple(violations))
 
 
 def header(file: str) -> tuple[str, ...]:

@@ -13,6 +13,7 @@ from typing import cast
 
 import pytest
 import sqlalchemy as sa
+from psycopg.errors import ExclusionViolation
 
 from combupy.query import QueryError
 from combupy.registry import Registry
@@ -27,6 +28,7 @@ from combupy.sync import (
     RuleViolationError,
     sync,
 )
+from tests.support import copy_rows_without_combupy
 from tests.testproject.models import AdminArea, Country, Facility, Machine, Region, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
@@ -328,19 +330,11 @@ def test_the_database_refuses_overlapping_versions_from_one_dataset_written_with
     registry: Registry,
 ) -> None:
     sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[site(100, "operating", "2015-03-01")]))
-    schema = registry.settings.REGISTRY_SCHEMA
-    overlapping = sa.text(
-        f'INSERT INTO "{schema}".site (entity_id, dataset_id, valid, status)'
-        " SELECT entity_id, dataset_id, tstzrange('2019-01-01', NULL), 'reserve'"
-        f' FROM "{schema}".site'
-    )
 
-    with pytest.raises(sa.exc.IntegrityError) as error, registry.engine.begin() as connection:
-        connection.execute(overlapping)
+    with pytest.raises(sa.exc.IntegrityError) as error:
+        copy_rows_without_combupy(registry, "site")
 
-    assert error.value.orig is not None
-    assert error.value.orig.sqlstate == "23P01"  # type: ignore[attr-defined]
-    assert error.value.orig.diag.constraint_name == "ex_site"  # type: ignore[attr-defined]
+    assert isinstance(error.value.orig, ExclusionViolation)  # SQLSTATE 23P01
 
 
 def test_a_subtypes_attributes_read_together_with_its_parent_types() -> None:

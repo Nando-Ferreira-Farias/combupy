@@ -4,6 +4,10 @@ import sys
 import textwrap
 from pathlib import Path
 
+import sqlalchemy as sa
+
+from combupy.registry import Registry
+
 
 class Project:
     """A temporary project directory that tests write files into and run combupy from."""
@@ -24,3 +28,12 @@ class Project:
             files = [getattr(module, "__file__", None), *getattr(module, "__path__", [])]
             if any(file and Path(file).is_relative_to(self.root) for file in files):
                 del sys.modules[name]
+
+
+def copy_rows_without_combupy(registry: Registry, table: str) -> None:
+    """Insert a copy of every row of the registry's table `table` straight into the database, as
+    a writer that bypasses combupy would. Each copy overlaps its original version."""
+    schema = registry.settings.REGISTRY_SCHEMA
+    copy = f'INSERT INTO "{schema}"."{table}" SELECT * FROM "{schema}"."{table}"'
+    with registry.engine.begin() as connection:
+        connection.execute(sa.text(copy))

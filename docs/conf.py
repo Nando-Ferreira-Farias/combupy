@@ -32,6 +32,7 @@ extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
     "llms_txt",  # In _ext.
+    "combupy_reference",  # In _ext.
 ]
 exclude_patterns = [
     "_build",

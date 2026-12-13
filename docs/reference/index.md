@@ -10,5 +10,7 @@ Python API.
 ```{toctree}
 :maxdepth: 1
 
+commands
+settings
 api
 ```

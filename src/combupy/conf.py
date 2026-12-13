@@ -33,12 +33,14 @@ class SettingsError(Exception):
 
 
 def text(value: Any) -> str:
+    """A string."""
     if not isinstance(value, str):
         raise ValueError(f"{value!r} is not a string")
     return value
 
 
 def time_zone(value: Any) -> str:
+    """The name of a time zone of the IANA database, such as `America/Santiago`."""
     try:
         ZoneInfo(value)
     except (ZoneInfoNotFoundError, ValueError, TypeError):
@@ -47,18 +49,21 @@ def time_zone(value: Any) -> str:
 
 
 def folder(value: Any) -> Path:
+    """A path to a folder, relative to the project's root unless it is absolute."""
     if not isinstance(value, str | os.PathLike):
         raise ValueError(f"{value!r} is not a path")
     return Path(value)
 
 
 def module_names(value: Any) -> tuple[str, ...]:
+    """A list of module names, each importable from the project's root."""
     if not isinstance(value, list | tuple) or not all(isinstance(name, str) for name in value):
         raise ValueError(f"{value!r} is not a list of module names")
     return tuple(value)
 
 
 def comma_separated(variable: str) -> list[str]:
+    """Its items separated by commas, such as `grid.models,grid.more_models`."""
     return [item.strip() for item in variable.split(",") if item.strip()]
 
 
@@ -113,7 +118,10 @@ class Settings:
 
     @property
     def DATABASE_URL(self) -> str:
-        """The URL of the project's PostgreSQL database. Reading it while unset is an error."""
+        """The URL of the project's PostgreSQL database, such as
+        `postgresql://user:password@localhost/grid`. combupy connects with psycopg, whatever
+        driver the URL names. Reading it while unset is an error, so only the commands that use
+        the database need it."""
         if not self._values["DATABASE_URL"]:
             raise SettingsError(
                 "DATABASE_URL is not set. Set the COMBUPY_DATABASE_URL environment variable,"

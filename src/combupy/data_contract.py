@@ -36,7 +36,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from combupy.catalog import Catalog
+from combupy.catalog import Catalog, EntityTypeInfo
 from combupy.facts import (
     Alias,
     AttributeVersion,
@@ -115,10 +115,24 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     )
     time_zone = dataset.timezone or registry.settings.TIME_ZONE
     facts: list[Fact] = []
-    for directory in sorted(_LAYOUTS):
-        for path in sorted((root / directory).glob("*.tsv")):
-            layout = _LAYOUTS[directory](registry.catalog, path.stem)
-            rows, header_problems = _table(path, layout.columns, layout.required, time_zone)
+    for path in _entries(root):
+        if path.name == "_dataset.tsv":
+            continue
+        if path.name not in _LAYOUTS or not path.is_dir():
+            problems.append(_unknown(path, _DATASET_FOLDER))
+            continue
+        for file in _entries(path):
+            if file.is_dir() or file.suffix != ".tsv":
+                problems.append(
+                    _unknown(file, f"the {path.name} folder holds only {_FILES[path.name]}")
+                )
+                continue
+            try:
+                layout = _LAYOUTS[path.name](registry.catalog, file.stem)
+            except LookupError as error:
+                problems.append(Problem(file, None, None, str(error.args[0])))
+                continue
+            rows, header_problems = _table(file, layout.columns, layout.required, time_zone)
             problems += header_problems
             for row in rows:
                 fact = None if row.problems else layout.read(row)
@@ -126,6 +140,15 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
                 if fact is not None and not row.problems:
                     facts.append(fact)
     return FolderReading(root, DesiredState(dataset).with_facts(facts), tuple(problems))
+
+
+def _entries(folder: Path) -> list[Path]:
+    """The files and folders in `folder`, by name, leaving out hidden ones (such as .gitkeep)."""
+    return sorted(path for path in folder.iterdir() if not path.name.startswith("."))
+
+
+def _unknown(path: Path, holds: str) -> Problem:
+    return Problem(path, None, None, f"unknown {'folder' if path.is_dir() else 'file'}; {holds}")
 
 
 class _Row:
@@ -210,6 +233,12 @@ _PERIOD = ("valid_from", "valid_to")
 
 
 def _claims(catalog: Catalog, entity_type: str) -> _Layout:
+    if _entity_type(catalog, entity_type).abstract:
+        raise LookupError(
+            f"{entity_type} is an abstract type, so no entity has it as its own type; claim each"
+            " entity in the file of its own type"
+        )
+
     def read(row: _Row) -> Fact:
         key, name = row.text("key"), row.text("name")
         return Claim(key, entity_type, name, *row.period("exists_from", "exists_to"))
@@ -219,7 +248,15 @@ def _claims(catalog: Catalog, entity_type: str) -> _Layout:
 
 
 def _attributes(catalog: Catalog, entity_type: str) -> _Layout:
-    declared = catalog.entity_types[entity_type].attributes
+    declared = _entity_type(catalog, entity_type).attributes
+    if not declared:
+        files = [
+            f"attribute/{code}.tsv"
+            for code in reversed(catalog.lineage(entity_type))
+            if catalog.entity_types[code].attributes
+        ]
+        where = f"; its attributes are in {_join(files)}" if files else ""
+        raise LookupError(f"the entity type {entity_type} declares no attributes of its own{where}")
 
     def read(row: _Row) -> Fact:
         key = row.text("key")
@@ -231,6 +268,9 @@ def _attributes(catalog: Catalog, entity_type: str) -> _Layout:
 
 
 def _edges(catalog: Catalog, hierarchy: str) -> _Layout:
+    if hierarchy not in catalog.hierarchies:
+        raise LookupError(f"there is no hierarchy {hierarchy}")
+
     def read(row: _Row) -> Fact:
         child, parent = row.text("child"), row.optional("parent")
         return Edge(hierarchy, child, parent, *row.period(*_PERIOD))
@@ -240,7 +280,9 @@ def _edges(catalog: Catalog, hierarchy: str) -> _Layout:
 
 
 def _relations(catalog: Catalog, code: str) -> _Layout:
-    relation = catalog.relations[code]
+    relation = catalog.relations.get(code)
+    if relation is None:
+        raise LookupError(f"there is no relation {code}")
 
     def read(row: _Row) -> Fact:
         entities = {name: row.text(name) for name in relation.entities}
@@ -261,6 +303,13 @@ def _aliases(catalog: Catalog, scheme: str) -> _Layout:
     return _Layout(columns, columns, read)
 
 
+def _entity_type(catalog: Catalog, code: str) -> EntityTypeInfo:
+    entity_type = catalog.entity_types.get(code)
+    if entity_type is None:
+        raise LookupError(f"there is no entity type {code}")
+    return entity_type
+
+
 def _required(declared: Mapping[str, Attribute[Any]]) -> list[str]:
     return [name for name, attribute in declared.items() if not attribute.null]
 
@@ -273,7 +322,25 @@ _LAYOUTS: dict[str, Callable[[Catalog, str], _Layout]] = {
     "alias": _aliases,
 }
 """The layout of a file in each folder of a dataset folder, from the catalog and the file's
-name."""
+name. Raises `LookupError` saying why the catalog has no such file."""
+
+_FILES = {
+    "entity": "<entity type>.tsv files",
+    "attribute": "<entity type>.tsv files",
+    "hierarchy": "<hierarchy>.tsv files",
+    "relation": "<relation>.tsv files",
+    "alias": "<scheme>.tsv files",
+}
+"""What each folder of a dataset folder holds."""
+
+
+def _join(items: Sequence[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+_DATASET_FOLDER = (
+    f"a dataset folder holds only _dataset.tsv and the folders {_join(sorted(_LAYOUTS))}"
+)
 
 
 def _table(

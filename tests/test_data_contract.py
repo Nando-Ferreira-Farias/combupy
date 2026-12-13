@@ -465,3 +465,54 @@ def test_unknown_missing_repeated_and_unnamed_columns_are_reported_on_the_header
     )
     assert reading.state is not None
     assert reading.state.facts() == []
+
+
+def test_unknown_files_are_reported_and_the_rest_of_the_folder_is_still_read(
+    folder: Folder,
+) -> None:
+    folder.write("README.md", "# test.sample")
+    folder.write("geometry/site.tsv", "key|valid_from|valid_to|geom")
+    folder.write("entity/facility.tsv", "key|name|exists_from|exists_to")
+    folder.write("entity/old/site.tsv", "key|name|exists_from|exists_to")
+    folder.write("entity/planet.tsv", "key|name|exists_from|exists_to", "earth|Earth||")
+    folder.write("entity/region.tsv", "key|name|exists_from|exists_to", "cl.region.biobio|Biobío||")
+    folder.write("entity/sites.csv", "key,name")
+    folder.write("attribute/region.tsv", "key|valid_from|valid_to")
+    folder.write("hierarchy/geo.tsv", "child|parent|valid_from|valid_to")
+    folder.write("relation/ownership.tsv", "owner|valid_from|valid_to")
+    folder.write(".gitkeep")
+
+    reading = read_folder(folder.root)
+
+    dataset_folder = (
+        "a dataset folder holds only _dataset.tsv and the folders alias, attribute, entity,"
+        " hierarchy and relation"
+    )
+    entity_folder = "the entity folder holds only <entity type>.tsv files"
+    assert [
+        (p.file.relative_to(folder.root), p.line, p.column, p.message) for p in reading.problems
+    ] == [
+        (Path("README.md"), None, None, f"unknown file; {dataset_folder}"),
+        (
+            Path("attribute/region.tsv"),
+            None,
+            None,
+            "the entity type region declares no attributes of its own; its attributes are in"
+            " attribute/admin_area.tsv",
+        ),
+        (
+            Path("entity/facility.tsv"),
+            None,
+            None,
+            "facility is an abstract type, so no entity has it as its own type; claim each"
+            " entity in the file of its own type",
+        ),
+        (Path("entity/old"), None, None, f"unknown folder; {entity_folder}"),
+        (Path("entity/planet.tsv"), None, None, "there is no entity type planet"),
+        (Path("entity/sites.csv"), None, None, f"unknown file; {entity_folder}"),
+        (Path("geometry"), None, None, f"unknown folder; {dataset_folder}"),
+        (Path("hierarchy/geo.tsv"), None, None, "there is no hierarchy geo"),
+        (Path("relation/ownership.tsv"), None, None, "there is no relation ownership"),
+    ]
+    assert reading.state is not None
+    assert reading.state.claims == (Claim("cl.region.biobio", "region", "Biobío"),)

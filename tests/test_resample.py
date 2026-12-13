@@ -415,3 +415,74 @@ def test_a_query_that_reduces_resamples_and_pivots_reads_in_one_sql_statement(
 
     assert len(statements_of(plants, resampled.rows)) == len(statements_of(plants, filtered.rows))
     assert len(resampled.rows()) == 4  # A row per scenario and day.
+
+
+JANUARY_2, JANUARY_3 = date(2026, 1, 2), date(2026, 1, 3)
+RUN_1, RUN_2 = local(date(2026, 1, 1), 6), local(JANUARY_2, 6)
+"""The forecast runs, issued at 06:00 on January 1 and 2."""
+
+
+@pytest.fixture
+def two_runs(plants: Registry) -> None:
+    """Site S's solar forecast, a double-axis ticker, run at 06:00 on January 1 and 2 for the
+    next hours at 00:00 and 12:00."""
+    create_ticker(
+        Ticker(
+            "FSOLARFC",
+            "Solar generation forecast",
+            "float",
+            "double",
+            "solar_forecast",
+            dimensions=[EntityDimension("power_plant", Site)],
+        )
+    )
+    write_points(
+        "FSOLARFC",
+        [
+            {"power_plant": "cl.site.s", "ref_ts": ref_ts, "issue_ts": issue_ts, "value": value}
+            for issue_ts, ref_ts, value in [
+                (RUN_1, local(JANUARY_2, 0), 100.0),
+                (RUN_1, local(JANUARY_2, 12), 110.0),
+                (RUN_1, local(JANUARY_3, 0), 120.0),
+                (RUN_2, local(JANUARY_2, 12), 111.0),
+                (RUN_2, local(JANUARY_3, 0), 121.0),
+                (RUN_2, local(JANUARY_3, 12), 131.0),
+            ]
+        ],
+    )
+
+
+@pytest.mark.usefixtures("two_runs")
+def test_every_issue_resampled_into_daily_sums_gives_each_runs_daily_total() -> None:
+    rows = (
+        query("FSOLARFC")
+        .all_issues()
+        .filter(power_plant="cl.site.s")
+        .resample("1 day", "sum")
+        .rows()
+    )
+
+    assert [(row["ref_ts"], row["issue_ts"], row["value"]) for row in rows] == [
+        (local(JANUARY_2), RUN_1, 210.0),
+        (local(JANUARY_2), RUN_2, 111.0),
+        (local(JANUARY_3), RUN_1, 120.0),
+        (local(JANUARY_3), RUN_2, 252.0),
+    ]
+    assert list(rows[0]) == ["power_plant", "ref_ts", "issue_ts", "value"]
+
+
+@pytest.mark.usefixtures("two_runs")
+def test_the_forecast_known_at_an_instant_is_resampled_from_the_points_current_then() -> None:
+    rows = (
+        query("FSOLARFC")
+        .known_at(RUN_2)
+        .filter(power_plant="cl.site.s")
+        .resample("1 day", "sum")
+        .rows()
+    )
+
+    # January 2's 00:00 from the first run, and every later hour from the second.
+    assert rows == [
+        {"power_plant": "cl.site.s", "ref_ts": local(JANUARY_2), "value": 211.0},
+        {"power_plant": "cl.site.s", "ref_ts": local(JANUARY_3), "value": 252.0},
+    ]

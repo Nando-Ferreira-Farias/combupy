@@ -211,6 +211,13 @@ class Catalog:
             for name, attribute in self.entity_types[ancestor].attributes.items()
         }
 
+    def most_specific(self, codes: Iterable[str]) -> str | None:
+        """The entity type among `codes` that is each of them or a subtype of each: the most
+        specific, when they lie on one lineage (a type and types above it). None when they don't,
+        or when there are none."""
+        stated = set(codes)
+        return next((code for code in sorted(stated) if stated <= set(self.lineage(code))), None)
+
     def subtypes(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type below it."""
         codes = [code]

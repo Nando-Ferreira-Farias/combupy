@@ -275,17 +275,17 @@ def claims_of(entity: EntityType) -> list[tuple[Dataset, Claim]]:
     t = registry.tables
     claim = t.entity_claim
     query = (
-        sa.select(*t.dataset_columns(), claim.c.name, claim.c.lifetime)
-        .join_from(claim, t.dataset)
+        sa.select(*t.dataset_columns(), t.entity_type.c.code, claim.c.name, claim.c.lifetime)
+        .select_from(claim)
+        .join(t.dataset, t.dataset.c.id == claim.c.dataset_id)
+        .join(t.entity_type, t.entity_type.c.id == claim.c.type_id)
         .where(claim.c.entity_id == entity.id)
         .order_by(*t.dataset_rank())
     )
     with registry.engine.connect() as connection:
         rows = connection.execute(query).all()
-    code = type(entity)._meta.code
-    assert code is not None
     claims = []
-    for *dataset, name, lifetime in rows:
+    for *dataset, code, name, lifetime in rows:
         period = Period.from_range(lifetime)
         claims.append((Dataset(*dataset), Claim(entity.key, code, name, period.start, period.end)))
     return claims

@@ -103,7 +103,7 @@ def _sync(desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool) -> lis
             result = result.replace(normalized)
             changes.append((before, normalized, entries))
         violations += check(result, registry.catalog, before=state)
-        resolved = result.entities()
+        resolved = result.entities(registry.catalog)
         created = resolved.keys() - stored.keys()
         removed = stored.keys() - resolved.keys()
         plans = [

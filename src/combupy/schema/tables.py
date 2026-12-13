@@ -116,6 +116,7 @@ class RegistryTables:
             metadata,
             sa.Column("entity_id", sa.BigInteger, sa.ForeignKey("entity.id"), primary_key=True),
             sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), primary_key=True),
+            sa.Column("type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False),
             sa.Column("name", sa.Text, nullable=False),
             sa.Column("lifetime", TSTZRANGE, nullable=False),
             not_empty("lifetime"),

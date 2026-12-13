@@ -93,7 +93,7 @@ class _Edit:
             self.change([old], [old.normalized(old.period.start, at), new])
 
     def set(self, key: str, at: datetime, values: dict[str, object]) -> None:
-        entity = self.state.entities().get(key)
+        entity = self.state.entities(self.catalog).get(key)
         if entity is None:
             self.problem(key, "no dataset claims it, so it can't have attributes")
             return
@@ -123,7 +123,7 @@ class _Edit:
         old = _in_force(versions, at)
         if old is not None and old.parent == parent:
             return
-        entity = self.state.entities().get(key)
+        entity = self.state.entities(self.catalog).get(key)
         lifetime_end = entity.lifetime.end if entity else None
         end = old.end if old is not None else _until(versions, at, lifetime_end)
         self.change_from(at, versions, Edge(hierarchy, key, parent, at, end))
@@ -219,7 +219,9 @@ class Writer:
     ) -> Plan:
         """Claim the entity `key`, of the entity type `type`, with a name and a lifetime.
 
-        The claim replaces the dataset's claim of the key, if it has one.
+        The claim replaces the dataset's claim of the key, if it has one. A claim with a subtype of
+        the entity's type narrows the entity to it, which keeps its key and its id (see
+        `combupy.rules.one_kind_per_key`).
         """
         claim = Claim(key, type, name, start, end)
         return self._write(lambda edit: edit.change(edit.versions(Claim, claim.identity), [claim]))

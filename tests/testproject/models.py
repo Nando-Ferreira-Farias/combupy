@@ -1,5 +1,5 @@
 """The test project's catalog: Chile's administrative areas, and facilities (sites, machines)
-with the supply relation between machines and sites.
+with the supply relation between machines and sites. Sites split into solar parks and wind farms.
 
 Machines have an attribute of every type.
 """
@@ -59,6 +59,24 @@ class Site(Facility):
     class Meta:
         code = "site"
         name = "Site"
+
+
+class SolarPark(Site):
+    """A site of solar panels: a subtype that a catalog splits off `Site` once sites need telling
+    apart."""
+
+    tracking = models.Boolean(null=True)
+    """Whether its panels track the sun."""
+
+    class Meta:
+        code = "solar_park"
+        name = "Solar park"
+
+
+class WindFarm(Site):
+    class Meta:
+        code = "wind_farm"
+        name = "Wind farm"
 
 
 class Technology(models.CodeTable):

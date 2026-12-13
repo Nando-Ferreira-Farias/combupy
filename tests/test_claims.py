@@ -11,9 +11,22 @@ from datetime import UTC, datetime
 
 import pytest
 
+from combupy.hierarchies import Ancestor
 from combupy.periods import Period
-from combupy.sync import Claim, Dataset, DesiredState, RuleViolationError, Violation, sync
-from tests.testproject.models import Facility, Machine, Site
+from combupy.sync import (
+    AttributeVersion,
+    Claim,
+    Dataset,
+    Delete,
+    DesiredState,
+    Edge,
+    Insert,
+    RuleViolationError,
+    Violation,
+    sync,
+    sync_all,
+)
+from tests.testproject.models import Facility, Machine, Site, SiteComposition, SolarPark, WindFarm
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -21,6 +34,9 @@ SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
 OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
 
 JUNE_1_2014_IN_CHILE = datetime(2014, 6, 1, 4, tzinfo=UTC)
+MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
+
+SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
 
 
 def test_datasets_claiming_one_key_share_one_entity_named_by_the_lowest_priority_number() -> None:
@@ -90,7 +106,7 @@ def test_a_claim_of_an_existing_key_as_another_entity_type_is_refused() -> None:
     assert [(type(f), f.name) for f in Facility.objects.all()] == [(Site, "Site T")]
 
 
-def test_even_an_entitys_only_claimant_cant_change_its_type_but_can_claim_its_key_anew() -> None:
+def test_even_an_entitys_only_claimant_cant_claim_it_as_a_type_off_its_lineage() -> None:
     sync(DesiredState(SAMPLE, claims=[Claim("cl.site.t", Site, "Site T")]))
     site_t = next(iter(Site.objects.all()))
 
@@ -105,6 +121,112 @@ def test_even_an_entitys_only_claimant_cant_change_its_type_but_can_claim_its_ke
     machine_t = next(iter(Machine.objects.all()))
     assert (machine_t.key, machine_t.name) == ("cl.site.t", "Machine T")
     assert machine_t.id != site_t.id
+
+
+def test_a_dataset_narrows_an_entity_to_a_subtype_which_keeps_its_key_id_facts_and_references() -> (
+    None
+):
+    status = AttributeVersion("cl.site.s", Site, {"status": "operating"}, start="2015-03-01")
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[status]))
+    sync(
+        DesiredState(
+            OTHER,
+            claims=[Claim("cl.machine.m1", Machine, "Machine 1", "2015-03-01")],
+            edges=[Edge(SiteComposition, "cl.machine.m1", "cl.site.s", start="2015-03-01")],
+        )
+    )
+    site_s = Site.objects.as_of("2020-01-01").get(key="cl.site.s")
+    tracking = AttributeVersion("cl.site.s", SolarPark, {"tracking": True}, start="2015-03-01")
+
+    plan = sync(
+        DesiredState(
+            SAMPLE,
+            claims=[dataclasses.replace(SITE_S, type=SolarPark)],
+            attributes=[status, tracking],
+        )
+    )
+
+    assert plan.entries == (
+        Delete(Claim("cl.site.s", "site", "Site S", MARCH_1_2015_IN_CHILE)),
+        Insert(Claim("cl.site.s", "solar_park", "Site S", MARCH_1_2015_IN_CHILE)),
+        Insert(
+            AttributeVersion("cl.site.s", "solar_park", {"tracking": True}, MARCH_1_2015_IN_CHILE)
+        ),
+    )
+    solar_park = SolarPark.objects.as_of("2020-01-01").get(key="cl.site.s")
+    assert (solar_park.id, solar_park.status, solar_park.tracking) == (site_s.id, "operating", True)
+    assert SiteComposition.objects.as_of("2020-01-01").ancestors("cl.machine.m1") == [
+        Ancestor(solar_park, 1)
+    ]
+
+
+def test_datasets_may_claim_one_key_as_a_type_and_its_subtype_and_the_subtype_is_its_type() -> None:
+    sync(DesiredState(OTHER, claims=[Claim("cl.site.s", Site, "S solar park", "2014-06-01")]))
+
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.site.s", SolarPark, "Site S", "2015-03-01")]))
+    [solar_park] = Site.objects.all()
+    claims = [(dataset.key, claim.type) for dataset, claim in solar_park.claims()]
+    sync(DesiredState(SAMPLE))
+    [site] = Site.objects.all()
+
+    assert (type(solar_park), solar_park.name) == (SolarPark, "Site S")
+    assert claims == [("test.sample", "solar_park"), ("test.other", "site")]
+    assert (type(site), site.id) == (Site, solar_park.id)
+
+
+def test_claims_of_one_key_as_types_off_one_lineage_are_refused() -> None:
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.site.s", SolarPark, "Site S")]))
+
+    with pytest.raises(RuleViolationError) as narrowed_apart:
+        sync(DesiredState(OTHER, claims=[Claim("cl.site.s", WindFarm, "S wind farm")]))
+    with pytest.raises(RuleViolationError) as claimed_apart:
+        sync_all(
+            [
+                DesiredState(SAMPLE, claims=[Claim("cl.site.t", SolarPark, "Site T")]),
+                DesiredState(OTHER, claims=[Claim("cl.site.t", WindFarm, "T wind farm")]),
+            ]
+        )
+
+    assert [str(violation) for violation in narrowed_apart.value.violations] == [
+        "test.other: cl.site.s: it is a solar_park, so it can't be claimed as a wind_farm"
+    ]
+    assert [str(violation) for violation in claimed_apart.value.violations] == [
+        "test.other: cl.site.t: test.sample claims it as a solar_park, so it can't be claimed as a"
+        " wind_farm"
+    ]
+
+
+def test_an_abstract_type_may_be_claimed_only_where_another_claim_narrows_the_entity() -> None:
+    sync(DesiredState(SAMPLE, claims=[Claim("cl.site.s", Site, "Site S")]))
+
+    sync(DesiredState(OTHER, claims=[Claim("cl.site.s", Facility, "S facility")]))
+    with pytest.raises(RuleViolationError) as error:
+        sync(DesiredState(SAMPLE))
+
+    assert [type(facility) for facility in Facility.objects.all()] == [Site]
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.other: cl.site.s: facility is an abstract type, so no entity can have it as its own"
+        " type"
+    ]
+
+
+def test_an_entity_type_change_is_checked_against_every_rule_that_depends_on_the_type() -> None:
+    tracking = AttributeVersion("cl.site.s", SolarPark, {"tracking": True})
+    sync(
+        DesiredState(
+            SAMPLE, claims=[Claim("cl.site.s", SolarPark, "Site S")], attributes=[tracking]
+        )
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(SAMPLE, claims=[Claim("cl.site.s", Site, "Site S")], attributes=[tracking])
+        )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.site.s: it is a site, not a solar_park, so it can't have solar_park"
+        " attributes"
+    ]
 
 
 def site_names() -> list[str]:

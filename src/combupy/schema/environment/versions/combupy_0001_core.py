@@ -119,6 +119,7 @@ def upgrade() -> None:
         "entity_claim",
         sa.Column("entity_id", sa.BigInteger(), nullable=False),
         sa.Column("dataset_id", sa.SmallInteger(), nullable=False),
+        sa.Column("type_id", sa.Integer(), nullable=False),
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column("lifetime", postgresql.TSTZRANGE(), nullable=False),
         sa.CheckConstraint(
@@ -129,6 +130,9 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(
             ["entity_id"], ["entity.id"], name=op.f("fk_entity_claim_entity_id")
+        ),
+        sa.ForeignKeyConstraint(
+            ["type_id"], ["entity_type.id"], name=op.f("fk_entity_claim_type_id")
         ),
         sa.PrimaryKeyConstraint("entity_id", "dataset_id", name=op.f("pk_entity_claim")),
     )

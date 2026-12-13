@@ -18,8 +18,9 @@ from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
 from combupy.facts import Alias, AttributeVersion, Dataset, Edge
+from combupy.models import Reference
 from combupy.periods import Period
-from combupy.state import RegistryState
+from combupy.state import RegistryState, ResolvedEntity
 
 
 @dataclass(frozen=True)
@@ -329,6 +330,55 @@ def one_attribute_version_at_a_time(context: RuleContext) -> Iterable[Violation]
                     )
 
 
+def entity_reference_problem(
+    entities: Mapping[str, ResolvedEntity],
+    catalog: Catalog,
+    *,
+    column: str,
+    expected: str,
+    key: str,
+    period: Period,
+) -> str | None:
+    """What is wrong with a fact's reference to the entity `key` in `column` during `period`, or
+    None. The entity must be claimed, of the entity type `expected` or a subtype of it, and exist
+    throughout `period`.
+
+    `entities` are the entities the state resolves (`RegistryState.entities`). Any kind of fact
+    with a column that references an entity checks it with this.
+    """
+    entity = entities.get(key)
+    if entity is None:
+        return f"{column} references {key}, which no dataset claims"
+    if entity.type not in catalog.subtypes(expected):
+        return f"{column} must be {_a(expected)}, but {key} is {_a(entity.type)}"
+    if not entity.lifetime.contains(period):
+        return f"{column} references {key} in {period}, outside its lifetime {entity.lifetime}"
+    return None
+
+
+def attribute_references(context: RuleContext) -> Iterable[Violation]:
+    """An attribute version's `Reference` attributes name entities that some dataset claims, of
+    the attribute's entity type (or a subtype), throughout the version's validity period."""
+    entities = context.state.entities()
+    for dataset, version in context.state.facts(AttributeVersion):
+        entity_type = context.catalog.entity_types.get(version.type_code)
+        declared = entity_type.attributes if entity_type else {}
+        for name, value in version.attributes.items():
+            attribute = declared.get(name)
+            if not isinstance(attribute, Reference):
+                continue
+            problem = entity_reference_problem(
+                entities,
+                context.catalog,
+                column=name,
+                expected=attribute.type_code,
+                key=str(value),
+                period=version.period,
+            )
+            if problem is not None:
+                yield Violation(dataset.key, f"{version.key}: {problem}")
+
+
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
@@ -342,6 +392,7 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_entity_per_alias,
     attribute_versions_of_entities,
     one_attribute_version_at_a_time,
+    attribute_references,
 ]
 
 

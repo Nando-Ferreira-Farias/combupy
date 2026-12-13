@@ -1,6 +1,6 @@
 """The plan: the inserts, closes and deletes that make a dataset's facts match its desired state.
 
-`diff` compares a dataset's current facts with its desired ones, version by version:
+`plan_entries` compares a dataset's current facts with its desired ones, version by version:
 
 - an identical version: nothing;
 - the same identity, start and values, and another end: a close (to an earlier end, a later end
@@ -77,7 +77,7 @@ class Plan:
     """Whether the plan was carried out."""
 
 
-def diff(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
+def plan_entries(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
     """The entries that turn the `current` versions into the `desired` ones."""
     remaining = {(fact.identity, fact.start, fact.values): fact for fact in current}
     closes: list[PlanEntry] = []

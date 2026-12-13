@@ -20,7 +20,7 @@ from combupy.registry import current
 from combupy.rules import RuleViolationError, Violation, check
 from combupy.state import RegistryState
 from combupy.sync.normalize import normalize
-from combupy.sync.plan import Plan, PriorityChange, diff, keep_left_out
+from combupy.sync.plan import Plan, PriorityChange, keep_left_out, plan_entries
 from combupy.sync.store import Store
 
 type DesiredStateOf = Callable[[RegistryState], tuple[DesiredState, list[Violation]]]
@@ -95,7 +95,7 @@ def _sync(desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool) -> lis
             normalized, problems = normalize(desired, registry.settings.TIME_ZONE, registry.catalog)
             violations = [*violations, *problems]
             before = state.datasets.get(desired.dataset.key)
-            entries = diff(before.facts() if before else (), normalized.facts())
+            entries = plan_entries(before.facts() if before else (), normalized.facts())
             if no_delete:
                 entries, kept = keep_left_out(entries, normalized.facts())
                 normalized = normalized.with_facts([*kept, *normalized.facts()])

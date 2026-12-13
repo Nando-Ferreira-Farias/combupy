@@ -18,23 +18,12 @@ import pytest
 import combupy
 from combupy.cli import main
 from combupy.entity_facts import entity_facts
-from combupy.registry import Registry
 from combupy.sync import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge, sync
 from tests.support import Project
 from tests.testproject.models import Commune, GeoAdmin, Site, SiteComposition
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
 OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
-
-
-@pytest.fixture
-def demo(project: Project, registry: Registry, monkeypatch: pytest.MonkeyPatch) -> Project:
-    """A project made by `startproject demo`, run from its directory, on the test project's
-    registry, with plain dates read in America/Santiago."""
-    assert main(["startproject", "demo"]) == 0
-    monkeypatch.chdir(project.root / "demo")
-    monkeypatch.setenv("COMBUPY_TIME_ZONE", "America/Santiago")
-    return Project(project.root / "demo")
 
 
 def site(capacity_mw: int, start: str, end: str | None = None) -> AttributeVersion:

@@ -30,7 +30,7 @@ from combupy.facts import (
 )
 from combupy.rules import RuleViolationError, Violation
 from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
-from combupy.sync.run import sync
+from combupy.sync.run import sync, sync_all
 from combupy.sync.writes import Writer
 
 __all__ = [
@@ -51,4 +51,5 @@ __all__ = [
     "Violation",
     "Writer",
     "sync",
+    "sync_all",
 ]

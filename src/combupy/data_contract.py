@@ -153,6 +153,16 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     return FolderReading(root, state, tuple(problems))
 
 
+def dataset_folders(root: Path) -> list[Path]:
+    """Every directory under `root` (`root` included) that holds a `_dataset.tsv`, sorted:
+    the dataset folders there. Hidden directories are skipped."""
+    return sorted(
+        file.parent
+        for file in root.rglob("_dataset.tsv")
+        if file.is_file() and not any(part.startswith(".") for part in file.relative_to(root).parts)
+    )
+
+
 def header(file: str) -> tuple[str, ...]:
     """The columns of `file`, a file of a dataset folder such as `attribute/site.tsv`, in the
     order a file writes them, as the current registry's catalog makes them.

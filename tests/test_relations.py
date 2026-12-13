@@ -214,7 +214,7 @@ def test_a_relation_may_name_entities_that_only_another_dataset_claims() -> None
     assert [s.dataset.key for s in Supply.objects.all()] == ["test.other"]
     assert violations(DesiredState(SAMPLE, claims=[M1])) == [
         "test.other: supply(machine=cl.machine.m1, site=cl.site.s): site references cl.site.s,"
-        " which no dataset claims"
+        " which no dataset claims, now that test.sample no longer claims cl.site.s"
     ]
 
 

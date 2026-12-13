@@ -6,7 +6,8 @@ Sync checks the state its plan would produce, before writing anything. The datab
 rule itself: versions of a fact don't overlap (ADR-0002).
 
 To add a rule, write a function that takes a `RuleContext` and yields violations, and add it to
-`RULES`.
+`RULES`. A rule about facts that reference entities checks each reference with `EntityReferences`,
+so that a reference broken by another dataset's write names that dataset too.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from combupy.catalog import Catalog
 from combupy.facts import Alias, AttributeVersion, Dataset, Edge, RelationVersion
 from combupy.models import Reference
 from combupy.periods import Period
-from combupy.state import RegistryState, ResolvedEntity
+from combupy.state import RegistryState
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,87 @@ class RuleContext:
     catalog: Catalog
     before: RegistryState = field(default_factory=RegistryState)
     """The registry's state before the write (empty when there is no registry, as offline)."""
+
+
+@dataclass(frozen=True)
+class Unclaimed:
+    """A fact references an entity that no dataset claims. `now_that` names the datasets that
+    the write leaves without their claims of it (`EntityReferences.now_that`)."""
+
+    now_that: str
+
+
+@dataclass(frozen=True)
+class WrongType:
+    """A fact references an entity of an entity type other than the one it expects."""
+
+    actual: str
+    """The entity's type."""
+
+
+@dataclass(frozen=True)
+class OutsideLifetime:
+    """A fact's validity period doesn't lie within the lifetime of an entity it references.
+    `now_that` names the datasets that the write leaves with other claims of it, or none."""
+
+    lifetime: Period
+    now_that: str
+
+
+type BrokenReference = Unclaimed | WrongType | OutsideLifetime
+
+
+class EntityReferences:
+    """Checks facts' references to entities against the entities a write would leave.
+
+    A fact references an entity that some dataset claims, of the entity type it expects (or a
+    subtype), and only within the entity's lifetime. Every rule checks its kind of fact's
+    references here, as each sync re-resolves the entities and re-checks every dataset's facts.
+    A reference that another dataset's sync breaks, by dropping or changing its claim, is the
+    fact's dataset's violation, and the message names the other dataset too.
+    """
+
+    def __init__(self, context: RuleContext) -> None:
+        self.catalog = context.catalog
+        self.entities = context.state.entities()
+        self._claims = _claimed_lifetimes(context.state)
+        self._claims_before = _claimed_lifetimes(context.before)
+
+    def check(
+        self, dataset: Dataset, key: str, period: Period, expected: str | None = None
+    ) -> BrokenReference | None:
+        """What is wrong with `dataset`'s reference to the entity `key` throughout `period`, or
+        None. `expected` is the entity type the reference needs, None for any."""
+        entity = self.entities.get(key)
+        if entity is None:
+            return Unclaimed(self.now_that(dataset, key))
+        if expected is not None and entity.type not in self.catalog.subtypes(expected):
+            return WrongType(entity.type)
+        if not entity.lifetime.contains(period):
+            return OutsideLifetime(entity.lifetime, self.now_that(dataset, key))
+        return None
+
+    def now_that(self, dataset: Dataset, key: str) -> str:
+        """A clause that ends a violation of `dataset`'s fact about the entity `key`, naming the
+        other datasets whose claims of `key` the write drops or changes. Empty if none do."""
+        after = self._claims.get(key, {})
+        changes = []
+        for other, lifetimes in sorted(self._claims_before.get(key, {}).items()):
+            if other == dataset.key or after.get(other) == lifetimes:
+                continue
+            if other in after:
+                changes.append(f"{other} changes its claim of {key}")
+            else:
+                changes.append(f"{other} no longer claims {key}")
+        return f", now that {_join(changes)}" if changes else ""
+
+
+def _claimed_lifetimes(state: RegistryState) -> dict[str, dict[str, list[Period]]]:
+    """The lifetimes that each dataset's claims give each entity, by key and then dataset key."""
+    claims: dict[str, dict[str, list[Period]]] = {}
+    for dataset, claim in state.claims():
+        claims.setdefault(claim.key, {}).setdefault(dataset.key, []).append(claim.lifetime)
+    return claims
 
 
 def known_entity_types(context: RuleContext) -> Iterable[Violation]:
@@ -102,31 +184,36 @@ def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
 def edges_of_entities(context: RuleContext) -> Iterable[Violation]:
     """An edge names a hierarchy of the catalog and entities that some dataset claims, never a
     child as its own parent, and lies within the lifetimes of the child and the parent."""
-    entities = context.state.entities()
+    references = EntityReferences(context)
     for dataset, edge in context.state.facts(Edge):
-        hierarchy, period = edge.hierarchy_code, edge.period
+        hierarchy, period, parent = edge.hierarchy_code, edge.period, edge.parent
         problems = []
         if hierarchy not in context.catalog.hierarchies:
             problems.append(f"there is no hierarchy {hierarchy}")
-        child = entities.get(edge.child)
-        if child is None:
-            problems.append(f"no dataset claims it, so it can't have an edge in {hierarchy}")
-        elif not child.lifetime.contains(period):
-            problems.append(
-                f"its edge in {hierarchy} in {period} lies outside its lifetime {child.lifetime}"
-            )
-        parent = None if edge.parent is None else entities.get(edge.parent)
-        if edge.parent == edge.child:
+        match references.check(dataset, edge.child, period):
+            case Unclaimed(now_that):
+                problems.append(
+                    f"no dataset claims it, so it can't have an edge in {hierarchy}{now_that}"
+                )
+            case OutsideLifetime(lifetime, now_that):
+                problems.append(
+                    f"its edge in {hierarchy} in {period} lies outside its lifetime"
+                    f" {lifetime}{now_that}"
+                )
+        if parent == edge.child:
             problems.append(f"it can't be its own parent in {hierarchy}")
-        elif edge.parent is not None and parent is None:
-            problems.append(
-                f"no dataset claims {edge.parent}, so it can't be its parent in {hierarchy}"
-            )
-        elif parent is not None and not parent.lifetime.contains(period):
-            problems.append(
-                f"its edge in {hierarchy} in {period} lies outside the lifetime"
-                f" {parent.lifetime} of its parent {parent.key}"
-            )
+        elif parent is not None:
+            match references.check(dataset, parent, period):
+                case Unclaimed(now_that):
+                    problems.append(
+                        f"no dataset claims {parent}, so it can't be its parent in"
+                        f" {hierarchy}{now_that}"
+                    )
+                case OutsideLifetime(lifetime, now_that):
+                    problems.append(
+                        f"its edge in {hierarchy} in {period} lies outside the lifetime"
+                        f" {lifetime} of its parent {parent}{now_that}"
+                    )
         for problem in problems:
             yield Violation(dataset.key, f"{edge.child}: {problem}")
 
@@ -272,46 +359,41 @@ def one_entity_per_alias(context: RuleContext) -> Iterable[Violation]:
 
 def aliases_of_entities(context: RuleContext) -> Iterable[Violation]:
     """An alias names an entity that some dataset claims, and lies within the entity's lifetime."""
-    entities = context.state.entities()
+    references = EntityReferences(context)
     for dataset, alias in context.state.facts(Alias):
         code = f"{alias.scheme} {alias.code}"
-        entity = entities.get(alias.key)
-        if entity is None:
-            yield Violation(
-                dataset.key, f"{alias.key}: no dataset claims it, so it can't have the alias {code}"
-            )
-        elif not entity.lifetime.contains(alias.period):
-            yield Violation(
-                dataset.key,
-                f"{alias.key}: its alias {code} in {alias.period} lies outside its lifetime"
-                f" {entity.lifetime}",
-            )
+        match references.check(dataset, alias.key, alias.period):
+            case Unclaimed(now_that):
+                problem = f"no dataset claims it, so it can't have the alias {code}{now_that}"
+            case OutsideLifetime(lifetime, now_that):
+                problem = (
+                    f"its alias {code} in {alias.period} lies outside its lifetime"
+                    f" {lifetime}{now_that}"
+                )
+            case _:
+                continue
+        yield Violation(dataset.key, f"{alias.key}: {problem}")
 
 
 def attribute_versions_of_entities(context: RuleContext) -> Iterable[Violation]:
     """An attribute version is about an entity that some dataset claims, of the entity type that
     declares the attributes (or a subtype), and lies within the entity's lifetime."""
-    entities = context.state.entities()
+    references = EntityReferences(context)
     for dataset, version in context.state.facts(AttributeVersion):
         code = version.type_code
-        entity = entities.get(version.key)
-        if entity is None:
-            yield Violation(
-                dataset.key,
-                f"{version.key}: no dataset claims it, so it can't have {code} attributes",
-            )
-        elif entity.type not in context.catalog.subtypes(code):
-            yield Violation(
-                dataset.key,
-                f"{version.key}: it is a {entity.type}, not a {code}, so it can't have {code}"
-                " attributes",
-            )
-        elif not entity.lifetime.contains(version.period):
-            yield Violation(
-                dataset.key,
-                f"{version.key}: its {code} version in {version.period} lies outside its"
-                f" lifetime {entity.lifetime}",
-            )
+        match references.check(dataset, version.key, version.period, expected=code):
+            case Unclaimed(now_that):
+                problem = f"no dataset claims it, so it can't have {code} attributes{now_that}"
+            case WrongType(actual):
+                problem = f"it is a {actual}, not a {code}, so it can't have {code} attributes"
+            case OutsideLifetime(lifetime, now_that):
+                problem = (
+                    f"its {code} version in {version.period} lies outside its lifetime"
+                    f" {lifetime}{now_that}"
+                )
+            case _:
+                continue
+        yield Violation(dataset.key, f"{version.key}: {problem}")
 
 
 def one_attribute_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
@@ -331,35 +413,36 @@ def one_attribute_version_at_a_time(context: RuleContext) -> Iterable[Violation]
 
 
 def entity_reference_problem(
-    entities: Mapping[str, ResolvedEntity],
-    catalog: Catalog,
+    references: EntityReferences,
+    dataset: Dataset,
     *,
     column: str,
     expected: str,
     key: str,
     period: Period,
 ) -> str | None:
-    """What is wrong with a fact's reference to the entity `key` in `column` during `period`, or
-    None. The entity must be claimed, of the entity type `expected` or a subtype of it, and exist
-    throughout `period`.
+    """What is wrong with `dataset`'s reference to the entity `key` in `column` during `period`,
+    or None. The entity must be claimed, of the entity type `expected` or a subtype of it, and
+    exist throughout `period`.
 
-    `entities` are the entities the state resolves (`RegistryState.entities`). Any kind of fact
-    with a column that references an entity checks it with this.
+    Any kind of fact with a column that references an entity checks it with this.
     """
-    entity = entities.get(key)
-    if entity is None:
-        return f"{column} references {key}, which no dataset claims"
-    if entity.type not in catalog.subtypes(expected):
-        return f"{column} must be {_a(expected)}, but {key} is {_a(entity.type)}"
-    if not entity.lifetime.contains(period):
-        return f"{column} references {key} in {period}, outside its lifetime {entity.lifetime}"
+    match references.check(dataset, key, period, expected):
+        case Unclaimed(now_that):
+            return f"{column} references {key}, which no dataset claims{now_that}"
+        case WrongType(actual):
+            return f"{column} must be {_a(expected)}, but {key} is {_a(actual)}"
+        case OutsideLifetime(lifetime, now_that):
+            return (
+                f"{column} references {key} in {period}, outside its lifetime {lifetime}{now_that}"
+            )
     return None
 
 
 def attribute_references(context: RuleContext) -> Iterable[Violation]:
     """An attribute version's `Reference` attributes name entities that some dataset claims, of
     the attribute's entity type (or a subtype), throughout the version's validity period."""
-    entities = context.state.entities()
+    references = EntityReferences(context)
     for dataset, version in context.state.facts(AttributeVersion):
         entity_type = context.catalog.entity_types.get(version.type_code)
         declared = entity_type.attributes if entity_type else {}
@@ -368,8 +451,8 @@ def attribute_references(context: RuleContext) -> Iterable[Violation]:
             if not isinstance(attribute, Reference):
                 continue
             problem = entity_reference_problem(
-                entities,
-                context.catalog,
+                references,
+                dataset,
                 column=name,
                 expected=attribute.type_code,
                 key=str(value),
@@ -382,7 +465,7 @@ def attribute_references(context: RuleContext) -> Iterable[Violation]:
 def relation_references(context: RuleContext) -> Iterable[Violation]:
     """A relation version's entity columns name entities that some dataset claims, of the
     column's entity type (or a subtype), throughout the version's validity period."""
-    entities = context.state.entities()
+    references = EntityReferences(context)
     for dataset, version in context.state.facts(RelationVersion):
         relation = context.catalog.relations.get(version.relation_code)
         columns = relation.entities if relation else {}
@@ -390,8 +473,8 @@ def relation_references(context: RuleContext) -> Iterable[Violation]:
             if name not in columns:
                 continue
             problem = entity_reference_problem(
-                entities,
-                context.catalog,
+                references,
+                dataset,
                 column=name,
                 expected=columns[name].type_code,
                 key=key,

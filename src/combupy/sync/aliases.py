@@ -22,7 +22,9 @@ class AliasTable(FactTable[Alias]):
     def table(self) -> sa.Table:
         return self.tables.entity_alias
 
-    def load(self) -> Iterator[tuple[str, Alias]]:
+    def load(self, about: str | None = None) -> Iterator[tuple[str, Alias]]:
+        """Every dataset's aliases, each with its dataset's key; only the aliases of the entity
+        `about` (a key), if given."""
         t = self.tables
         query = (
             sa.select(
@@ -36,17 +38,17 @@ class AliasTable(FactTable[Alias]):
             .join(t.entity)
             .order_by(t.entity_alias.c.scheme, t.entity_alias.c.code, t.entity_alias.c.valid)
         )
+        if about is not None:
+            query = query.where(t.entity.c.key == about)
         for row in self.connection.execute(query):
             valid = Period.from_range(row.valid)
             yield row.dataset, Alias(row.key, row.scheme, row.code, valid.start, valid.end)
 
     def version(self, fact: Alias, ids: Ids) -> sa.ColumnElement[bool]:
-        valid = self.table.c.valid
-        start = fact.period.start
         return sa.and_(
             self.table.c.scheme == fact.scheme,
             self.table.c.code == fact.code,
-            sa.func.lower_inf(valid) if start is None else sa.func.lower(valid) == start,
+            self.same_start(fact),
         )
 
     def columns(self, fact: Alias, ids: Ids) -> dict[str, object]:

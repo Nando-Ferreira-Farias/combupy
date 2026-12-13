@@ -57,8 +57,9 @@ of a subtype counts as an entity of its parent type everywhere, in hierarchy rul
 and reads. An **abstract type** (`abstract = True`) only groups subtypes: no entity has it as its
 own type.
 
-An entity's type is permanent: a dataset that claims an existing key with another entity type is
-refused. {doc}`/howto/split-an-entity-type` shows how to move entities to new subtypes.
+An entity's type is the most specific type its claims give it, and a key never means two kinds of
+thing: a claim may narrow an entity to a subtype of its type, but not give it a type off its
+lineage. {doc}`/howto/split-an-entity-type` shows how to move entities to new subtypes.
 
 ### Attributes
 
@@ -179,9 +180,15 @@ writes a migration into the `migrations/` folder for every change: the tables, t
 and the catalog's rows (entity types, hierarchies, hierarchy rules and codes). `combupy migrate`
 applies combupy's own core migrations, then the project's, in one transaction.
 
+`combupy migrate TARGET` moves the project's migrations to the migration `TARGET` instead, as
+Django's `migrate` does: it applies the migrations up to it and unapplies those after it, running
+their `downgrade()`. `TARGET` is the migration's revision, or the start of it, as the migration's
+file name begins with it; `zero` unapplies every project migration. combupy's own core migrations
+stay applied.
+
 A migration is an [Alembic](https://alembic.sqlalchemy.org/) script. Review it before applying it,
-and edit it when a change needs more than the catalog says, such as the data migration in
-{doc}`/howto/split-an-entity-type`. Migration files never name the registry's schema: combupy
+and edit it when a change needs more than the catalog says. Migration files never name the
+registry's schema: combupy
 puts the schema first on PostgreSQL's search path while it migrates, so that the same files
 migrate whichever schema `REGISTRY_SCHEMA` names.
 

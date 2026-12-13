@@ -1,6 +1,6 @@
 """The plan: the inserts, closes and deletes that make a dataset's facts match its desired state.
 
-`diff` compares a dataset's current facts with its desired ones, version by version:
+`plan_entries` compares a dataset's current facts with its desired ones, version by version:
 
 - an identical version: nothing;
 - the same identity, start and values, and another end: a close (to an earlier end, a later end
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from combupy.facts import Fact
+from combupy.facts import Claim, Fact
 from combupy.rules import Violation
 
 
@@ -77,7 +77,7 @@ class Plan:
     """Whether the plan was carried out."""
 
 
-def diff(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
+def plan_entries(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
     """The entries that turn the `current` versions into the `desired` ones."""
     remaining = {(fact.identity, fact.start, fact.values): fact for fact in current}
     closes: list[PlanEntry] = []
@@ -95,17 +95,27 @@ def diff(current: Sequence[Fact], desired: Sequence[Fact]) -> list[PlanEntry]:
 def keep_left_out(
     entries: Sequence[PlanEntry], desired: Sequence[Fact]
 ) -> tuple[list[PlanEntry], list[Fact]]:
-    """`entries` without the deletes of the facts that `desired` leaves out, and those facts.
+    """`entries` without the deletes of the versions that `desired` leaves out, and those versions.
 
-    This is a sync with `no_delete`. A fact that `desired` still states is synced as usual: the
-    deletes of its versions that `desired` changes stay.
+    This is a sync with `no_delete`. A version is left out unless `desired` states a version of
+    the same fact that takes its place: one that overlaps it, or, for a claim, any claim of the
+    key, as a dataset claims a key once. The deletes of the versions that `desired` changes stay,
+    so that no version overlaps another of the same fact.
     """
-    stated = {(type(fact), fact.identity) for fact in desired}
+    stated: dict[tuple[type, tuple[object, ...]], list[Fact]] = {}
+    for fact in desired:
+        stated.setdefault((type(fact), fact.identity), []).append(fact)
     kept: list[Fact] = []
     remaining: list[PlanEntry] = []
     for entry in entries:
-        if isinstance(entry, Delete) and (type(entry.fact), entry.fact.identity) not in stated:
+        versions = stated.get((type(entry.fact), entry.fact.identity), [])
+        if isinstance(entry, Delete) and not any(_replaces(new, entry.fact) for new in versions):
             kept.append(entry.fact)
         else:
             remaining.append(entry)
     return remaining, kept
+
+
+def _replaces(new: Fact, old: Fact) -> bool:
+    """Whether the stated version `new` takes the place of the version `old` of the same fact."""
+    return isinstance(new, Claim) or new.period.overlaps(old.period)

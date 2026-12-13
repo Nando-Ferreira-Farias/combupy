@@ -2,7 +2,9 @@
 
 combupy ships the core chain in `environment/versions/` (branch label `combupy`). A project's
 migrations live in its MIGRATIONS_DIR as a second chain (branch label `project`) that depends on
-the core. `migrate` applies the core chain first, then the project's.
+the core. `migrate` applies the core chain first, then the project's. Given a target, it moves the
+project's chain to that migration instead, applying or unapplying the project's migrations as
+Django does, and never unapplies the core chain, which every project migration needs.
 
 Migration files never name the registry schema. The environment puts the registry schema first on
 the search path for the length of the transaction and makes it the dialect's default schema, so
@@ -39,6 +41,7 @@ from sqlalchemy.pool import NullPool
 
 from combupy.schema.operations import PLUGIN
 from combupy.schema.tables import RegistryTables
+from combupy.text import listed
 
 if TYPE_CHECKING:
     from combupy.registry import Registry
@@ -49,33 +52,88 @@ CORE_BRANCH = "combupy"
 PROJECT_BRANCH = "project"
 
 
+ZERO = "zero"
+"""The target of `migrate` that unapplies every project migration."""
+
+
 @dataclass(frozen=True)
 class Migration:
-    """A migration that `migrate` applied."""
+    """A migration that `migrate` applied, or unapplied."""
 
     revision: str
     message: str
+    applied: bool = True
+    """False: `migrate` unapplied it (ran its `downgrade()`)."""
 
 
-def migrate(registry: Registry) -> list[Migration]:
+class MigrationTargetError(LookupError):
+    """The target of `migrate` names no migration of the project, or several."""
+
+
+def migrate(registry: Registry, target: str | None = None) -> list[Migration]:
     """Bring the registry's database up to date: combupy's core migrations, then the project's.
 
+    With a `target`, the project's migrations go to it instead: the target is a project
+    migration's revision, or the start of one, and `migrate` applies the migrations up to it and
+    unapplies those after it. The target `ZERO` (`"zero"`) unapplies every project migration.
+    combupy's core migrations are brought up to date whatever the target, and never unapplied.
+    Raises `MigrationTargetError` when the target names no project migration, or several.
+
     A fresh database needs no preparation: the registry schema and the `btree_gist` extension are
-    created when missing. Returns the migrations applied, in order.
+    created when missing. Returns the migrations applied and unapplied, in order.
     """
-    applied: list[Migration] = []
+    changed: list[Migration] = []
 
     def record(ctx: MigrationContext, step: MigrationInfo, heads: Any, run_args: Any) -> None:
         script = step.up_revision
-        applied.append(
-            Migration(step.up_revision_id or "", script.doc if isinstance(script, Script) else "")
-        )
+        doc = script.doc if isinstance(script, Script) else ""
+        changed.append(Migration(step.up_revision_id or "", doc, applied=step.is_upgrade))
 
     with _transaction(registry, commit=True) as connection:
         config = _config(registry, connection, registry.settings.REGISTRY_SCHEMA)
+        folder = registry.settings.MIGRATIONS_DIR
+        destination = None if target is None else _destination(config, target, folder)
         config.attributes["on_version_apply"] = record
-        _upgrade(config)
-    return applied
+        command.upgrade(config, f"{CORE_BRANCH}@head")
+        if target is None:
+            command.upgrade(config, "heads")
+        elif destination is None:
+            if _applied(config, connection) & _project_revisions(config):
+                command.downgrade(config, f"{PROJECT_BRANCH}@base")
+        elif destination in _applied(config, connection):
+            command.downgrade(config, destination)
+        else:
+            command.upgrade(config, destination)
+    return changed
+
+
+def _destination(config: Config, target: str, folder: Path) -> str | None:
+    """The revision of the project migration that `target` names (None for `ZERO`): its revision,
+    or the start of it. The project's migrations are in `folder`."""
+    if target == ZERO:
+        return None
+    revisions = sorted(r for r in _project_revisions(config) if r.startswith(target))
+    if not revisions:
+        raise MigrationTargetError(
+            f"there is no migration {target} in {folder.name}: give a migration's revision, the"
+            f" start of it, or {ZERO}"
+        )
+    if len(revisions) > 1:
+        raise MigrationTargetError(
+            f"{target} is the start of more than one migration in {folder.name}:"
+            f" {listed(revisions)}"
+        )
+    return revisions[0]
+
+
+def _applied(config: Config, connection: sa.Connection) -> set[str]:
+    """The revisions the database has applied, of both chains."""
+    context = MigrationContext.configure(
+        connection, opts={"version_table_schema": config.attributes["schema"]}
+    )
+    scripts = ScriptDirectory.from_config(config)
+    heads = context.get_current_heads()
+    return {script.revision for script in scripts.iterate_revisions(heads, "base")}
 
 
 def pending_changes(registry: Registry) -> list[str]:
@@ -116,9 +174,10 @@ def _upgrade(config: Config) -> None:
     command.upgrade(config, "heads")
 
 
-def _project_revisions(config: Config) -> list[Script]:
+def _project_revisions(config: Config) -> set[str]:
+    """The revisions of the project's migrations."""
     scripts = ScriptDirectory.from_config(config).walk_revisions()
-    return [script for script in scripts if Path(script.path).parent != CORE_VERSIONS]
+    return {script.revision for script in scripts if Path(script.path).parent != CORE_VERSIONS}
 
 
 @contextmanager

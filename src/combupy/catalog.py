@@ -40,6 +40,7 @@ from combupy.models import (
     RelationMeta,
     is_declaration,
 )
+from combupy.text import listed
 
 RESERVED_NAMES = frozenset(
     {
@@ -210,6 +211,13 @@ class Catalog:
             for name, attribute in self.entity_types[ancestor].attributes.items()
         }
 
+    def most_specific(self, codes: Iterable[str]) -> str | None:
+        """The entity type among `codes` that is each of them or a subtype of each: the most
+        specific, when they lie on one lineage (a type and types above it). None when they don't,
+        or when there are none."""
+        stated = set(codes)
+        return next((code for code in sorted(stated) if stated <= set(self.lineage(code))), None)
+
     def subtypes(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type below it."""
         codes = [code]
@@ -271,10 +279,6 @@ def _qualified(cls: type) -> str:
     return f"{cls.__module__}.{cls.__qualname__}"
 
 
-def _join(items: Sequence[str]) -> str:
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
-
-
 class _Checker:
     """Checks declarations against each other, collecting every mistake."""
 
@@ -326,7 +330,7 @@ class _Checker:
                 times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
                 self.problems.append(
                     f"the entity type code {meta.code} is declared {times}:"
-                    f" {_join([_qualified(c) for c in namesakes])}"
+                    f" {listed([_qualified(c) for c in namesakes])}"
                 )
             entity_types.append(
                 EntityTypeInfo(
@@ -388,7 +392,7 @@ class _Checker:
         if len(parents) > 1:
             self.problems.append(
                 f"{_qualified(cls)}: an entity type has one parent type, but it subclasses"
-                f" {_join([_qualified(p) for p in parents])}"
+                f" {listed([_qualified(p) for p in parents])}"
             )
             return None
         if not parents:
@@ -437,7 +441,7 @@ class _Checker:
                 times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
                 self.problems.append(
                     f"the hierarchy code {code} is declared {times}:"
-                    f" {_join([_qualified(c) for c in namesakes])}"
+                    f" {listed([_qualified(c) for c in namesakes])}"
                 )
             if code not in codes.values():
                 codes[cls] = code
@@ -522,7 +526,7 @@ class _Checker:
                 times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
                 self.problems.append(
                     f"the code table code {code} is declared {times}:"
-                    f" {_join([_qualified(c) for c in namesakes])}"
+                    f" {listed([_qualified(c) for c in namesakes])}"
                 )
             if code in CORE_TABLES:
                 self.problems.append(
@@ -613,7 +617,7 @@ class _Checker:
                 times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
                 self.problems.append(
                     f"the relation code {code} is declared {times}:"
-                    f" {_join([_qualified(c) for c in namesakes])}"
+                    f" {listed([_qualified(c) for c in namesakes])}"
                 )
             if code in CORE_TABLES:
                 self.problems.append(

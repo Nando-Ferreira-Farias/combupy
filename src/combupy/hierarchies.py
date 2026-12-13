@@ -32,7 +32,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from combupy.periods import InstantLike, Period
-from combupy.query import _as_of
+from combupy.query import current_instant
 from combupy.registry import Registry, current
 
 if TYPE_CHECKING:
@@ -190,7 +190,7 @@ class HierarchyManager:
         )
 
     def _instant(self, registry: Registry) -> datetime:
-        return registry.instant(self.instant if self.instant is not None else _as_of.get())
+        return registry.instant(current_instant(self.instant))
 
     def _edges(self, registry: Registry) -> sa.CTE:
         """Each child's edge at the instant, from the dataset that ranks first."""
@@ -204,7 +204,7 @@ class HierarchyManager:
             .where(t.hierarchy.c.code == self.hierarchy._meta.code)
             .where(edge.c.valid.contains(self._instant(registry)))
             .ext(postgresql.distinct_on(edge.c.child_id))
-            .order_by(edge.c.child_id, t.dataset.c.priority, t.dataset.c.key.collate("C"))
+            .order_by(edge.c.child_id, *t.dataset_rank())
             .cte("edges")
         )
 

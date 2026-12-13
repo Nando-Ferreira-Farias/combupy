@@ -81,6 +81,12 @@ def as_of(instant: InstantLike) -> Iterator[None]:
         _as_of.reset(token)
 
 
+def current_instant(instant: InstantLike | None = None) -> InstantLike | None:
+    """The as-of instant a read looks at: `instant` if given, else the innermost `as_of`'s, else
+    None, which means now when the read runs."""
+    return instant if instant is not None else _as_of.get()
+
+
 @dataclass(frozen=True)
 class QuerySet[E: EntityType]:
     """Entities of an entity type (subtypes included) at an as-of instant, read when iterated."""
@@ -216,7 +222,7 @@ def _version_in_force(registry: Registry, code: str, at: datetime) -> LateralFro
         sa.select(*[t.attribute_value(code, name) for name in names])
         .join_from(table, t.dataset)
         .where(table.c.entity_id == t.entity.c.id, table.c.valid.contains(at))
-        .order_by(*_rank(registry))
+        .order_by(*t.dataset_rank())
         .limit(1)
         .lateral(f"{code}_in_force")
     )
@@ -269,17 +275,17 @@ def claims_of(entity: EntityType) -> list[tuple[Dataset, Claim]]:
     t = registry.tables
     claim = t.entity_claim
     query = (
-        sa.select(*_dataset_columns(registry), claim.c.name, claim.c.lifetime)
-        .join_from(claim, t.dataset)
+        sa.select(*t.dataset_columns(), t.entity_type.c.code, claim.c.name, claim.c.lifetime)
+        .select_from(claim)
+        .join(t.dataset, t.dataset.c.id == claim.c.dataset_id)
+        .join(t.entity_type, t.entity_type.c.id == claim.c.type_id)
         .where(claim.c.entity_id == entity.id)
-        .order_by(*_rank(registry))
+        .order_by(*t.dataset_rank())
     )
     with registry.engine.connect() as connection:
         rows = connection.execute(query).all()
-    code = type(entity)._meta.code
-    assert code is not None
     claims = []
-    for *dataset, name, lifetime in rows:
+    for *dataset, code, name, lifetime in rows:
         period = Period.from_range(lifetime)
         claims.append((Dataset(*dataset), Claim(entity.key, code, name, period.start, period.end)))
     return claims
@@ -300,11 +306,11 @@ def attribute_versions_of(entity: EntityType) -> list[tuple[Dataset, AttributeVe
             table = t.attributes[table_code]
             names = list(registry.catalog.entity_types[table_code].attributes)
             query = (
-                sa.select(*_dataset_columns(registry), table.c.valid)
+                sa.select(*t.dataset_columns(), table.c.valid)
                 .add_columns(*[t.attribute_value(table_code, name) for name in names])
                 .join_from(table, t.dataset)
                 .where(table.c.entity_id == entity.id)
-                .order_by(sa.func.lower(table.c.valid).nulls_first(), *_rank(registry))
+                .order_by(sa.func.lower(table.c.valid).nulls_first(), *t.dataset_rank())
             )
             for row in connection.execute(query):
                 dataset = Dataset(*row[:5])
@@ -315,19 +321,6 @@ def attribute_versions_of(entity: EntityType) -> list[tuple[Dataset, AttributeVe
     return versions
 
 
-def _dataset_columns(registry: Registry) -> list[Column]:
-    """A dataset's columns, in the order of `Dataset`'s fields."""
-    dataset = registry.tables.dataset
-    names = ("key", "kind", "priority", "timezone", "description")
-    return [dataset.c[name] for name in names]
-
-
-def _rank(registry: Registry) -> list[Column]:
-    """The order in which datasets win: by priority, then by key (as Python sorts it)."""
-    dataset = registry.tables.dataset
-    return [dataset.c.priority, dataset.c.key.collate("C")]
-
-
 class Manager[E: EntityType]:
     """`<EntityType>.objects`: where reads of an entity type start."""
 
@@ -336,7 +329,7 @@ class Manager[E: EntityType]:
 
     def all(self) -> QuerySet[E]:
         """The entities existing at the as-of instant of the innermost `combupy.as_of`, or now."""
-        return QuerySet(self.entity_type, _as_of.get())
+        return QuerySet(self.entity_type, current_instant())
 
     def as_of(self, instant: InstantLike) -> QuerySet[E]:
         """The entities existing at `instant`."""

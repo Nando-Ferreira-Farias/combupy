@@ -6,7 +6,8 @@ exit 2). It reads every folder (`combupy.data_contract.read_folder`) and refuses
 exit 1 and every problem listed, if any folder has a problem or two folders are the same dataset.
 Then it syncs their desired states as one write (`combupy.sync.sync_all`): the rules check the
 registry as all the folders leave it, so folders may reference each other's entities, in any
-order. Without `--execute` nothing changes; `--no-delete` keeps the facts the folders leave out.
+order. Without `--execute` nothing changes; `--no-delete` keeps the versions the folders leave
+out, but for those a folder replaces with a version of the same fact that overlaps them.
 A plan that breaks a rule changes nothing and exits 1 with every violation, each under the dataset
 that holds the broken fact (which may be a dataset the command doesn't apply).
 
@@ -76,7 +77,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--no-delete",
             action="store_true",
-            help="keep the facts the folders no longer state, instead of deleting them",
+            help="keep the versions the folders no longer state, instead of deleting them",
         )
         parser.add_argument("--json", action="store_true", help="print JSON")
 

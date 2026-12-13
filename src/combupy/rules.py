@@ -16,14 +16,15 @@ from __future__ import annotations
 
 import itertools
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
-from combupy.facts import Alias, AttributeVersion, Dataset, Edge, RelationVersion
+from combupy.facts import Alias, AttributeVersion, Claim, Dataset, Edge, Fact, RelationVersion
 from combupy.models import Reference
 from combupy.periods import Period
-from combupy.state import RegistryState
+from combupy.state import RegistryState, rank
+from combupy.text import listed
 
 
 @dataclass(frozen=True)
@@ -112,7 +113,7 @@ class EntityReferences:
 
     def __init__(self, context: RuleContext) -> None:
         self.catalog = context.catalog
-        self.entities = context.state.entities()
+        self.entities = context.state.entities(context.catalog)
         self._claims = _claimed_lifetimes(context.state)
         self._claims_before = _claimed_lifetimes(context.before)
         self._unclaimed = context.unclaimed
@@ -150,7 +151,7 @@ class EntityReferences:
                 changes.append(f"{other} changes its claim of {key}")
             else:
                 changes.append(f"{other} no longer claims {key}")
-        return f", now that {_join(changes)}" if changes else ""
+        return f", now that {listed(changes)}" if changes else ""
 
 
 def _claimed_lifetimes(state: RegistryState) -> dict[str, dict[str, list[Period]]]:
@@ -169,31 +170,69 @@ def known_entity_types(context: RuleContext) -> Iterable[Violation]:
 
 
 def no_abstract_entities(context: RuleContext) -> Iterable[Violation]:
-    """No entity has an abstract type as its own type."""
+    """No entity has an abstract type as its own type: the most specific type its claims give it.
+
+    A claim may give an entity an abstract type above the type another claim gives it.
+    """
+    entities = context.state.entities(context.catalog)
     for dataset, claim in context.state.claims():
-        entity_type = context.catalog.entity_types.get(claim.type_code)
-        if entity_type is not None and entity_type.abstract:
+        own_type = entities[claim.key].type
+        entity_type = context.catalog.entity_types.get(own_type)
+        if claim.type_code == own_type and entity_type is not None and entity_type.abstract:
             yield Violation(
                 dataset.key,
-                f"{claim.key}: {claim.type_code} is an abstract type, so no entity can have it"
-                " as its own type",
+                f"{claim.key}: {own_type} is an abstract type, so no entity can have it as its"
+                " own type",
             )
 
 
-def permanent_entity_types(context: RuleContext) -> Iterable[Violation]:
-    """A claim of an existing key states the entity's type: a key never means two kinds of thing.
+def one_kind_per_key(context: RuleContext) -> Iterable[Violation]:
+    """A key never means two kinds of thing: the entity types that the claims of a key give it,
+    and the type the entity had before the write, lie on one lineage (a type and types above it).
 
-    This holds for the entity's only claimant too. To give a key another type, a dataset first
-    syncs without the claim, so that the entity goes, and then claims the key again.
+    So a claim may narrow an entity to a subtype of its type, as when a catalog splits a type into
+    subtypes, or widen it to a type above, and the entity keeps its key and its id. A claim that
+    gives it a type off that lineage, such as another subtype of its parent type, is refused, even
+    from the entity's only claimant: to give the key such a type, a dataset first syncs without
+    its claim, so that the entity goes, and then claims the key anew.
+
+    The violation goes to the claim that the write adds or changes, and names the other claim.
+    Of two such claims, it goes to the one of the dataset that ranks after the other.
     """
-    existing = context.before.entities()
+    catalog = context.catalog
+    existing = context.before.entities(catalog)
+    stored = {(dataset.key, claim) for dataset, claim in context.before.claims()}
+    claims: dict[str, list[tuple[Dataset, Claim]]] = {}
     for dataset, claim in context.state.claims():
-        entity = existing.get(claim.key)
-        if entity is not None and entity.type != claim.type_code:
+        if claim.type_code in catalog.entity_types:
+            claims.setdefault(claim.key, []).append((dataset, claim))
+    for key, stated in claims.items():
+        entity = existing.get(key)
+        refused: set[tuple[str, Claim]] = set()
+        for dataset, claim in stated:
+            if entity is None or (dataset.key, claim) in stored:
+                continue
+            if catalog.most_specific([entity.type, claim.type_code]) is None:
+                refused.add((dataset.key, claim))
+                yield Violation(
+                    dataset.key,
+                    f"{key}: it is {_a(entity.type)}, so it can't be claimed as"
+                    f" {_a(claim.type_code)}",
+                )
+        for pair in itertools.combinations(stated, 2):
+            (first, one), (second, other) = pair
+            if first.key == second.key or {(first.key, one), (second.key, other)} & refused:
+                continue
+            if catalog.most_specific([one.type_code, other.type_code]) is not None:
+                continue
+            (standing, stands), (writer, claim) = sorted(
+                pair,
+                key=lambda stating: ((stating[0].key, stating[1]) not in stored, rank(stating[0])),
+            )
             yield Violation(
-                dataset.key,
-                f"{claim.key}: it is a {entity.type}, so it can't be claimed as a"
-                f" {claim.type_code}",
+                writer.key,
+                f"{key}: {standing.key} claims it as {_a(stands.type_code)}, so it can't be"
+                f" claimed as {_a(claim.type_code)}",
             )
 
 
@@ -247,7 +286,7 @@ def edges_of_entities(context: RuleContext) -> Iterable[Violation]:
 def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
     """An edge follows its hierarchy's rules, which match subtypes on both sides: a rule allows
     the child's type under the parent's, or as a root for an edge with no parent."""
-    entities = context.state.entities()
+    entities = context.state.entities(context.catalog)
     for dataset, edge in context.state.facts(Edge):
         hierarchy = edge.hierarchy_code
         child = entities.get(edge.child)
@@ -264,22 +303,31 @@ def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
         )
 
 
+def overlapping_versions[F: Fact](
+    context: RuleContext, kind: type[F]
+) -> Iterator[tuple[Dataset, F, F]]:
+    """Each pair of one dataset's versions of the same fact, of the class `kind`, whose validity
+    periods overlap, with the dataset."""
+    for desired in context.state.datasets.values():
+        versions: dict[tuple[object, ...], list[F]] = {}
+        for fact in desired.facts():
+            if isinstance(fact, kind):
+                versions.setdefault(fact.identity, []).append(fact)
+        for same_fact in versions.values():
+            for first, second in itertools.combinations(same_fact, 2):
+                if first.period.overlaps(second.period):
+                    yield desired.dataset, first, second
+
+
 def one_parent_at_a_time(context: RuleContext) -> Iterable[Violation]:
     """A dataset places a child under one parent at a time in a hierarchy: its edges of the child
     there never overlap."""
-    for desired in context.state.datasets.values():
-        versions: dict[tuple[str, ...], list[Edge]] = {}
-        for edge in desired.edges:
-            versions.setdefault(edge.identity, []).append(edge)
-        for edges in versions.values():
-            for first, second in itertools.combinations(edges, 2):
-                if first.period.overlaps(second.period):
-                    yield Violation(
-                        desired.dataset.key,
-                        f"{first.child}: it has two parents at once in {first.hierarchy_code}:"
-                        f" {_parent(first)} in {first.period} and {_parent(second)} in"
-                        f" {second.period}",
-                    )
+    for dataset, first, second in overlapping_versions(context, Edge):
+        yield Violation(
+            dataset.key,
+            f"{first.child}: it has two parents at once in {first.hierarchy_code}:"
+            f" {_parent(first)} in {first.period} and {_parent(second)} in {second.period}",
+        )
 
 
 def no_cycles(context: RuleContext) -> Iterable[Violation]:
@@ -310,7 +358,7 @@ def no_cycles(context: RuleContext) -> Iterable[Violation]:
         yield Violation(
             writer.key,
             f"{closing.child}: placing it under {closing.parent} in {closing.hierarchy_code} in"
-            f" {closing.period} makes a cycle, as {_join(rest)}",
+            f" {closing.period} makes a cycle, as {listed(rest)}",
         )
 
 
@@ -344,10 +392,6 @@ def _cycle(
             came_from[parent, still_shared] = (step, up)
             queue.append((parent, still_shared))
     return None
-
-
-def _join(items: Sequence[str]) -> str:
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
 def _parent(edge: Edge) -> str:
@@ -424,18 +468,12 @@ def attribute_versions_of_entities(context: RuleContext) -> Iterable[Violation]:
 
 def one_attribute_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
     """A dataset's versions of an entity's attributes of one entity type never overlap."""
-    for desired in context.state.datasets.values():
-        facts: dict[tuple[str, ...], list[AttributeVersion]] = {}
-        for version in desired.attributes:
-            facts.setdefault(version.identity, []).append(version)
-        for versions in facts.values():
-            for first, second in itertools.combinations(versions, 2):
-                if first.period.overlaps(second.period):
-                    yield Violation(
-                        desired.dataset.key,
-                        f"{first.key}: its {first.type_code} versions in {first.period} and"
-                        f" {second.period} overlap",
-                    )
+    for dataset, first, second in overlapping_versions(context, AttributeVersion):
+        yield Violation(
+            dataset.key,
+            f"{first.key}: its {first.type_code} versions in {first.period} and {second.period}"
+            " overlap",
+        )
 
 
 def entity_reference_problem(
@@ -512,25 +550,18 @@ def relation_references(context: RuleContext) -> Iterable[Violation]:
 
 def one_relation_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
     """A dataset's versions of a relation between the same entities never overlap."""
-    for desired in context.state.datasets.values():
-        facts: dict[tuple[object, ...], list[RelationVersion]] = {}
-        for version in desired.relations:
-            facts.setdefault(version.identity, []).append(version)
-        for versions in facts.values():
-            for first, second in itertools.combinations(versions, 2):
-                if first.period.overlaps(second.period):
-                    yield Violation(
-                        desired.dataset.key,
-                        f"{first.subject}: its versions in {first.period} and {second.period}"
-                        " overlap",
-                    )
+    for dataset, first, second in overlapping_versions(context, RelationVersion):
+        yield Violation(
+            dataset.key,
+            f"{first.subject}: its versions in {first.period} and {second.period} overlap",
+        )
 
 
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
     no_abstract_entities,
-    permanent_entity_types,
+    one_kind_per_key,
     edges_of_entities,
     edges_follow_hierarchy_rules,
     one_parent_at_a_time,

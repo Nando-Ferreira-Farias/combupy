@@ -31,7 +31,7 @@ command's options.
    (`COMBUPY_DATABASE_URL`) and a migrated registry (`combupy migrate`). Done when every entry is
    one the task intended, each delete above all: a fact the folder no longer states.
 5. Apply: `combupy apply --execute <folder>`. Done when it ends with `The plan is carried out.`
-   To add rows and keep the facts the folder no longer lists, run
+   To add rows and keep the versions the folder no longer lists, run
    `combupy apply --execute --no-delete <folder>` instead.
 6. Check what readers see: `combupy show <key> --as-of <date>` for an entity the change touched.
    Done when the versions marked `*` are the ones the task meant readers to see.
@@ -49,6 +49,9 @@ holds the broken fact, which may not be the dataset applied.
 - A **fact** lies within the **lifetime** of every entity it names. Ending a claim (`exists_to`)
   means ending every fact about the entity by then, in every dataset.
 - An **entity** goes when its last **claim** goes, and only if no dataset still references it.
+- A **key** never means two kinds of thing. Moving an entity's row to `entity/<subtype>.tsv`
+  narrows it to a subtype of its type, keeping its key and facts; a type off its lineage (a type
+  and the types above it), such as a sibling subtype, is refused.
 - An **alias** (scheme, code) means one entity at a time, across all datasets.
 - Every edge follows the hierarchy rules, and the edges of all datasets together form no cycle.
 

@@ -62,11 +62,19 @@ class FactTable[F: Fact](ABC):
 
     @abstractmethod
     def version(self, fact: F, ids: Ids) -> sa.ColumnElement[bool]:
-        """What picks out the version `fact` among the rows of the sync's dataset."""
+        """What picks out the version `fact` among the rows of the sync's dataset: usually its
+        identity's columns and `same_start`, as a dataset has one version of a fact from each
+        instant."""
 
     @abstractmethod
     def columns(self, fact: F, ids: Ids) -> dict[str, object]:
         """The row of the version `fact`, but for its dataset and validity period."""
+
+    def same_start(self, fact: F) -> sa.ColumnElement[bool]:
+        """What picks out the rows whose validity period starts where `fact`'s does."""
+        period = self.table_of(fact).c[self.period_column]
+        start = fact.period.start
+        return sa.func.lower_inf(period) if start is None else sa.func.lower(period) == start
 
     def delete(self, fact: F, ids: Ids) -> None:
         self.connection.execute(sa.delete(self.table_of(fact)).where(self._row(fact, ids)))

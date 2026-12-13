@@ -20,7 +20,7 @@ from combupy.registry import current
 from combupy.rules import RuleViolationError, Violation, check
 from combupy.state import RegistryState
 from combupy.sync.normalize import normalize
-from combupy.sync.plan import Plan, PriorityChange, diff, keep_left_out
+from combupy.sync.plan import Plan, PriorityChange, keep_left_out, plan_entries
 from combupy.sync.store import Store
 
 type DesiredStateOf = Callable[[RegistryState], tuple[DesiredState, list[Violation]]]
@@ -36,8 +36,9 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
 
     Raises `RuleViolationError` with every violation, changing nothing, when the result would
     break the registry's rules. With `dry_run`, changes nothing and returns the plan with its
-    violations instead. With `no_delete`, the facts that `desired` leaves out stay, and the rules
-    check the registry with them.
+    violations instead. With `no_delete`, the versions that `desired` leaves out stay, and the
+    rules check the registry with them: only those it replaces with a version of the same fact
+    that overlaps them go (see `combupy.sync.plan.keep_left_out`).
     """
     return sync_with(lambda state: (desired, []), dry_run=dry_run, no_delete=no_delete)
 
@@ -95,14 +96,14 @@ def _sync(desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool) -> lis
             normalized, problems = normalize(desired, registry.settings.TIME_ZONE, registry.catalog)
             violations = [*violations, *problems]
             before = state.datasets.get(desired.dataset.key)
-            entries = diff(before.facts() if before else (), normalized.facts())
+            entries = plan_entries(before.facts() if before else (), normalized.facts())
             if no_delete:
                 entries, kept = keep_left_out(entries, normalized.facts())
                 normalized = normalized.with_facts([*kept, *normalized.facts()])
             result = result.replace(normalized)
             changes.append((before, normalized, entries))
         violations += check(result, registry.catalog, before=state)
-        resolved = result.entities()
+        resolved = result.entities(registry.catalog)
         created = resolved.keys() - stored.keys()
         removed = stored.keys() - resolved.keys()
         plans = [

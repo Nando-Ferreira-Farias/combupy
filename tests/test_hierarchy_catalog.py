@@ -11,7 +11,7 @@ from combupy.catalog import CatalogError
 from combupy.cli import main
 from combupy.schema import make_migrations, migrate
 from combupy.sync import Claim, Dataset, DesiredState, Edge, sync
-from tests.support import Project
+from tests.support import Project, run
 
 GEOGRAPHY = """
     from combupy import models
@@ -44,25 +44,10 @@ GEOGRAPHY = """
 """
 
 
-@pytest.fixture
-def demo(project: Project, database: str, monkeypatch: pytest.MonkeyPatch) -> Project:
-    """A project made by `startproject demo`, run from its directory, with a registry schema of
-    its own."""
-    assert main(["startproject", "demo"]) == 0
-    monkeypatch.chdir(project.root / "demo")
-    return Project(project.root / "demo")
-
-
-def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
-    capsys.readouterr()
-    exit_code = main(argv)
-    return exit_code, capsys.readouterr().out
-
-
 def test_a_hierarchy_and_its_rules_are_migrated_as_catalog_rows(
-    demo: Project, capsys: pytest.CaptureFixture[str]
+    plain_project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    demo.write("demo/models/__init__.py", GEOGRAPHY)
+    plain_project.write("demo/models/__init__.py", GEOGRAPHY)
 
     before = run(["makemigrations", "--check"], capsys)
     written = run(["makemigrations"], capsys)
@@ -78,9 +63,10 @@ def test_a_hierarchy_and_its_rules_are_migrated_as_catalog_rows(
         "  add hierarchy geo_admin\n"
         "  add hierarchy rule geo_admin: country as a root\n"
         "  add hierarchy rule geo_admin: region under country\n",
+        "",
     )
     assert (written[0], migrated[0]) == (0, 0)
-    assert after == (0, "No changes detected.\n")
+    assert after == (0, "No changes detected.\n", "")
 
 
 PROVINCES_INSTEAD_OF_REGIONS = """
@@ -116,12 +102,12 @@ PROVINCES_INSTEAD_OF_REGIONS = """
 
 
 def test_a_changed_hierarchy_gets_a_migration_that_drops_rules_before_the_types_they_name(
-    demo: Project, capsys: pytest.CaptureFixture[str]
+    plain_project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    demo.write("demo/models/__init__.py", GEOGRAPHY)
+    plain_project.write("demo/models/__init__.py", GEOGRAPHY)
     assert main(["makemigrations"]) == 0
-    demo.write("demo/models/__init__.py", PROVINCES_INSTEAD_OF_REGIONS)
-    demo.forget_modules()
+    plain_project.write("demo/models/__init__.py", PROVINCES_INSTEAD_OF_REGIONS)
+    plain_project.forget_modules()
 
     check = run(["makemigrations", "--check"], capsys)
     written = run(["makemigrations", "-m", "provinces"], capsys)
@@ -136,9 +122,10 @@ def test_a_changed_hierarchy_gets_a_migration_that_drops_rules_before_the_types_
         "  add hierarchy rule geo_admin: province under country\n"
         "  remove hierarchy rule geo_admin: region under country\n"
         "  remove entity type region\n",
+        "",
     )
     assert (written[0], migrated[0]) == (0, 0)
-    assert after == (0, "No changes detected.\n")
+    assert after == (0, "No changes detected.\n", "")
 
 
 def test_hierarchy_mistakes_are_reported_together_when_the_models_load(

@@ -116,6 +116,7 @@ class RegistryTables:
             metadata,
             sa.Column("entity_id", sa.BigInteger, sa.ForeignKey("entity.id"), primary_key=True),
             sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), primary_key=True),
+            sa.Column("type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False),
             sa.Column("name", sa.Text, nullable=False),
             sa.Column("lifetime", TSTZRANGE, nullable=False),
             not_empty("lifetime"),
@@ -134,9 +135,7 @@ class RegistryTables:
             sa.Column("id", sa.Integer, sa.Identity(), primary_key=True),
             sa.Column("hierarchy_id", sa.Integer, sa.ForeignKey("hierarchy.id"), nullable=False),
             sa.Column("parent_type_id", sa.Integer, sa.ForeignKey("entity_type.id")),
-            sa.Column(
-                "child_type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False
-            ),
+            sa.Column("child_type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False),
             sa.UniqueConstraint(
                 "hierarchy_id",
                 "parent_type_id",
@@ -259,6 +258,16 @@ class RegistryTables:
         else:
             return column
         return value.scalar_subquery().label(name)
+
+    def dataset_columns(self) -> list[sa.Column[Any]]:
+        """The dataset table's columns, in the order of `combupy.facts.Dataset`'s fields."""
+        names = ("key", "kind", "priority", "timezone", "description")
+        return [self.dataset.c[name] for name in names]
+
+    def dataset_rank(self) -> list[sa.ColumnElement[Any]]:
+        """What orders datasets as they win: by priority, then by key, as Python sorts keys (by
+        code point)."""
+        return [self.dataset.c.priority, self.dataset.c.key.collate("C")]
 
     def code_id(self, table: str, code: str) -> sa.ScalarSelect[Any]:
         """The id of `code`'s row in the code table `table`."""

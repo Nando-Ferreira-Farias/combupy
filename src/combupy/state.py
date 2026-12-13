@@ -8,7 +8,10 @@ Resolution (spec, "Resolution rules"):
 
 - datasets rank by priority, the lowest number first, and ties go to the dataset key that sorts
   first (by code point, as PostgreSQL's "C" collation sorts);
-- an entity's name and type come from its highest-ranked claim;
+- an entity's name comes from its highest-ranked claim;
+- its type is the most specific type its claims give it: claims of a key give types on one
+  lineage, a type and types above it (where they don't, which the rules refuse, the type of its
+  highest-ranked claim);
 - its lifetime runs from the earliest claim start to the latest claim end, gaps included.
 """
 
@@ -17,9 +20,13 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from combupy.facts import Claim, Dataset, DesiredState
 from combupy.periods import Period
+
+if TYPE_CHECKING:
+    from combupy.catalog import Catalog
 
 
 @dataclass(frozen=True)
@@ -59,8 +66,8 @@ class RegistryState:
         """Every dataset's claims, each with its dataset."""
         return self.facts(Claim)
 
-    def entities(self) -> dict[str, ResolvedEntity]:
-        """The entities the claims resolve to, by key."""
+    def entities(self, catalog: Catalog) -> dict[str, ResolvedEntity]:
+        """The entities the claims resolve to, by key, with the entity types of `catalog`."""
         claims: dict[str, list[tuple[Dataset, Claim]]] = {}
         for dataset, claim in self.claims():
             claims.setdefault(claim.key, []).append((dataset, claim))
@@ -68,9 +75,10 @@ class RegistryState:
         for key, ranked in sorted(claims.items()):
             ranked.sort(key=lambda pair: rank(pair[0]))
             top = ranked[0][1]
+            types = {claim.type_code for _, claim in ranked}
             entities[key] = ResolvedEntity(
                 key=key,
-                type=top.type_code,
+                type=catalog.most_specific(types) or top.type_code,
                 name=top.name,
                 lifetime=Period.span([claim.lifetime for _, claim in ranked]),
             )

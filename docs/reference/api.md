@@ -31,7 +31,7 @@ This page is generated from combupy's docstrings.
 
 ```{eval-rst}
 .. automodule:: combupy.query
-   :members: as_of, Manager, QuerySet, LOOKUPS, QueryError
+   :members: as_of, current_instant, Manager, QuerySet, LOOKUPS, QueryError
 ```
 
 ## Reading hierarchies: `combupy.hierarchies`

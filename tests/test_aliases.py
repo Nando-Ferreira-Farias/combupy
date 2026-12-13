@@ -11,9 +11,9 @@ from datetime import UTC, datetime
 
 import pytest
 import sqlalchemy as sa
+from psycopg.errors import ExclusionViolation
 
 import combupy
-from combupy.periods import Period
 from combupy.registry import Registry
 from combupy.sync import (
     Alias,
@@ -27,6 +27,7 @@ from combupy.sync import (
     Violation,
     sync,
 )
+from tests.support import copy_rows_without_combupy
 from tests.testproject.models import Commune, Province, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
@@ -121,23 +122,15 @@ def test_two_datasets_giving_one_code_to_the_same_entity_at_once_is_refused_too(
     ]
 
 
-def test_the_database_itself_refuses_one_code_for_two_entities_at_once(registry: Registry) -> None:
+def test_the_database_itself_refuses_overlapping_versions_of_a_code_written_without_combupy(
+    registry: Registry,
+) -> None:
     sync(DesiredState(SAMPLE, claims=[CHILLAN], aliases=[NEW_CUT]))
-    sync(DesiredState(OTHER, claims=[Claim("cl.site.s", Site, "Site S", "2015-03-01")]))
-    t = registry.tables
-    site_s = sa.select(t.entity.c.id).where(t.entity.c.key == "cl.site.s").scalar_subquery()
-    other = sa.select(t.dataset.c.id).where(t.dataset.c.key == "test.other").scalar_subquery()
-    in_2020 = Period(datetime(2020, 1, 1, tzinfo=UTC), None).to_range()
-    insert = sa.insert(t.entity_alias).values(
-        scheme="cl.cut", code="16101", valid=in_2020, entity_id=site_s, dataset_id=other
-    )
 
-    with (
-        pytest.raises(sa.exc.IntegrityError, match="ex_entity_alias"),
-        registry.engine.begin() as connection,
-    ):
-        connection.execute(insert)
+    with pytest.raises(sa.exc.IntegrityError) as error:
+        copy_rows_without_combupy(registry, "entity_alias")
 
+    assert isinstance(error.value.orig, ExclusionViolation)  # SQLSTATE 23P01
     assert commune_coded("16101", "2021-01-01") == "cl.commune.chillan"
 
 

@@ -16,6 +16,7 @@ import json
 from collections.abc import Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from combupy.facts import Fact
@@ -92,3 +93,11 @@ def value_text(value: object, time_zone: str) -> str:
 def values_text(values: Mapping[str, object], time_zone: str) -> str:
     """Named values as text: `name=value`, separated by spaces."""
     return " ".join(f"{name}={value_text(value, time_zone)}" for name, value in values.items())
+
+
+def shown_path(path: Path) -> Path:
+    """`path` as a command shows it: from the working directory, when it lies within it."""
+    try:
+        return path.relative_to(Path.cwd())
+    except ValueError:
+        return path

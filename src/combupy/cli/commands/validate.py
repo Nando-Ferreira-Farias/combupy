@@ -13,6 +13,7 @@ import argparse
 from pathlib import Path
 
 from combupy.cli.base import BaseCommand, CommandError
+from combupy.cli.output import shown_path
 from combupy.conf import Settings
 from combupy.data_contract import FolderValidation, dataset_folders, validate_folder
 
@@ -35,11 +36,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:
-        folders = args.folders or [_shown(folder) for folder in dataset_folders(settings.DATA_DIR)]
+        folders = args.folders or [
+            shown_path(folder) for folder in dataset_folders(settings.DATA_DIR)
+        ]
         if not folders:
             raise CommandError(
                 "there is no dataset folder (a folder with a _dataset.tsv) in"
-                f" {_shown(settings.DATA_DIR)}: give the folders to validate, or set DATA_DIR"
+                f" {shown_path(settings.DATA_DIR)}: give the folders to validate, or set DATA_DIR"
             )
         validations = [validate_folder(folder) for folder in folders]
         for validation in validations:
@@ -66,14 +69,6 @@ def print_validation(validation: FolderValidation) -> None:
         _count(len(validation.unclaimed), "warning"),
     ]
     print(f"{folder}: {', '.join(counts)}")
-
-
-def _shown(path: Path) -> Path:
-    """`path` as the command shows it: from the working directory, when it lies within it."""
-    try:
-        return path.relative_to(Path.cwd())
-    except ValueError:
-        return path
 
 
 def _count(number: int, noun: str) -> str:

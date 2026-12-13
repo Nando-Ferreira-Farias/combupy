@@ -16,7 +16,14 @@ from typing import Any
 
 from combupy.cli.base import BaseCommand, CommandError
 from combupy.cli.commands.show import describe
-from combupy.cli.output import fact_json, json_value, period_text, print_json, values_text
+from combupy.cli.output import (
+    fact_json,
+    json_value,
+    period_text,
+    print_json,
+    shown_path,
+    values_text,
+)
 from combupy.conf import Settings
 from combupy.data_contract import dataset_folders, read_folder
 from combupy.facts import Claim, DesiredState, RelationVersion
@@ -61,7 +68,12 @@ class Command(BaseCommand):
         parser.add_argument("--json", action="store_true", help="print JSON")
 
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:
-        folders = args.folders or dataset_folders(settings.DATA_DIR)
+        folders = args.folders or [shown_path(f) for f in dataset_folders(settings.DATA_DIR)]
+        if not folders:
+            raise CommandError(
+                "there is no dataset folder (a folder with a _dataset.tsv) in"
+                f" {shown_path(settings.DATA_DIR)}: give the folders to apply, or set DATA_DIR"
+            )
         states = [read_folder(folder).desired_state() for folder in folders]
         try:
             plans = sync_all(states, dry_run=not args.execute, no_delete=args.no_delete)

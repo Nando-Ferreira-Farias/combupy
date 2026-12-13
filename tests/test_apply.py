@@ -247,3 +247,16 @@ def test_apply_prints_closes_deletes_and_a_priority_change(
         "    - cl.site.s  geo_admin: under cl.commune.pinto  [2018-09-06, ∞)",
     ]
     assert out.splitlines()[6] == "test.sample: nothing to change"
+
+
+@pytest.mark.usefixtures("demo")
+def test_apply_with_no_dataset_folder_in_the_data_folder_is_a_usage_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code, out, err = run(["apply"], capsys)
+
+    assert (exit_code, out) == (2, "")
+    assert err == (
+        "combupy: error: there is no dataset folder (a folder with a _dataset.tsv) in data:"
+        " give the folders to apply, or set DATA_DIR\n"
+    )

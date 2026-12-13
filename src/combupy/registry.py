@@ -33,7 +33,9 @@ class Registry:
         """
         url = sa.make_url(self.settings.DATABASE_URL)
         if url.get_backend_name() not in ("postgresql", "postgres"):
-            raise SettingsError(f"DATABASE_URL must be a PostgreSQL URL, not {url.drivername}://...")
+            raise SettingsError(
+                f"DATABASE_URL must be a PostgreSQL URL, not {url.drivername}://..."
+            )
         return url.set(drivername="postgresql+psycopg")
 
     @cached_property

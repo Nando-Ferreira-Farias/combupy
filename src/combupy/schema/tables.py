@@ -134,9 +134,7 @@ class RegistryTables:
             sa.Column("id", sa.Integer, sa.Identity(), primary_key=True),
             sa.Column("hierarchy_id", sa.Integer, sa.ForeignKey("hierarchy.id"), nullable=False),
             sa.Column("parent_type_id", sa.Integer, sa.ForeignKey("entity_type.id")),
-            sa.Column(
-                "child_type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False
-            ),
+            sa.Column("child_type_id", sa.Integer, sa.ForeignKey("entity_type.id"), nullable=False),
             sa.UniqueConstraint(
                 "hierarchy_id",
                 "parent_type_id",

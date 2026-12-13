@@ -50,8 +50,9 @@ def normalize(
             if problems:
                 continue
         if isinstance(fact, RelationVersion):
+            subject = fact.subject
             fact, problems = _typed_relation(fact, catalog, time_zone)
-            violations += [Violation(dataset.key, f"{fact.subject}: {p}") for p in problems]
+            violations += [Violation(dataset.key, f"{subject}: {p}") for p in problems]
             if problems:
                 continue
         facts.append(fact)

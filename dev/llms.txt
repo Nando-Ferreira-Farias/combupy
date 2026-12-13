@@ -2,7 +2,7 @@
 
 > combupy is a Django-style Python framework for a temporal, multi-source registry of real-world entities on PostgreSQL. Readers ask what was true at an instant, according to the best source.
 
-The documentation of combupy 0.1.0.dev0 starts at its [home page](https://nando-ferreira-farias.github.io/combupy/dev/index.html).
+The documentation of combupy 0.1.0 starts at its [home page](https://nando-ferreira-farias.github.io/combupy/dev/index.html).
 
 ## Tutorial
 

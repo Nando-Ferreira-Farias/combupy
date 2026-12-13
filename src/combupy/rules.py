@@ -3,7 +3,9 @@
 `check` takes the registry's state as a write would leave it (every dataset's facts) and returns
 every violation, never stopping at the first one, so that a curator fixes their data in one pass.
 Sync checks the state its plan would produce, before writing anything. The database keeps only one
-rule itself: versions of a fact don't overlap (ADR-0002).
+rule itself: versions of a fact don't overlap (ADR-0002). `check_offline` checks datasets without
+the registry, as `combupy validate` does a folder: a key that none of them claims may be another
+dataset's, so a reference to it is reported apart, not as a violation.
 
 To add a rule, write a function that takes a `RuleContext` and yields violations, and add it to
 `RULES`. A rule about facts that reference entities checks each reference with `EntityReferences`,

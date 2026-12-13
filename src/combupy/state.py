@@ -1,8 +1,8 @@
 """The registry's state in memory: every dataset's normalized facts, and what they resolve to.
 
 Sync loads the current state, replaces one dataset's facts with its desired state, and checks the
-result with the rules before writing anything. Offline validation will build a state from folders
-alone. Either way, the rules and resolution see the same thing.
+result with the rules before writing anything. Offline validation (`combupy validate`) builds a
+state from a folder alone. Either way, the rules and resolution see the same thing.
 
 Resolution (spec, "Resolution rules"):
 

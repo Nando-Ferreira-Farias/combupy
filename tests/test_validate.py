@@ -82,7 +82,9 @@ def test_a_broken_folder_fails_with_every_problem_listed(
     broken.write(
         "entity/commune.tsv", "key|name|exists_from|exists_to", "cl.commune.chillan|Chillán||"
     )
-    broken.write("entity/site.tsv", "key|name|exists_from|exists_to", "cl.site.s|Site S|2015-03-01|")
+    broken.write(
+        "entity/site.tsv", "key|name|exists_from|exists_to", "cl.site.s|Site S|2015-03-01|"
+    )
     broken.write(
         "entity/machine.tsv", "key|name|exists_from|exists_to", "cl.machine.m1|M1|2015-03-01|"
     )
@@ -176,3 +178,60 @@ def test_with_no_folder_and_no_dataset_folder_in_the_data_folder_validate_is_a_u
         "combupy: error: there is no dataset folder (a folder with a _dataset.tsv) in data:"
         " give the folders to validate, or set DATA_DIR\n"
     )
+
+
+@pytest.mark.usefixtures("demo")
+def test_validate_fails_when_any_folder_it_checks_has_a_problem(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    clean = DATA / "cl.curated"
+
+    exit_code, out, err = run(["validate", str(clean), "cl.typo"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    assert out.splitlines() == [
+        f"{clean}: 5 facts, 0 errors, 0 warnings",
+        "cl.typo: there is no such folder",
+        "cl.typo: 0 facts, 1 error, 0 warnings",
+    ]
+
+
+@pytest.mark.usefixtures("demo")
+def test_every_kind_of_fact_may_reference_keys_the_folder_does_not_claim(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = Folder(Path("test.refs"))
+    folder.write("_dataset.tsv", "field|value", "key|test.refs", "kind|source")
+    folder.write("entity/machine.tsv", "key|name|exists_from|exists_to", "cl.machine.m1|M1||")
+    folder.write(
+        "attribute/machine.tsv",
+        "key|valid_from|valid_to|status|backs_up",
+        "cl.machine.m1|||operating|cl.site.backup",
+    )
+    folder.write(
+        "attribute/site.tsv", "key|valid_from|valid_to|capacity_mw|status", "cl.site.a|||9|planned"
+    )
+    folder.write(
+        "relation/supply.tsv",
+        "machine|site|valid_from|valid_to|share",
+        "cl.machine.m1|cl.site.b|||1",
+    )
+    folder.write("alias/cl.cen.tsv", "key|code|valid_from|valid_to", "cl.site.c|C1||")
+    folder.write(
+        "hierarchy/site_composition.tsv",
+        "child|parent|valid_from|valid_to",
+        "cl.machine.m1|cl.site.d||",
+        "cl.site.e|||",
+    )
+
+    exit_code, out, err = run(["validate", "test.refs"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out.splitlines() == [
+        *(
+            f"test.refs: warning: cl.site.{site}: test.refs references it but doesn't claim it,"
+            " so another dataset must claim it"
+            for site in ("a", "b", "backup", "c", "d", "e")
+        ),
+        "test.refs: 7 facts, 0 errors, 6 warnings",
+    ]

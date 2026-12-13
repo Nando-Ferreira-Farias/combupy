@@ -35,6 +35,13 @@ for checking them further (with `combupy.rules`); `FolderReading.desired_state()
 folder with any problem. Reading checks what one file says on its own; the rules check facts
 against each other (overlaps, lifetimes, hierarchy rules, the types of references).
 
+`validate_folder` (`combupy validate`) reads a folder and checks its facts with the rules,
+offline: against each other and the lifetimes and types that the folder's own claims give, never
+against the registry. A key that the folder references without claiming it is no error, but a
+warning (`FolderValidation.unclaimed`): another dataset must claim it, and nothing else about it
+can be checked offline. `dataset_folders` finds the dataset folders in a folder, such as
+DATA_DIR.
+
 Reading needs the project's catalog and settings (see `combupy.setup`), never its database.
 """
 

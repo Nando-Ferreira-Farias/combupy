@@ -12,6 +12,7 @@ import json
 from collections.abc import Callable
 from datetime import datetime
 
+import pandas as pd
 import pytest
 from pydantic import ValidationError
 
@@ -414,3 +415,33 @@ def test_each_series_is_read_known_at_its_own_latest_issue() -> None:
         ("cl.site.t", at(2, 0), 30.0),
         ("cl.site.t", at(3, 12), 33.0),
     ]
+
+
+def test_a_forecast_written_from_a_frame_reads_back_every_issue_as_a_frame() -> None:
+    write_points(
+        "FSOLARFC",
+        pd.DataFrame(
+            {
+                "power_plant": ["cl.site.s", "cl.site.s", "cl.site.s"],
+                "ref_ts": [datetime(2026, 1, 2, 12), datetime(2026, 1, 2, 12), at(3, 0)],
+                "issue_ts": [datetime(2026, 1, 1, 6), datetime(2026, 1, 2, 6), RUN_2],
+                "value": [110.0, None, 121.0],
+            }
+        ),
+    )
+
+    pd.testing.assert_frame_equal(
+        query("FSOLARFC").all_issues().filter(power_plant="cl.site.s").read().to_pandas(),
+        pd.DataFrame(
+            {
+                "power_plant": ["cl.site.s", "cl.site.s", "cl.site.s"],
+                "ref_ts": pd.Series(
+                    [at(2, 12), at(2, 12), at(3, 0)], dtype="datetime64[us, America/Santiago]"
+                ),
+                "issue_ts": pd.Series(
+                    [RUN_1, RUN_2, RUN_2], dtype="datetime64[us, America/Santiago]"
+                ),
+                "value": [110.0, float("nan"), 121.0],
+            }
+        ),
+    )

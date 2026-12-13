@@ -25,7 +25,8 @@ project); `combupy help <command>` lists a command's options.
 4. Read the migration. A declaration taken out of the catalog becomes a drop, and its data goes
    with it. Done when every operation in the file is one the task asked for.
 5. Migrate: `combupy migrate`. Done when it prints `Applied <revision>: <message>` for the new
-   migration.
+   migration. To take a project migration back, `combupy migrate <revision>` unapplies the
+   migrations after the one named (`zero`: all of them), printing `Unapplied <revision>: ...`.
 6. Check. Done when `combupy makemigrations --check` exits 0 with `No changes detected.` and, if
    the project has dataset folders, `combupy validate` reports 0 errors. A catalog change changes
    the data contract (a new attribute is a new column of its type's attribute file): fix the

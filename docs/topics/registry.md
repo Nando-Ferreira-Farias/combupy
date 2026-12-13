@@ -179,6 +179,12 @@ writes a migration into the `migrations/` folder for every change: the tables, t
 and the catalog's rows (entity types, hierarchies, hierarchy rules and codes). `combupy migrate`
 applies combupy's own core migrations, then the project's, in one transaction.
 
+`combupy migrate TARGET` moves the project's migrations to the migration `TARGET` instead, as
+Django's `migrate` does: it applies the migrations up to it and unapplies those after it, running
+their `downgrade()`. `TARGET` is the migration's revision, or the start of it, as the migration's
+file name begins with it; `zero` unapplies every project migration. combupy's own core migrations
+stay applied.
+
 A migration is an [Alembic](https://alembic.sqlalchemy.org/) script. Review it before applying it,
 and edit it when a change needs more than the catalog says, such as the data migration in
 {doc}`/howto/split-an-entity-type`. Migration files never name the registry's schema: combupy

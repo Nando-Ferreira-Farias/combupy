@@ -11,7 +11,7 @@ writes the plan and the resolved entities, all in one transaction. The plan also
 entities created and removed, and a change of the dataset's priority.
 
 A dataset owns exactly the facts it states: syncing an empty desired state removes them all. With
-`no_delete`, the facts the desired state leaves out stay instead.
+`no_delete`, the versions the desired state leaves out stay instead.
 
 A `Writer` changes a dataset fact by fact instead (claim, set, move, retire, add or end an alias),
 each write a sync of the dataset's facts as they stand with that change (`combupy.sync.writes`)::

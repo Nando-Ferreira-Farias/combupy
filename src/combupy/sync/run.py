@@ -36,8 +36,9 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
 
     Raises `RuleViolationError` with every violation, changing nothing, when the result would
     break the registry's rules. With `dry_run`, changes nothing and returns the plan with its
-    violations instead. With `no_delete`, the facts that `desired` leaves out stay, and the rules
-    check the registry with them.
+    violations instead. With `no_delete`, the versions that `desired` leaves out stay, and the
+    rules check the registry with them: only those it replaces with a version of the same fact
+    that overlaps them go (see `combupy.sync.plan.keep_left_out`).
     """
     return sync_with(lambda state: (desired, []), dry_run=dry_run, no_delete=no_delete)
 

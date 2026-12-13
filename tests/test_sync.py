@@ -12,6 +12,7 @@ import pytest
 from combupy.periods import Period
 from combupy.registry import Registry
 from combupy.sync import (
+    AttributeVersion,
     Claim,
     Close,
     Dataset,
@@ -26,7 +27,7 @@ from combupy.sync import (
     sync,
     sync_all,
 )
-from tests.testproject.models import AdminArea, Country, GeoAdmin, Province, Region
+from tests.testproject.models import AdminArea, Country, GeoAdmin, Province, Region, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -139,6 +140,42 @@ def test_with_no_delete_a_changed_claim_still_changes() -> None:
         Insert(Claim("cl.region.nuble", "region", "Ñuble")),
     )
     assert [region.name for region in Region.objects.all()] == ["Ñuble"]
+
+
+SITE_S = Claim("cl.site.s", Site, "Site S", start="2010-01-01")
+BUILDING = AttributeVersion("cl.site.s", Site, {"status": "building"}, "2010-01-01", "2015-01-01")
+RUNNING = AttributeVersion("cl.site.s", Site, {"status": "running"}, "2015-01-01")
+JANUARY_1_IN_CHILE = {year: datetime(year, 1, 1, 3, tzinfo=UTC) for year in (2010, 2012, 2015)}
+
+
+def test_with_no_delete_a_version_left_out_of_a_fact_that_the_desired_state_states_stays() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[BUILDING, RUNNING]))
+
+    plan = sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[RUNNING]), no_delete=True)
+
+    assert plan == Plan(dataset="test.sample", executed=True)
+    assert Site.objects.as_of("2012-01-01").get(key="cl.site.s").status == "building"
+
+
+def test_with_no_delete_a_version_that_overlaps_a_stated_version_still_goes() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S], attributes=[BUILDING, RUNNING]))
+    running_from_2012 = dataclasses.replace(RUNNING, start="2012-01-01")
+
+    plan = sync(
+        DesiredState(SAMPLE, claims=[SITE_S], attributes=[running_from_2012]), no_delete=True
+    )
+
+    january = JANUARY_1_IN_CHILE
+    assert plan.entries == (
+        Delete(
+            AttributeVersion(
+                "cl.site.s", "site", {"status": "building"}, january[2010], january[2015]
+            )
+        ),
+        Delete(AttributeVersion("cl.site.s", "site", {"status": "running"}, january[2015])),
+        Insert(AttributeVersion("cl.site.s", "site", {"status": "running"}, january[2012])),
+    )
+    assert Site.objects.as_of("2013-01-01").get(key="cl.site.s").status == "running"
 
 
 def test_claiming_an_entity_as_an_abstract_type_is_a_violation_and_changes_nothing() -> None:

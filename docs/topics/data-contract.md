@@ -151,8 +151,8 @@ problem or two folders are the same dataset. Then it syncs the folders' desired 
 reference each other's entities, in any order. A plan that breaks a rule changes nothing, and exits
 with 1 with every violation.
 
-- `--no-delete` keeps the facts that the folders no longer state, instead of deleting them, to add
-  data without removing what the files leave out.
+- `--no-delete` keeps the versions that the folders no longer state, instead of deleting them, to
+  add data without removing what the files leave out.
 - `--json` prints the plans and violations as JSON, for scripts and coding agents.
 
 The {doc}`command reference </reference/commands>` describes both formats.

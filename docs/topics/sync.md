@@ -118,8 +118,9 @@ resolved names and lifetimes, and returns the plan. Otherwise it changes nothing
 `combupy.sync.RuleViolationError`, whose `violations` lists every one.
 
 - `sync(desired, dry_run=True)` changes nothing, and returns the plan with its violations.
-- `sync(desired, no_delete=True)` keeps the facts the desired state leaves out, instead of
-  deleting them. A fact it still states is synced as usual.
+- `sync(desired, no_delete=True)` keeps the versions the desired state leaves out, instead of
+  deleting them. A version that the desired state replaces, with a version of the same fact that
+  overlaps it (or another claim of the key), still goes.
 - Syncing a dataset's empty desired state, `DesiredState(dataset)`, removes all its facts.
 
 `sync_all(desired_states)` syncs several datasets as one write: one lock, one check of the rules on

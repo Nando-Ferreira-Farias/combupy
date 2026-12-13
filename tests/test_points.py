@@ -659,12 +659,18 @@ def test_a_query_of_the_wrong_shape_is_refused_with_every_mistake() -> None:
         (("time_zone",), "'Mars/Olympus_Mons' is not a known time zone"),
         (
             ("dimensions", "power_plant"),
-            "an operation is a value or a list of values to filter by, or an object that names"
-            " one of filter",
+            "an operation is a value or a list of values to filter by, one of the words keep or"
+            " pivot, or an object that names one of filter, keep, reduce or pivot",
         ),
-        (("dimensions", "fuel", "keep"), "Extra inputs are not permitted"),
+        (
+            ("dimensions", "fuel"),
+            "an operation's object names exactly one of filter, keep, reduce or pivot",
+        ),
         (("dimensions", "scenario", "filter"), "a filter needs at least one value"),
-        (("dimensions", "source"), "an operation's object names exactly one of filter"),
+        (
+            ("dimensions", "source"),
+            "an operation's object names exactly one of filter, keep, reduce or pivot",
+        ),
         (
             ("dimensions", "unit", "filter", 1),
             "a dimension's value is text, or an entity's id or key, not 1.5",

@@ -6,7 +6,8 @@ the catalog holds codes, and its dimensions as a tuple, so that it compares equa
 with codes.
 
 `problems` checks a definition against the entity catalog without the database: everything about
-a ticker except how it fits the tickers and data tables that already exist.
+a ticker except how it fits the tickers and data tables that already exist. `frozen_problems` and
+`dimension_changes` compare a ticker's definition with a change to it.
 """
 
 from __future__ import annotations
@@ -146,6 +147,90 @@ def problems(ticker: Ticker, catalog: Catalog) -> list[str]:
             if code not in catalog.entity_types:
                 found.append(f"{subject}: there is no entity type {code}")
     return found
+
+
+FROZEN_FIELDS = ("code", "value_type", "time_axis_mode", "data_table")
+"""The fields of a ticker that can't change once it has series, so that stored points never change
+meaning."""
+
+
+def frozen_problems(stored: Ticker, changed: Ticker) -> list[str]:
+    """The changes from `stored` to `changed` that a ticker with series refuses: one per frozen
+    field that differs."""
+    found = []
+    for field in FROZEN_FIELDS:
+        before, after = getattr(stored, field), getattr(changed, field)
+        if before != after:
+            label = field.replace("_", " ")
+            found.append(
+                f"the ticker has series, so its {label} can't change from {before} to {after}"
+            )
+    return found
+
+
+def dimension_changes(
+    stored: Sequence[Dimension], changed: Sequence[Dimension]
+) -> tuple[list[Dimension], list[str]]:
+    """The new dimensions of `changed`, and why `changed` is refused as the dimensions of a
+    ticker whose dimensions are `stored`, if it is. Entity types are codes in both
+    (`Ticker.normalized`).
+
+    Dimensions may only be appended. Removing, renaming, reordering or changing one of the
+    `stored` dimensions is refused. A dimension at the position of one that `changed` lacks, with
+    a name that `stored` lacks, is taken as that one renamed.
+    """
+    stored_names = [dimension.name for dimension in stored]
+    changed_names = [dimension.name for dimension in changed]
+    renamed = {
+        old.name: new.name
+        for old, new in zip(stored, changed, strict=False)
+        if old.name not in changed_names and new.name not in stored_names
+    }
+    found = [
+        f"the dimension {name} can't be removed"
+        for name in stored_names
+        if name not in changed_names and name not in renamed
+    ]
+    found.extend(f"the dimension {old} can't be renamed {new}" for old, new in renamed.items())
+    stored_as = {new: old for old, new in renamed.items()} | {name: name for name in stored_names}
+    kept = [stored_as[name] for name in changed_names if name in stored_as]
+    if kept != [name for name in stored_names if name in kept]:
+        found.append(f"the dimensions can't be reordered: they are {listed(stored_names)}")
+    by_name = {dimension.name: dimension for dimension in stored}
+    for dimension in changed:
+        if dimension.name in by_name and (
+            problem := _kind_change(by_name[dimension.name], dimension)
+        ):
+            found.append(problem)
+    added = [dimension for dimension in changed if dimension.name not in stored_as]
+    last_kept = max(
+        (position for position, name in enumerate(changed_names) if name in stored_as),
+        default=-1,
+    )
+    found.extend(
+        f"the new dimension {dimension.name} must come after the existing ones"
+        for dimension in added
+        if changed_names.index(dimension.name) < last_kept
+    )
+    return added, found
+
+
+def _kind_change(stored: Dimension, changed: Dimension) -> str | None:
+    """Why the dimension `stored` can't become `changed`, if it can't."""
+    subject = f"the dimension {stored.name}"
+    match stored, changed:
+        case EntityDimension(), EntityDimension() if (
+            stored.entity_type_code != changed.entity_type_code
+        ):
+            return (
+                f"{subject} can't change its entity type from {stored.entity_type_code} to"
+                f" {changed.entity_type_code}"
+            )
+        case ValueDimension(), EntityDimension():
+            return f"{subject} can't become an entity dimension"
+        case EntityDimension(), ValueDimension():
+            return f"{subject} can't become a value dimension"
+    return None
 
 
 def _name_problem(subject: str, name: str, reserved: Sequence[str]) -> str | None:

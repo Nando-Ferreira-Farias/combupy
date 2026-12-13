@@ -104,8 +104,8 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     root = Path(folder)
     registry = current()
     problems: list[Problem] = []
-    dataset_file = root / "_dataset.tsv"
-    fields = {row.cells["field"]: row.cells["value"] for row in _rows(dataset_file, "")}
+    rows, _ = _table(root / "_dataset.tsv", ("field", "value"), ("field", "value"), "")
+    fields = {row.cells["field"]: row.cells["value"] for row in rows}
     dataset = Dataset(
         key=fields["key"],
         kind=_kind(fields["kind"]),
@@ -115,11 +115,13 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     )
     time_zone = dataset.timezone or registry.settings.TIME_ZONE
     facts: list[Fact] = []
-    for directory, read_row in _DIRECTORIES.items():
+    for directory in sorted(_LAYOUTS):
         for path in sorted((root / directory).glob("*.tsv")):
-            reads = read_row(registry.catalog, path.stem)
-            for row in _rows(path, time_zone):
-                fact = None if row.problems else reads(row)
+            layout = _LAYOUTS[directory](registry.catalog, path.stem)
+            rows, header_problems = _table(path, layout.columns, layout.required, time_zone)
+            problems += header_problems
+            for row in rows:
+                fact = None if row.problems else layout.read(row)
                 problems += row.problems
                 if fact is not None and not row.problems:
                     facts.append(fact)
@@ -192,73 +194,101 @@ class _Row:
         return values
 
 
-type _RowReader = Callable[[_Row], Fact]
-"""Reads a row of a file into the fact it states."""
+@dataclass(frozen=True)
+class _Layout:
+    """What a file of a dataset folder holds."""
+
+    columns: tuple[str, ...]
+    """Its columns, in the order a file writes them."""
+    required: tuple[str, ...]
+    """The columns its header must have: the others may be left out, as null."""
+    read: Callable[[_Row], Fact]
+    """Reads a row into the fact it states."""
 
 
-def _claims(catalog: Catalog, entity_type: str) -> _RowReader:
+_PERIOD = ("valid_from", "valid_to")
+
+
+def _claims(catalog: Catalog, entity_type: str) -> _Layout:
     def read(row: _Row) -> Fact:
         key, name = row.text("key"), row.text("name")
         return Claim(key, entity_type, name, *row.period("exists_from", "exists_to"))
 
-    return read
+    columns = ("key", "name", "exists_from", "exists_to")
+    return _Layout(columns, columns, read)
 
 
-def _attributes(catalog: Catalog, entity_type: str) -> _RowReader:
+def _attributes(catalog: Catalog, entity_type: str) -> _Layout:
     declared = catalog.entity_types[entity_type].attributes
 
     def read(row: _Row) -> Fact:
         key = row.text("key")
-        period = row.period("valid_from", "valid_to")
+        period = row.period(*_PERIOD)
         return AttributeVersion(key, entity_type, row.values(declared, catalog), *period)
 
-    return read
+    required = ("key", *_PERIOD, *_required(declared))
+    return _Layout(("key", *_PERIOD, *declared), required, read)
 
 
-def _edges(catalog: Catalog, hierarchy: str) -> _RowReader:
+def _edges(catalog: Catalog, hierarchy: str) -> _Layout:
     def read(row: _Row) -> Fact:
         child, parent = row.text("child"), row.optional("parent")
-        return Edge(hierarchy, child, parent, *row.period("valid_from", "valid_to"))
+        return Edge(hierarchy, child, parent, *row.period(*_PERIOD))
 
-    return read
+    columns = ("child", "parent", *_PERIOD)
+    return _Layout(columns, columns, read)
 
 
-def _relations(catalog: Catalog, code: str) -> _RowReader:
+def _relations(catalog: Catalog, code: str) -> _Layout:
     relation = catalog.relations[code]
 
     def read(row: _Row) -> Fact:
         entities = {name: row.text(name) for name in relation.entities}
-        period = row.period("valid_from", "valid_to")
+        period = row.period(*_PERIOD)
         return RelationVersion(code, entities, row.values(relation.columns, catalog), *period)
 
-    return read
+    columns = (*relation.entities, *_PERIOD, *relation.columns)
+    required = (*relation.entities, *_PERIOD, *_required(relation.columns))
+    return _Layout(columns, required, read)
 
 
-def _aliases(catalog: Catalog, scheme: str) -> _RowReader:
+def _aliases(catalog: Catalog, scheme: str) -> _Layout:
     def read(row: _Row) -> Fact:
         key, code = row.text("key"), row.text("code")
-        return Alias(key, scheme, code, *row.period("valid_from", "valid_to"))
+        return Alias(key, scheme, code, *row.period(*_PERIOD))
 
-    return read
+    columns = ("key", "code", *_PERIOD)
+    return _Layout(columns, columns, read)
 
 
-_DIRECTORIES: dict[str, Callable[[Catalog, str], _RowReader]] = {
+def _required(declared: Mapping[str, Attribute[Any]]) -> list[str]:
+    return [name for name, attribute in declared.items() if not attribute.null]
+
+
+_LAYOUTS: dict[str, Callable[[Catalog, str], _Layout]] = {
     "entity": _claims,
     "attribute": _attributes,
     "hierarchy": _edges,
     "relation": _relations,
     "alias": _aliases,
 }
-"""How to read a file of each folder of a dataset folder, named after what it states."""
+"""The layout of a file in each folder of a dataset folder, from the catalog and the file's
+name."""
 
 
-def _rows(path: Path, time_zone: str) -> list[_Row]:
-    """The rows of the file `path`, each with its cells by column. A line with more cells than
-    the header has columns is a problem of its row."""
+def _table(
+    path: Path, columns: Sequence[str], required: Sequence[str], time_zone: str
+) -> tuple[list[_Row], list[Problem]]:
+    """The rows of the file `path`, each with its cells by column, and the problems of its
+    header, which must name only `columns` and every one of `required`. A file whose header has
+    a problem gives no rows. A line with more cells than the header is a problem of its row."""
     lines = path.read_text().splitlines()
     if not lines:
-        return []
+        return [], []
     header = [cell.strip() for cell in lines[0].split("\t")]
+    problems = _header_problems(path, header, columns, required)
+    if problems:
+        return [], problems
     rows = []
     for number, line in enumerate(lines[1:], start=2):
         cells = [cell.strip() for cell in line.split("\t")]
@@ -268,7 +298,30 @@ def _rows(path: Path, time_zone: str) -> list[_Row]:
                 None, f"the line has {len(cells)} cells, but the header has {len(header)} columns"
             )
         rows.append(row)
-    return rows
+    return rows, []
+
+
+def _header_problems(
+    path: Path, header: Sequence[str], columns: Sequence[str], required: Sequence[str]
+) -> list[Problem]:
+    problems = []
+    for number, name in enumerate(header, start=1):
+        if not name:
+            problems.append(Problem(path, 1, None, f"column {number} of the header has no name"))
+        elif name not in columns:
+            problems.append(
+                Problem(
+                    path, 1, name, f"unknown column; this file's columns are {', '.join(columns)}"
+                )
+            )
+        elif name in header[: number - 1]:
+            problems.append(Problem(path, 1, name, "the column appears more than once"))
+    problems += [
+        Problem(path, 1, name, "a required column is missing")
+        for name in required
+        if name not in header
+    ]
+    return problems
 
 
 def _kind(value: str) -> DatasetKind:

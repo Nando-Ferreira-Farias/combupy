@@ -432,3 +432,36 @@ def test_unparsable_values_are_reported_with_their_file_line_and_column(folder: 
     with pytest.raises(DataContractError) as error:
         reading.desired_state()
     assert error.value.problems == list(reading.problems)
+
+
+def test_unknown_missing_repeated_and_unnamed_columns_are_reported_on_the_header(
+    folder: Folder,
+) -> None:
+    machine = folder.write(
+        "attribute/machine.tsv",
+        "key|valid_from|valid_to|mw|capacity_mw|capacity_mw",
+        "cl.machine.m1|||1|1|1",
+    )
+    supply = folder.write("relation/supply.tsv", "machine|valid_from|share", "cl.machine.m1||1")
+    alias = folder.write(
+        "alias/cl.cut.tsv", "key|code||valid_from|valid_to", "cl.commune.chillan|16101||2018-09-06|"
+    )
+
+    reading = read_folder(folder.root)
+
+    assert reading.problems == (
+        Problem(alias, 1, None, "column 3 of the header has no name"),
+        Problem(
+            machine,
+            1,
+            "mw",
+            "unknown column; this file's columns are key, valid_from, valid_to, capacity_mw,"
+            " status, units, efficiency, hybrid, commissioned, inspected, technology, backs_up",
+        ),
+        Problem(machine, 1, "capacity_mw", "the column appears more than once"),
+        Problem(machine, 1, "status", "a required column is missing"),
+        Problem(supply, 1, "site", "a required column is missing"),
+        Problem(supply, 1, "valid_to", "a required column is missing"),
+    )
+    assert reading.state is not None
+    assert reading.state.facts() == []

@@ -15,10 +15,19 @@ A query states:
   timestamps (default: TIME_ZONE);
 - one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`.
 
-An operation has an object form, named by its key (`{"filter": [...]}`), and may have a shorter
-one: a value, or a list of values, is a filter. `_object_form` turns short forms into object
-forms before validation, so the model always holds the object form, and a query reads back the
-same however it was written.
+Each operation has an object form, named by its key:
+- `{"filter": [...]}` keeps only the given values, and the dimension as a column;
+- `{"keep": {}}` keeps each value as its own rows;
+- `{"reduce": "sum"}` aggregates the dimension away (`AGGREGATIONS`);
+- `{"pivot": {}}` turns each value into a column, in the wide format.
+
+Keep, reduce and pivot apply to all the dimension's values, or only to those an `include` lists,
+or to all but those an `exclude` lists (`{"keep": {"exclude": [...]}}`, `{"reduce": "sum",
+"include": [...]}`). Shorter forms: the words `keep` and `pivot` stand for the operation over
+all values, and any other value, or a list of values, is a filter (so a filter by the value
+`keep` is written `["keep"]`). `_operation` turns short forms into object forms before
+validation, so the model always holds the object form, and a query reads back the same however
+it was written.
 
 Parsing checks the query on its own, and raises `pydantic.ValidationError`. `Query.problems`
 checks it against the ticker's definition: every dimension stated, none unknown, and each
@@ -28,7 +37,7 @@ operation fit for its dimension. Reading a query raises `QueryError` with those 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -39,13 +48,14 @@ from pydantic import (
     StrictInt,
     StrictStr,
     field_validator,
+    model_validator,
 )
 from pydantic_core import PydanticCustomError
 
 from combupy.conf import time_zone as known_time_zone
 from combupy.periods import PeriodError, instant
 from combupy.text import listed
-from combupy.timeseries.definitions import Dimension, EntityDimension, Ticker
+from combupy.timeseries.definitions import Dimension, EntityDimension, Ticker, ValueType
 
 
 def _dimension_value(value: Any) -> Any:
@@ -99,43 +109,147 @@ class Filter(_Strict):
 
     def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
         """What makes the operation unfit for `dimension` of `ticker`, if anything."""
-        if isinstance(dimension, EntityDimension):
-            return []
-        numbers = [str(value) for value in self.filter if not isinstance(value, str)]
-        if numbers:
-            return [
-                f"the dimension {dimension.name} holds text, so it can't be filtered by"
-                f" {listed(numbers, 'or')}"
-            ]
-        return []
+        return _not_text(dimension, self.filter, "be filtered by")
 
 
-type Operation = Filter
+class Values(_Strict):
+    """Which of a dimension's values an operation applies to: all of them, only the `include`d
+    ones, or all but the `exclude`d ones."""
+
+    include: tuple[DimensionValue, ...] | None = Field(
+        default=None, json_schema_extra={"minItems": 1}
+    )
+    """The only values to apply the operation to: one value, or a list of them."""
+    exclude: tuple[DimensionValue, ...] | None = None
+    """The values not to apply the operation to: one value, or a list of them."""
+
+    @field_validator("include", "exclude", mode="before")
+    @classmethod
+    def _one_or_more(cls, value: Any) -> Any:
+        return value if value is None or isinstance(value, list | tuple) else [value]
+
+    @field_validator("include")
+    @classmethod
+    def _include_some(
+        cls, value: tuple[DimensionValue, ...] | None
+    ) -> tuple[DimensionValue, ...] | None:
+        if value == ():
+            raise PydanticCustomError("include_empty", "an include needs at least one value")
+        return value
+
+    @model_validator(mode="after")
+    def _include_or_exclude(self) -> Self:
+        if self.include is not None and self.exclude is not None:
+            raise PydanticCustomError(
+                "include_and_exclude", "values are either included or excluded, not both"
+            )
+        return self
+
+    def value_problems(self, dimension: Dimension) -> list[str]:
+        """What makes the values unfit for `dimension`, if anything."""
+        return [
+            *_not_text(dimension, self.include or (), "include"),
+            *_not_text(dimension, self.exclude or (), "exclude"),
+        ]
+
+
+class Keep(_Strict):
+    """The keep operation: each of the dimension's values stays as its own rows."""
+
+    keep: Values
+    """The values to keep: all of them, unless it includes or excludes some."""
+
+    def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
+        """What makes the operation unfit for `dimension` of `ticker`, if anything."""
+        return self.keep.value_problems(dimension)
+
+
+type Aggregation = Literal["sum", "mean", "min", "max", "count"]
+
+AGGREGATIONS: tuple[Aggregation, ...] = ("sum", "mean", "min", "max", "count")
+"""How points may be aggregated. Each ignores NULL values, and gives NULL for only NULL ones."""
+
+NUMERIC_VALUE_TYPES: tuple[ValueType, ...] = ("float", "int", "numeric")
+"""The value types whose points may be aggregated."""
+
+
+class Reduce(Values):
+    """The reduce operation: the dimension is aggregated away. Points that differ only by the
+    dimension's value become one point, whose value aggregates theirs with `reduce`.
+
+    `include` and `exclude` say which of the dimension's values are aggregated, as `Values`
+    does."""
+
+    reduce: Aggregation
+    """How the points' values are aggregated."""
+
+    def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
+        """What makes the operation unfit for `dimension` of `ticker`, if anything."""
+        found = self.value_problems(dimension)
+        if ticker.value_type not in NUMERIC_VALUE_TYPES:
+            found.append(
+                f"the dimension {dimension.name} can't be reduced, since {ticker.code} holds"
+                f" {ticker.value_type} values, not numbers"
+            )
+        return found
+
+
+class Pivot(_Strict):
+    """The pivot operation: each of the dimension's values becomes a column of the result, which
+    is then in the wide format."""
+
+    pivot: Values
+    """The values that become columns: all of them, unless it includes or excludes some."""
+
+    def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
+        """What makes the operation unfit for `dimension` of `ticker`, if anything."""
+        return self.pivot.value_problems(dimension)
+
+
+type Operation = Filter | Keep | Reduce | Pivot
 """A dimension operation, in its object form."""
 
-OPERATIONS: tuple[str, ...] = ("filter",)
+OPERATION_FORMS: dict[str, type[Operation]] = {
+    "filter": Filter,
+    "keep": Keep,
+    "reduce": Reduce,
+    "pivot": Pivot,
+}
+"""The operations, by the key that names each in its object form."""
+
+OPERATIONS: tuple[str, ...] = tuple(OPERATION_FORMS)
 """The keys that name an operation in its object form."""
 
+WORDS: dict[str, dict[str, Any]] = {"keep": {"keep": {}}, "pivot": {"pivot": {}}}
+"""The operations that a word stands for, as their object forms. The words are reserved: a
+filter by such a value is written as a list, `["keep"]`, or as an object."""
 
-def _object_form(value: Any) -> Any:
-    """An operation as its object form, which names the operation by its key."""
+
+def _operation(value: Any) -> Any:
+    """An operation, from its object form or a shorter one.
+
+    Each operation is validated as the class its key names, so that a mistake gives one error,
+    located in that operation's object."""
     if isinstance(value, BaseModel):
         return value
+    if isinstance(value, str) and value in WORDS:
+        value = WORDS[value]
     if isinstance(value, dict):
-        if len([key for key in OPERATIONS if key in value]) != 1:
+        keys = [key for key in OPERATIONS if key in value]
+        if len(keys) != 1:
             raise PydanticCustomError(
                 "operation",
                 "an operation's object names exactly one of {operations}",
                 {"operations": listed(OPERATIONS, "or")},
             )
-        return value
+        return OPERATION_FORMS[keys[0]].model_validate(value)
     if isinstance(value, str | int | list) and not isinstance(value, bool):
-        return {"filter": value}
+        return Filter.model_validate({"filter": value})
     raise PydanticCustomError(
         "operation",
-        "an operation is a value or a list of values to filter by, or an object that names"
-        " one of {operations}",
-        {"operations": listed(OPERATIONS, "or")},
+        "an operation is a value or a list of values to filter by, one of the words {words},"
+        " or an object that names one of {operations}",
+        {"words": listed(list(WORDS), "or"), "operations": listed(OPERATIONS, "or")},
     )
 
 
@@ -163,7 +277,7 @@ class Query(_Strict):
     time_zone: StrictStr | None = None
     """The IANA time zone of plain dates and naive timestamps, and of the result's timestamps,
     or None for TIME_ZONE."""
-    dimensions: dict[str, Annotated[Operation, BeforeValidator(_object_form)]] = Field(
+    dimensions: dict[str, Annotated[Operation, BeforeValidator(_operation)]] = Field(
         default_factory=dict
     )
     """The operation of each dimension, by the dimension's name."""
@@ -210,6 +324,18 @@ class Query(_Strict):
         """Raise `QueryError` unless the query fits `ticker`'s definition."""
         if found := self.problems(ticker):
             raise QueryError(self.ticker, found)
+
+
+def _not_text(dimension: Dimension, values: Sequence[DimensionValue], verb: str) -> list[str]:
+    """A problem if a value dimension is given values that aren't text: it can't `verb` them."""
+    if isinstance(dimension, EntityDimension):
+        return []
+    numbers = [str(value) for value in values if not isinstance(value, str)]
+    if numbers:
+        return [
+            f"the dimension {dimension.name} holds text, so it can't {verb} {listed(numbers, 'or')}"
+        ]
+    return []
 
 
 def _dimensions(names: Sequence[str]) -> str:

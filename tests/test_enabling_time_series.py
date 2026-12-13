@@ -9,6 +9,8 @@ import sqlalchemy as sa
 from sqlalchemy.pool import NullPool
 
 from combupy.cli import main
+from combupy.conf import SettingsError
+from combupy.timeseries import EntityDimension, Ticker, ValueDimension, create_ticker, tickers
 from tests.support import Project, run
 
 CORE = "Applied combupy_0001: the registry's core tables\n"
@@ -152,3 +154,27 @@ def test_makemigrations_check_stays_clean_with_time_series_on(
     result = run(["makemigrations", "--check"], capsys)
 
     assert result == (0, "No changes detected.\n", "")
+
+
+@pytest.mark.usefixtures("timeseries")
+def test_makemigrations_check_stays_clean_once_tickers_have_created_data_tables(
+    plain_project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    plain_project.write("demo/models/__init__.py", REGIONS)
+    assert main(["makemigrations"]) == 0
+    assert main(["migrate"]) == 0
+    dimensions = (EntityDimension("region", "region"), ValueDimension("scenario"))
+    create_ticker(Ticker("FDEMAND", "Demand", "float", "single", "demand", dimensions))
+    create_ticker(Ticker("FDEMANDFC", "Demand forecast", "float", "double", "forecasts"))
+
+    result = run(["makemigrations", "--check"], capsys)
+
+    assert result == (0, "No changes detected.\n", "")
+
+
+@pytest.mark.usefixtures("registry")
+def test_tickers_need_time_series_on() -> None:
+    with pytest.raises(
+        SettingsError, match="time series are off: turn TIMESERIES on, then run migrate"
+    ):
+        tickers()

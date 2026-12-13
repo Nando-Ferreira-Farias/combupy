@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from functools import cached_property
+from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
 
@@ -15,6 +16,9 @@ from combupy.catalog import Catalog, load_catalog
 from combupy.conf import Settings, SettingsError, load_settings
 from combupy.periods import InstantLike, instant
 from combupy.schema.tables import RegistryTables
+
+if TYPE_CHECKING:
+    from combupy.timeseries.tables import TimeseriesTables
 
 
 class Registry:
@@ -47,6 +51,13 @@ class Registry:
     def tables(self) -> RegistryTables:
         """The registry's tables, in the registry schema."""
         return RegistryTables(self.catalog, self.settings.REGISTRY_SCHEMA)
+
+    @cached_property
+    def timeseries_tables(self) -> TimeseriesTables:
+        """The time-series catalog's tables, in TIMESERIES_SCHEMA."""
+        from combupy.timeseries.tables import TimeseriesTables  # It imports this module.
+
+        return TimeseriesTables(self.settings.TIMESERIES_SCHEMA, self.tables)
 
     def instant(self, value: InstantLike | None) -> datetime:
         """The instant `value` means, in TIME_ZONE (None: now)."""

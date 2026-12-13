@@ -613,7 +613,3 @@ class Relation(metaclass=RelationMeta):
             f"{column.name}={getattr(self, column.name)}" for column in type(self)._meta.columns
         )
         return f"<{type(self).__name__} {columns} {self.period} {self.dataset.key}>"
-
-
-type RelationRef = RelationMeta | str
-"""A relation, as its class or its code."""

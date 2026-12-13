@@ -1,8 +1,8 @@
 """How relation versions are stored: in the relation's table, one row per version.
 
-A row holds the ids of the entities in its entity columns, and the ids of codes and entities in its
-other columns, where a version holds their keys and codes. A dataset has at most one version of a
-relation between the same entities starting at a given instant, so the entities and the start
+A row holds the ids of the entities in its entity columns, and the ids of the codes in its `Code`
+columns, where a version holds the entities' keys and the codes. A dataset has at most one version
+of a relation between the same entities starting at a given instant, so the entities and the start
 pick it out.
 """
 
@@ -13,7 +13,7 @@ from collections.abc import Iterator
 import sqlalchemy as sa
 
 from combupy.facts import RelationVersion
-from combupy.models import Code, Reference
+from combupy.models import Code
 from combupy.periods import Period
 from combupy.sync.fact_table import FactTable, Ids
 
@@ -65,7 +65,5 @@ class RelationTable(FactTable[RelationVersion]):
             column = info.columns[name]
             if isinstance(column, Code):
                 value = self.tables.code_id(column.table_code, str(value))
-            elif isinstance(column, Reference):
-                value = ids.entities[str(value)]
             row[column.column] = value
         return row

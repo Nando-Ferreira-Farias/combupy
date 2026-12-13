@@ -530,7 +530,8 @@ def test_another_datasets_versions_keep_an_entity_from_losing_its_last_claim() -
     sync(DesiredState(OTHER, attributes=[site(95, "operating", "2015-03-01")]))
 
     assert violations(DesiredState(SAMPLE)) == [
-        "test.other: cl.site.s: no dataset claims it, so it can't have site attributes"
+        "test.other: cl.site.s: no dataset claims it, so it can't have site attributes, now that"
+        " test.sample no longer claims cl.site.s"
     ]
 
 

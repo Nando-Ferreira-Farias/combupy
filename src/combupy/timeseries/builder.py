@@ -94,6 +94,12 @@ class QueryBuilder:
         pivot = {"pivot": _values(include, exclude)}
         return self._with_operations(dict.fromkeys(names, pivot))
 
+    def resample(self, every: str, aggregation: Aggregation) -> QueryBuilder:
+        """Resample the points into buckets of `ref_ts`, each `every` long (such as `1 day`),
+        aggregated with `aggregation` (sum, mean, min, max or count). This replaces the
+        resampling the query had."""
+        return self._with({"resample": {"every": every, "agg": aggregation}})
+
     def rows(self) -> list[dict[str, Any]]:
         """Read the query, and return its rows: see `QueryResult.rows`."""
         return self.read().rows()

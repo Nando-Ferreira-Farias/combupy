@@ -253,6 +253,20 @@ def _operation(value: Any) -> Any:
     )
 
 
+class Resample(_Strict):
+    """Resampling: the points in buckets of `ref_ts`, each `every` long. Points that differ
+    only by their `ref_ts` within a bucket become one point, at the bucket's start, whose value
+    aggregates theirs with `agg`.
+
+    Buckets follow the local calendar of the query's time zone: a day's bucket starts at local
+    midnight and lasts 23 or 25 hours across a DST change."""
+
+    every: StrictStr
+    """How long each bucket is, such as `1 day`."""
+    agg: Aggregation
+    """How the points' values in a bucket are aggregated."""
+
+
 class Query(_Strict):
     """A query of a ticker's points: the ticker, a `ref_ts` range, a time zone, and one
     operation for each of the ticker's dimensions."""
@@ -281,6 +295,9 @@ class Query(_Strict):
         default_factory=dict
     )
     """The operation of each dimension, by the dimension's name."""
+    resample: Resample | None = None
+    """The buckets of `ref_ts` the points are resampled into, after the dimension operations
+    and before pivot, or None to keep each `ref_ts`."""
 
     @field_validator("from_", "until")
     @classmethod

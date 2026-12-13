@@ -1,4 +1,5 @@
-"""Hierarchies: datasets' edges, the rules every edge follows, and the tree readers see at T.
+"""Hierarchies: datasets' edges, the rules every edge follows, and the tree, ancestors and
+descendants readers see at T.
 
 The story is Ñuble's split out of Biobío, which made it Chile's 16th region on 2018-09-06 (a
 local day in America/Santiago). The commune of Chillán moved that day from the old Ñuble province
@@ -9,13 +10,14 @@ root, and test.sample states everything under it. test.other (priority 100) disa
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import pytest
 
 import combupy
-from combupy.hierarchies import TreeNode
-from combupy.models import Hierarchy
+from combupy.hierarchies import Ancestor, TreeNode
+from combupy.models import EntityType, Hierarchy
 from combupy.sync import (
     Claim,
     Close,
@@ -29,10 +31,12 @@ from combupy.sync import (
     sync,
 )
 from tests.testproject.models import (
+    AdminArea,
     Commune,
     Country,
     GeoAdmin,
     Machine,
+    MachineGroup,
     Province,
     Region,
     Site,
@@ -82,7 +86,7 @@ def the_split() -> DesiredState:
     )
 
 
-def keys_and_depths(nodes: list[TreeNode]) -> list[tuple[str, int]]:
+def keys_and_depths(nodes: Sequence[TreeNode | Ancestor]) -> list[tuple[str, int]]:
     return [(node.entity.key, node.depth) for node in nodes]
 
 
@@ -408,3 +412,248 @@ def test_a_tree_from_an_entity_needs_something_to_place_it_but_not_an_edge_of_it
 def test_a_tree_from_a_key_that_names_no_entity_is_an_error() -> None:
     with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
         GeoAdmin.objects.tree("cl.nowhere")
+
+
+SITES = [
+    Claim("cl.site.s", Site, "Site S"),
+    Claim("cl.site.t", Site, "Site T"),
+    Claim("cl.site.u", Site, "Site U"),
+]
+
+
+def test_a_cycle_across_datasets_is_refused_even_where_priority_hides_one_of_its_edges() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=SITES,
+            edges=[
+                Edge(SiteComposition, "cl.site.s", None),
+                Edge(SiteComposition, "cl.site.t", "cl.site.s", start="2019-01-01"),
+            ],
+        )
+    )
+    s_under_t = Edge(SiteComposition, "cl.site.s", "cl.site.t", start="2019-01-01")
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(DesiredState(OTHER, claims=SITES, edges=[s_under_t]))
+    sync(
+        DesiredState(
+            OTHER,
+            claims=SITES,
+            edges=[dataclasses.replace(s_under_t, start=None, end="2019-01-01")],
+        )
+    )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.other: cl.site.s: placing it under cl.site.t in site_composition in"
+        " [2019-01-01T03:00:00+00:00, ∞) makes a cycle, as test.sample places cl.site.t under"
+        " cl.site.s in [2019-01-01T03:00:00+00:00, ∞)"
+    ]
+    assert parent_of("cl.site.s", "2018-01-01", SiteComposition) == (None, "test.sample")
+
+
+def test_a_loop_of_edges_is_a_cycle_only_if_one_instant_falls_within_all_of_them() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=SITES,
+            edges=[Edge(SiteComposition, "cl.site.s", "cl.site.t", "2000-01-01", "2010-01-01")],
+        )
+    )
+    sync(
+        DesiredState(
+            OTHER,
+            claims=SITES,
+            edges=[Edge(SiteComposition, "cl.site.t", "cl.site.u", "2005-01-01", "2015-01-01")],
+        )
+    )
+    u_under_s = Edge(SiteComposition, "cl.site.u", "cl.site.s", start="2012-01-01")
+
+    sync(DesiredState(CURATED, claims=SITES, edges=[u_under_s]))
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(
+                CURATED, claims=SITES, edges=[dataclasses.replace(u_under_s, start="2008-01-01")]
+            )
+        )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "cl.curated: cl.site.u: placing it under cl.site.s in site_composition in"
+        " [2008-01-01T03:00:00+00:00, ∞) makes a cycle, as test.sample places cl.site.s under"
+        " cl.site.t in [2000-01-01T03:00:00+00:00, 2010-01-01T03:00:00+00:00) and test.other"
+        " places cl.site.t under cl.site.u in"
+        " [2005-01-01T03:00:00+00:00, 2015-01-01T03:00:00+00:00)"
+    ]
+
+
+def test_a_cycle_within_one_dataset_is_reported_once() -> None:
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(
+                SAMPLE,
+                claims=SITES,
+                edges=[
+                    Edge(SiteComposition, "cl.site.s", "cl.site.t"),
+                    Edge(SiteComposition, "cl.site.t", "cl.site.s", start="2019-01-01"),
+                ],
+            )
+        )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.site.s: placing it under cl.site.t in site_composition in [-∞, ∞)"
+        " makes a cycle, as test.sample places cl.site.t under cl.site.s in"
+        " [2019-01-01T03:00:00+00:00, ∞)"
+    ]
+
+
+def test_an_entitys_ancestors_run_up_from_its_parent_at_depth_1() -> None:
+    sync(chile())
+    sync(the_split())
+
+    before_the_split = GeoAdmin.objects.as_of("2017-06-01").ancestors("cl.site.s")
+    with combupy.as_of("2019-01-01"):
+        after_the_split = GeoAdmin.objects.ancestors("cl.site.s")
+
+    assert keys_and_depths(before_the_split) == [
+        ("cl.commune.chillan", 1),
+        ("cl.province.nuble", 2),
+        ("cl.region.biobio", 3),
+        ("cl", 4),
+    ]
+    assert keys_and_depths(after_the_split) == [
+        ("cl.commune.chillan", 1),
+        ("cl.province.diguillin", 2),
+        ("cl.region.nuble", 3),
+        ("cl", 4),
+    ]
+
+
+def test_ancestors_stop_at_depth_100() -> None:
+    sites = [f"cl.site.{number:03}" for number in range(102)]
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[Claim(site, Site, site) for site in sites],
+            edges=[
+                Edge(SiteComposition, site, parent)
+                for site, parent in zip(sites, [None, *sites], strict=False)
+            ],
+        )
+    )
+
+    ancestors = SiteComposition.objects.ancestors("cl.site.101")
+
+    assert (len(ancestors), ancestors[0].entity.key) == (100, "cl.site.100")
+    assert (ancestors[-1].entity.key, ancestors[-1].depth) == ("cl.site.001", 100)
+
+
+def key(entity: EntityType | None) -> str | None:
+    return None if entity is None else entity.key
+
+
+def test_an_entitys_nearest_ancestor_of_a_type_or_a_subtype_of_it_at_any_depth() -> None:
+    sync(chile())
+    sync(the_split())
+
+    with combupy.as_of("2019-01-01"):
+        region_after_the_split = GeoAdmin.objects.ancestor("cl.site.s", Region)
+        commune = GeoAdmin.objects.ancestor("cl.site.s", AdminArea)
+        country = GeoAdmin.objects.ancestor("cl.site.s", "country")
+        no_site = GeoAdmin.objects.ancestor("cl.site.s", Site)
+    region_before_the_split = GeoAdmin.objects.as_of("2018-01-01").ancestor("cl.site.s", Region)
+
+    assert [key(region_before_the_split), key(region_after_the_split)] == [
+        "cl.region.biobio",
+        "cl.region.nuble",
+    ]
+    assert (type(commune), key(commune)) == (Commune, "cl.commune.chillan")
+    assert (key(country), key(no_site)) == ("cl", None)
+
+
+def test_inserting_a_level_changes_ancestors_depths_but_not_the_nearest_of_a_type() -> None:
+    site_s = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
+    m1 = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")
+    m1_in_s = Edge(SiteComposition, "cl.machine.m1", "cl.site.s", start="2015-03-01")
+    s_as_root = Edge(SiteComposition, "cl.site.s", None, start="2015-03-01")
+
+    def m1s_site_and_ancestors() -> tuple[str | None, list[tuple[str, int]]]:
+        objects = SiteComposition.objects.as_of("2021-01-01")
+        return (
+            key(objects.ancestor("cl.machine.m1", Site)),
+            keys_and_depths(objects.ancestors("cl.machine.m1")),
+        )
+
+    sync(DesiredState(SAMPLE, claims=[site_s, m1], edges=[s_as_root, m1_in_s]))
+    before = m1s_site_and_ancestors()
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[
+                site_s,
+                m1,
+                Claim("cl.group.s1", MachineGroup, "Site S block 1", start="2020-07-01"),
+            ],
+            edges=[
+                s_as_root,
+                dataclasses.replace(m1_in_s, end="2020-07-01"),
+                Edge(SiteComposition, "cl.group.s1", "cl.site.s", start="2020-07-01"),
+                Edge(SiteComposition, "cl.machine.m1", "cl.group.s1", start="2020-07-01"),
+            ],
+        )
+    )
+
+    assert before == ("cl.site.s", [("cl.site.s", 1)])
+    assert m1s_site_and_ancestors() == ("cl.site.s", [("cl.group.s1", 1), ("cl.site.s", 2)])
+
+
+def a_second_source() -> DesiredState:
+    """test.other's Pinto in Diguillín, and site S, which it places in Pinto."""
+    return DesiredState(
+        OTHER,
+        claims=[
+            Claim("cl.commune.pinto", Commune, "Pinto"),
+            Claim("cl.site.s", Site, "S solar park", start="2014-06-01"),
+        ],
+        edges=[
+            Edge(GeoAdmin, "cl.commune.pinto", "cl.province.diguillin", start=SPLIT),
+            Edge(GeoAdmin, "cl.site.s", "cl.commune.pinto", start=SPLIT),
+        ],
+    )
+
+
+def test_an_entitys_descendants_at_t_with_their_depths_below_it() -> None:
+    sync(chile())
+    sync(the_split())
+    sync(a_second_source())
+
+    under_nuble = GeoAdmin.objects.as_of("2025-01-01").descendants("cl.region.nuble")
+    with combupy.as_of("2017-06-01"):
+        under_biobio_before_the_split = GeoAdmin.objects.descendants("cl.region.biobio")
+    under_biobio_after_the_split = GeoAdmin.objects.as_of("2019-01-01").descendants(
+        "cl.region.biobio"
+    )
+
+    assert keys_and_depths(under_nuble) == [
+        ("cl.province.diguillin", 1),
+        ("cl.commune.chillan", 2),
+        ("cl.site.s", 3),
+        ("cl.site.t", 3),
+        ("cl.commune.pinto", 2),
+    ]
+    assert keys_and_depths(under_biobio_before_the_split) == [
+        ("cl.province.nuble", 1),
+        ("cl.commune.chillan", 2),
+        ("cl.site.s", 3),
+    ]
+    assert under_biobio_after_the_split == []
+
+
+def test_ancestors_and_descendants_of_a_key_or_a_type_that_names_nothing_are_errors() -> None:
+    sync(chile())
+
+    with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
+        GeoAdmin.objects.ancestors("cl.nowhere")
+    with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
+        GeoAdmin.objects.descendants("cl.nowhere")
+    with pytest.raises(LookupError, match=r"there is no entity type planet"):
+        GeoAdmin.objects.ancestor("cl", "planet")

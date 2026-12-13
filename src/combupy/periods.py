@@ -73,6 +73,14 @@ class Period:
             other.start is None or self.end is None or other.start < self.end
         )
 
+    def intersection(self, other: Period) -> Period | None:
+        """The instants both periods hold, or None if they share none."""
+        if not self.overlaps(other):
+            return None
+        starts = [start for start in (self.start, other.start) if start is not None]
+        ends = [end for end in (self.end, other.end) if end is not None]
+        return Period(max(starts, default=None), min(ends, default=None))
+
     @classmethod
     def span(cls, periods: list[Period]) -> Period:
         """The period from the earliest start to the latest end of `periods` (gaps included)."""

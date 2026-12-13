@@ -48,8 +48,17 @@ def postgres() -> Iterator[str]:
     """The URL of a PostgreSQL database with TimescaleDB, in one container for the whole session.
 
     Needs Docker.
+
+    TimescaleDB's telemetry is off. The image installs TimescaleDB in every new database, and
+    every minute TimescaleDB starts a scheduler in each database it finds, which runs the
+    telemetry job. That job can be stuck on its call over the network for longer than the 5
+    seconds that `DROP DATABASE ... WITH (FORCE)` waits for the sessions it ends, and the drop of
+    a test's own database then fails, at random.
     """
-    with PostgresContainer(POSTGRES_IMAGE, driver="psycopg") as container:
+    container = PostgresContainer(POSTGRES_IMAGE, driver="psycopg").with_command(
+        ["postgres", "-c", "timescaledb.telemetry_level=off"]
+    )
+    with container:
         yield container.get_connection_url()
 
 

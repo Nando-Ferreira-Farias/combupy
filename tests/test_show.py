@@ -16,10 +16,9 @@ from typing import Any
 import pytest
 
 import combupy
-from combupy.cli import main
 from combupy.entity_facts import entity_facts
 from combupy.sync import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge, sync
-from tests.support import Project
+from tests.support import Project, run
 from tests.testproject.models import Commune, GeoAdmin, Site, SiteComposition
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
@@ -62,13 +61,6 @@ def site_s(demo: Project) -> None:
             aliases=[Alias("cl.site.s", "cl.cen", "S1", "2014-06-01", "2015-03-01")],
         )
     )
-
-
-def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
-    capsys.readouterr()
-    exit_code = main(argv)
-    captured = capsys.readouterr()
-    return exit_code, captured.out, captured.err
 
 
 def show_json(argv: list[str], capsys: pytest.CaptureFixture[str]) -> Any:

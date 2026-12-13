@@ -10,7 +10,7 @@ import combupy
 from combupy.catalog import CatalogError
 from combupy.cli import main
 from combupy.sync import AttributeVersion, Claim, Dataset, DesiredState, sync
-from tests.support import Project
+from tests.support import Project, run
 
 TECHNOLOGIES = """
     from combupy import models
@@ -47,25 +47,10 @@ TECHNOLOGIES_CHANGED = """
 """
 
 
-@pytest.fixture
-def demo(project: Project, database: str, monkeypatch: pytest.MonkeyPatch) -> Project:
-    """A project made by `startproject demo`, run from its directory, with a registry schema of
-    its own."""
-    assert main(["startproject", "demo"]) == 0
-    monkeypatch.chdir(project.root / "demo")
-    return Project(project.root / "demo")
-
-
-def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
-    capsys.readouterr()
-    exit_code = main(argv)
-    return exit_code, capsys.readouterr().out
-
-
 def test_a_code_table_is_migrated_with_its_codes(
-    demo: Project, capsys: pytest.CaptureFixture[str]
+    plain_project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    demo.write("demo/models/__init__.py", TECHNOLOGIES)
+    plain_project.write("demo/models/__init__.py", TECHNOLOGIES)
 
     before = run(["makemigrations", "--check"], capsys)
     written = run(["makemigrations"], capsys)
@@ -80,18 +65,19 @@ def test_a_code_table_is_migrated_with_its_codes(
         "  add entity type machine\n"
         "  add code technology: solar\n"
         "  add code technology: wind\n",
+        "",
     )
     assert (written[0], migrated[0]) == (0, 0)
-    assert after == (0, "No changes detected.\n")
+    assert after == (0, "No changes detected.\n", "")
 
 
 def test_adding_renaming_or_removing_a_code_gets_a_migration_that_changes_its_row(
-    demo: Project, capsys: pytest.CaptureFixture[str]
+    plain_project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    demo.write("demo/models/__init__.py", TECHNOLOGIES)
+    plain_project.write("demo/models/__init__.py", TECHNOLOGIES)
     assert main(["makemigrations"]) == 0
-    demo.write("demo/models/__init__.py", TECHNOLOGIES_CHANGED)
-    demo.forget_modules()
+    plain_project.write("demo/models/__init__.py", TECHNOLOGIES_CHANGED)
+    plain_project.forget_modules()
 
     check = run(["makemigrations", "--check"], capsys)
     written = run(["makemigrations", "-m", "hydro"], capsys)
@@ -104,9 +90,10 @@ def test_adding_renaming_or_removing_a_code_gets_a_migration_that_changes_its_ro
         "  add code technology: hydro\n"
         "  change code technology: solar\n"
         "  remove code technology: wind\n",
+        "",
     )
     assert (written[0], migrated[0]) == (0, 0)
-    assert after == (0, "No changes detected.\n")
+    assert after == (0, "No changes detected.\n", "")
 
     combupy.setup()
     sync(

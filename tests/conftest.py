@@ -115,6 +115,15 @@ def registry(
 
 
 @pytest.fixture
+def plain_project(project: Project, database: str, monkeypatch: pytest.MonkeyPatch) -> Project:
+    """A project made by `startproject demo`, run from its directory, with a registry schema of
+    its own and the catalog the test writes into its models."""
+    assert main(["startproject", "demo"]) == 0
+    monkeypatch.chdir(project.root / "demo")
+    return Project(project.root / "demo")
+
+
+@pytest.fixture
 def demo(project: Project, registry: Registry, monkeypatch: pytest.MonkeyPatch) -> Project:
     """A project made by `startproject demo`, run from its directory, on the test project's
     registry, with plain dates read in America/Santiago."""

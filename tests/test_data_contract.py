@@ -28,7 +28,7 @@ from combupy.sync import (
     RelationVersion,
     sync,
 )
-from tests.support import Project
+from tests.support import Folder, Project
 from tests.testproject.models import (
     AdminArea,
     Commune,
@@ -183,20 +183,6 @@ TEST_OTHER = DesiredState(
     ],
 )
 """What the folder test.other states, written in Python."""
-
-
-class Folder:
-    """A dataset folder that a test writes TSV files into. In the rows a test writes, `|`
-    separates the cells (a TAB in the file)."""
-
-    def __init__(self, root: Path) -> None:
-        self.root = root
-
-    def write(self, relative_path: str, *rows: str) -> Path:
-        path = self.root / relative_path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(row.replace("|", "\t") + "\n" for row in rows))
-        return path
 
 
 @pytest.fixture

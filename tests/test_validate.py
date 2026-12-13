@@ -14,15 +14,14 @@ import pytest
 
 from combupy.cli import main
 from combupy.data_contract import dataset_folders
-from tests.support import Project
-from tests.test_data_contract import Folder
+from tests.support import Folder, Project, run
 
 DATA = Path(__file__).parent / "testproject" / "data"
 """The test project's dataset folders: cl.curated, test.sample and test.other."""
 
 
 @pytest.fixture
-def demo(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
+def offline_demo(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
     """A project made by `startproject demo`, run from its directory, with the test project's
     catalog and no database configured."""
     assert main(["startproject", "demo"]) == 0
@@ -31,14 +30,7 @@ def demo(project: Project, monkeypatch: pytest.MonkeyPatch) -> Project:
     return Project(project.root / "demo")
 
 
-def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
-    capsys.readouterr()
-    exit_code = main(argv)
-    captured = capsys.readouterr()
-    return exit_code, captured.out, captured.err
-
-
-@pytest.mark.usefixtures("demo")
+@pytest.mark.usefixtures("offline_demo")
 def test_a_folder_that_states_everything_it_references_is_valid_without_a_database(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -50,7 +42,7 @@ def test_a_folder_that_states_everything_it_references_is_valid_without_a_databa
     assert out == f"{folder}: 5 facts, 0 errors, 0 warnings\n"
 
 
-@pytest.mark.usefixtures("demo")
+@pytest.mark.usefixtures("offline_demo")
 def test_a_key_that_a_folder_references_without_claiming_it_is_a_warning(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -66,7 +58,7 @@ def test_a_key_that_a_folder_references_without_claiming_it_is_a_warning(
     ]
 
 
-@pytest.mark.usefixtures("demo")
+@pytest.mark.usefixtures("offline_demo")
 def test_a_broken_folder_fails_with_every_problem_listed(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -133,9 +125,9 @@ def test_a_broken_folder_fails_with_every_problem_listed(
 
 
 def test_with_no_folder_validate_checks_every_dataset_folder_in_the_data_folder(
-    demo: Project, capsys: pytest.CaptureFixture[str]
+    offline_demo: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    shutil.copytree(DATA, demo.root / "data", dirs_exist_ok=True)
+    shutil.copytree(DATA, offline_demo.root / "data", dirs_exist_ok=True)
 
     exit_code, out, err = run(["validate"], capsys)
 
@@ -167,7 +159,7 @@ def test_dataset_folders_are_the_folders_holding_a_dataset_file_at_any_depth(
     assert dataset_folders(tmp_path / "missing") == []
 
 
-@pytest.mark.usefixtures("demo")
+@pytest.mark.usefixtures("offline_demo")
 def test_with_no_folder_and_no_dataset_folder_in_the_data_folder_validate_is_a_usage_error(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -180,7 +172,7 @@ def test_with_no_folder_and_no_dataset_folder_in_the_data_folder_validate_is_a_u
     )
 
 
-@pytest.mark.usefixtures("demo")
+@pytest.mark.usefixtures("offline_demo")
 def test_validate_fails_when_any_folder_it_checks_has_a_problem(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -196,7 +188,7 @@ def test_validate_fails_when_any_folder_it_checks_has_a_problem(
     ]
 
 
-@pytest.mark.usefixtures("demo")
+@pytest.mark.usefixtures("offline_demo")
 def test_every_kind_of_fact_may_reference_keys_the_folder_does_not_claim(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

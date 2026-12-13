@@ -8,9 +8,8 @@ import pytest
 
 import combupy
 from combupy.catalog import CatalogError
-from combupy.cli import main
 from combupy.sync import Claim, Dataset, DesiredState, RelationVersion, sync
-from tests.support import Project
+from tests.support import Project, run
 
 LINES = """
     from combupy import models
@@ -40,25 +39,10 @@ LINES = """
 """
 
 
-@pytest.fixture
-def demo(project: Project, database: str, monkeypatch: pytest.MonkeyPatch) -> Project:
-    """A project made by `startproject demo`, run from its directory, with a registry schema of
-    its own."""
-    assert main(["startproject", "demo"]) == 0
-    monkeypatch.chdir(project.root / "demo")
-    return Project(project.root / "demo")
-
-
-def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
-    capsys.readouterr()
-    exit_code = main(argv)
-    return exit_code, capsys.readouterr().out
-
-
 def test_a_relation_is_migrated_as_a_table_and_syncs_its_typed_columns(
-    demo: Project, capsys: pytest.CaptureFixture[str]
+    plain_project: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    demo.write("demo/models/__init__.py", LINES)
+    plain_project.write("demo/models/__init__.py", LINES)
 
     before = run(["makemigrations", "--check"], capsys)
     written = run(["makemigrations"], capsys)
@@ -73,9 +57,10 @@ def test_a_relation_is_migrated_as_a_table_and_syncs_its_typed_columns(
         "  add entity type substation\n"
         "  add code voltage: hv\n"
         "  add code voltage: mv\n",
+        "",
     )
     assert (written[0], migrated[0]) == (0, 0)
-    assert after == (0, "No changes detected.\n")
+    assert after == (0, "No changes detected.\n", "")
 
     combupy.setup()
     desired = DesiredState(

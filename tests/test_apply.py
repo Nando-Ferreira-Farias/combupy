@@ -15,8 +15,7 @@ from typing import Any
 
 import pytest
 
-from combupy.cli import main
-from tests.support import Project
+from tests.support import Project, run
 
 TEST_DATA = Path(__file__).parent / "testproject" / "data"
 
@@ -27,13 +26,6 @@ def data(demo: Project) -> Path:
     folder = demo.root / "data"
     shutil.copytree(TEST_DATA, folder, dirs_exist_ok=True)
     return folder
-
-
-def run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
-    capsys.readouterr()
-    exit_code = main(argv)
-    captured = capsys.readouterr()
-    return exit_code, captured.out, captured.err
 
 
 def apply_json(argv: list[str], capsys: pytest.CaptureFixture[str]) -> Any:

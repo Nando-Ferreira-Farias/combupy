@@ -1,7 +1,7 @@
 """The point writer: a ticker's points, written in bulk, in one transaction per call.
 
-`write_points(ticker, rows)` takes rows in long format: one column per dimension, then `ref_ts`
-and `value`. In one transaction, it:
+`write_points(ticker, rows)` takes rows, or a pandas or a polars DataFrame, in long format: one
+column per dimension, then `ref_ts` and `value`. In one transaction, it:
 
 1. reads each row into the staging table's values (`Staging.records`), and loads them into the
    staging table, a temporary table, through COPY;
@@ -21,7 +21,7 @@ ticker waits for them, and they for it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -35,6 +35,7 @@ from combupy.models import EntityType
 from combupy.periods import PeriodError, instant
 from combupy.registry import Registry
 from combupy.text import listed
+from combupy.timeseries import frames
 from combupy.timeseries.catalog import TickerCatalog, transaction
 from combupy.timeseries.definitions import EntityDimension, Ticker, ValueType
 from combupy.timeseries.tables import TIMESTAMP, VALUE_COLUMN_TYPES, data_table
@@ -43,6 +44,10 @@ type Column = sa.ColumnElement[Any]
 
 type Row = Mapping[str, object]
 """A row of points in long format: a value for each of the ticker's columns, by name."""
+
+type Points = Iterable[Row] | frames.DataFrame
+"""Points in long format: rows, or a pandas or a polars DataFrame with a column per column of
+the ticker."""
 
 
 class PointError(ValueError):
@@ -56,9 +61,10 @@ class PointError(ValueError):
         )
 
 
-def write_points(ticker: str, rows: Iterable[Row]) -> None:
+def write_points(ticker: str, rows: Points) -> None:
     """Write the points of the ticker `ticker` that `rows` hold, in long format: one column per
-    dimension, then `ref_ts` and `value`.
+    dimension, then `ref_ts` and `value`. `rows` are mappings of column names to values, or a
+    pandas or a polars DataFrame, whose missing values (NaN, NaT, NA or null) are None.
 
     An entity dimension's value may be an entity, its id or its key. A point that exists takes
     the new value. Raises `LookupError` if there is no ticker `ticker`, and `PointError`, writing
@@ -76,7 +82,7 @@ class PointWriter:
         self.connection = catalog.connection
         self.registry = catalog.registry
 
-    def write(self, code: str, rows: Iterable[Row]) -> None:
+    def write(self, code: str, rows: Points) -> None:
         """See `write_points`."""
         self.catalog.lock(code, shared=True)
         ticker = self.catalog.get(code)
@@ -90,7 +96,7 @@ class PointWriter:
         if problems:
             raise PointError(code, problems)
 
-    def _load(self, staging: Staging, rows: Iterable[Row]) -> list[str]:
+    def _load(self, staging: Staging, rows: Points) -> list[str]:
         """Copy `rows` into the staging table, up to the first wrong one. Returns what is wrong
         with it, if anything."""
         table = staging.table
@@ -293,16 +299,30 @@ class Staging:
         )
         self.copy_types = ["int8", *(t for column in self.columns for t in column.copy_types)]
 
-    def records(self, rows: Iterable[Row]) -> Iterator[tuple[object, ...]]:
+    def records(self, rows: Points) -> Iterator[tuple[object, ...]]:
         """The staging table's records of `rows`: each row's number, then its staged values.
         Raises `RowError` at the first wrong row.
 
         Every form of input goes through here: it becomes numbered rows of values in the
         ticker's columns (`names`), and each row is staged the same way."""
-        for line, values in self._mapping_rows(rows):
+        numbered = self._frame_rows(rows) if frames.is_frame(rows) else self._mapping_rows(rows)
+        for line, values in numbered:
             yield (line, *self._staged(line, values))
 
-    def _mapping_rows(self, rows: Iterable[Row]) -> Iterator[tuple[int, list[object]]]:
+    def _frame_rows(self, frame: frames.DataFrame) -> Iterator[tuple[int, Sequence[object]]]:
+        """Each row of a pandas or a polars DataFrame, numbered from 1, as its values in the
+        ticker's columns. Missing values are None."""
+        given = frames.column_names(frame)
+        problems = self._column_problems(None, given)
+        twice = sorted({str(name) for name in given if given.count(name) > 1})
+        if twice:
+            columns, verb = ("column", "is") if len(twice) == 1 else ("columns", "are")
+            problems.append(f"the {columns} {listed(twice)} {verb} given twice")
+        if problems:
+            raise RowError(problems)
+        yield from enumerate(frames.rows(frame, self.names), start=1)
+
+    def _mapping_rows(self, rows: Iterable[object]) -> Iterator[tuple[int, list[object]]]:
         """Each mapping of `rows`, numbered from 1, as its values in the ticker's columns."""
         expected = set(self.names)
         for line, row in enumerate(rows, start=1):
@@ -328,19 +348,21 @@ class Staging:
             raise RowError(problems)
         return staged
 
-    def _column_problems(self, line: int, row: Row) -> list[str]:
-        missing = [name for name in self.names if name not in row]
-        unknown = [str(name) for name in row if name not in self.names]
+    def _column_problems(self, line: int | None, given: Collection[object]) -> list[str]:
+        """What is wrong with the columns `given`, in the row `line`, or in a frame (None)."""
+        where = "" if line is None else f"row {line}: "
+        missing = [name for name in self.names if name not in given]
+        unknown = [str(name) for name in given if name not in self.names]
         problems = []
         if missing:
             columns = "column" if len(missing) == 1 else "columns"
             verb = "is" if len(missing) == 1 else "are"
-            problems.append(f"row {line}: the {columns} {listed(missing)} {verb} missing")
+            problems.append(f"{where}the {columns} {listed(missing)} {verb} missing")
         if unknown:
             columns = "column" if len(unknown) == 1 else "columns"
             verb = "is" if len(unknown) == 1 else "are"
             problems.append(
-                f"row {line}: the {columns} {listed(unknown)} {verb} unknown:"
+                f"{where}the {columns} {listed(unknown)} {verb} unknown:"
                 f" {self.ticker.code}'s columns are {listed(self.names)}"
             )
         return problems

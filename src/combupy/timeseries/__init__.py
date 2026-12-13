@@ -20,10 +20,12 @@
     write_points("FPOWERGEN", [                   # rows in long format
         {"power_plant": "cl.site.s", "fuel": "diesel", "ref_ts": "2026-01-01T00:00", "value": 9.5},
     ])
+    write_points("FPOWERGEN", frame)              # or a pandas or polars DataFrame of them
     query("FPOWERGEN").range("2026-01-01", "2026-02-01").filter(
         power_plant="cl.site.s", fuel=["diesel", "fuel_oil"]
     ).rows()                                      # one operation per dimension
     read_points(Query.model_validate_json(text))  # the same query, as JSON
+    query("FPOWERGEN").filter(...).read().to_pandas()  # or .to_polars()
 
 Tickers are data (ADR-0004): they are created at runtime, and the first ticker that names a data
 table creates it, as a hypertable in TIMESERIES_SCHEMA. They need TIMESERIES on, and `migrate`
@@ -32,8 +34,8 @@ run since.
 The modules: `definitions` (what a ticker is, checked without the database), `catalog` (the
 tickers as the database holds them, and their locks), `data_tables` (creating and inspecting data
 tables), `tables` (the SQLAlchemy tables), `points` (the point writer), `query_model` (the query
-model), `builder` (the Python builder of queries), `compiler` (queries as SQL) and `reads`
-(running queries, and their results).
+model), `builder` (the Python builder of queries), `compiler` (queries as SQL), `reads`
+(running queries, and their results) and `frames` (pandas and polars DataFrames, in and out).
 """
 
 from combupy.timeseries.builder import QueryBuilder, query

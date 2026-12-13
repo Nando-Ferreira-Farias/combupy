@@ -1,7 +1,28 @@
-"""Reading one entity's facts from every dataset, marked with the ones readers see: the read
-model behind `combupy show`.
+"""One entity's facts from every dataset, each marked with whether readers see it at an as-of
+instant: the read model behind `combupy show`.
 
     facts = entity_facts("cl.site.s", "2019-01-01")
+    [(stated.dataset.key, stated.version.attributes, stated.seen) for stated in facts.attributes]
+    with combupy.as_of("2019-01-01"):
+        entity_facts("cl.site.s").edges
+
+It reads the entity by key whether it exists at the instant or not, and lists every version each
+dataset states. A version is seen when a reader at the instant gets it, by the rules the other
+reads follow (see `combupy.query` and `combupy.hierarchies`):
+
+- the claim of the dataset that ranks first (the lowest priority number, ties going to the
+  dataset key that sorts first) names the entity, whatever the instant;
+- of each entity type's attribute versions, and of each hierarchy's edges, readers see the version
+  in force of the dataset that ranks first among those with one in force;
+- readers see every alias in force, as a code means one entity at a time across all datasets;
+- when the entity doesn't exist at the instant, readers see none of its facts.
+
+To add a kind of fact (relations): give `EntityFacts` a field for it, a tuple of `DatasetVersion`
+with `metadata=facts_of(<class>)`, read every dataset's versions about the entity, and mark them.
+`_marked` keeps one dataset's version of each fact; relations have no priority, so readers see
+every version in force, and they need marking without ranks. `combupy show` prints every field
+so declared: as JSON objects of the fact's fields, and as text through
+`combupy.cli.commands.show.DESCRIPTIONS`.
 """
 
 from __future__ import annotations
@@ -84,12 +105,14 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
     )
     with registry.engine.connect() as connection:
         row = connection.execute(query).one_or_none()
-    if row is None:
-        raise LookupError(f"there is no entity {key}")
-    lifetime = Period.from_range(row.lifetime)
-    entity = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
-        id=row.id, key=row.key, name=row.name, lifetime=lifetime
-    )
+        if row is None:
+            raise LookupError(f"there is no entity {key}")
+        lifetime = Period.from_range(row.lifetime)
+        entity = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
+            id=row.id, key=row.key, name=row.name, lifetime=lifetime
+        )
+        edges = _edges_of(registry, connection, entity)
+        aliases = _aliases_of(registry, connection, entity)
     exists = _holds(lifetime, at)
     claims = tuple(
         DatasetVersion(dataset, claim, seen=exists and place == 0)
@@ -104,12 +127,14 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
         exists,
         claims=claims,
         attributes=_marked(entity.attribute_versions(), at, exists),
-        edges=_marked(_edges_of(registry, entity), at, exists),
-        aliases=_marked(_aliases_of(registry, entity), at, exists),
+        edges=_marked(edges, at, exists),
+        aliases=_marked(aliases, at, exists),
     )
 
 
-def _edges_of(registry: Registry, entity: EntityType) -> list[tuple[Dataset, Edge]]:
+def _edges_of(
+    registry: Registry, connection: sa.Connection, entity: EntityType
+) -> list[tuple[Dataset, Edge]]:
     """Every dataset's edges of `entity` as a child, each with its dataset."""
     t = registry.tables
     edge = t.hierarchy_edge
@@ -127,10 +152,8 @@ def _edges_of(registry: Registry, entity: EntityType) -> list[tuple[Dataset, Edg
             *_rank(registry),
         )
     )
-    with registry.engine.connect() as connection:
-        rows = connection.execute(query).all()
     edges = []
-    for *dataset, hierarchy, parent_key, valid in rows:
+    for *dataset, hierarchy, parent_key, valid in connection.execute(query):
         period = Period.from_range(valid)
         edges.append(
             (Dataset(*dataset), Edge(hierarchy, entity.key, parent_key, period.start, period.end))
@@ -138,7 +161,9 @@ def _edges_of(registry: Registry, entity: EntityType) -> list[tuple[Dataset, Edg
     return edges
 
 
-def _aliases_of(registry: Registry, entity: EntityType) -> list[tuple[Dataset, Alias]]:
+def _aliases_of(
+    registry: Registry, connection: sa.Connection, entity: EntityType
+) -> list[tuple[Dataset, Alias]]:
     """Every dataset's aliases of `entity`, each with its dataset."""
     t = registry.tables
     alias = t.entity_alias
@@ -153,10 +178,8 @@ def _aliases_of(registry: Registry, entity: EntityType) -> list[tuple[Dataset, A
             *_rank(registry),
         )
     )
-    with registry.engine.connect() as connection:
-        rows = connection.execute(query).all()
     aliases = []
-    for *dataset, scheme, code, valid in rows:
+    for *dataset, scheme, code, valid in connection.execute(query):
         period = Period.from_range(valid)
         aliases.append(
             (Dataset(*dataset), Alias(entity.key, scheme, code, period.start, period.end))
@@ -167,8 +190,8 @@ def _aliases_of(registry: Registry, entity: EntityType) -> list[tuple[Dataset, A
 def _marked[F: Fact](
     versions: list[tuple[Dataset, F]], at: datetime, exists: bool
 ) -> tuple[DatasetVersion[F], ...]:
-    """`versions`, each marked as seen if it is in force at `at` and its dataset ranks first
-    among the datasets with a version of the same fact in force then."""
+    """`versions`, each marked as seen if the entity exists at `at`, the version is in force
+    then, and its dataset ranks first among those with a version of the same fact in force."""
     winners: dict[tuple[object, ...], int] = {}
     for index, (dataset, fact) in enumerate(versions):
         best = winners.get(fact.identity)

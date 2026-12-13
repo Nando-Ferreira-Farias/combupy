@@ -15,7 +15,9 @@ from typing import Any
 
 import pytest
 
+import combupy
 from combupy.cli import main
+from combupy.entity_facts import entity_facts
 from combupy.registry import Registry
 from combupy.sync import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge, sync
 from tests.support import Project
@@ -316,3 +318,33 @@ def test_show_says_when_the_entity_does_not_exist_at_the_instant_or_has_no_facts
         "\n"
         "aliases: none\n"
     )
+
+
+@pytest.mark.usefixtures("site_s")
+def test_show_looks_at_now_without_as_of(capsys: pytest.CaptureFixture[str]) -> None:
+    shown = show_json(["cl.site.s"], capsys)
+
+    assert [
+        (version["attributes"]["capacity_mw"], version["seen"]) for version in shown["attributes"]
+    ] == [
+        ("95", False),
+        ("100", False),
+        ("130", True),
+    ]
+
+
+@pytest.mark.usefixtures("site_s")
+def test_the_read_model_behind_show_looks_at_the_innermost_as_of_instant() -> None:
+    with combupy.as_of("2015-01-01"):
+        facts = entity_facts("cl.site.s")
+
+    assert [(stated.dataset.key, stated.seen) for stated in facts.attributes] == [
+        ("test.other", True),
+        ("test.sample", False),
+        ("test.sample", False),
+    ]
+    assert [(stated.version.parent, stated.seen) for stated in facts.edges] == [
+        ("cl.commune.pinto", True),
+        ("cl.commune.chillan", False),
+        (None, False),
+    ]

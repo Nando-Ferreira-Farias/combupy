@@ -3,7 +3,8 @@ the dimension operations and before pivot.
 
 The story is the hourly generation of the plants in `tests.test_points`, in America/Santiago. In
 2026, Santiago's clocks go back at the end of April 4, a day of 25 hours, and forward at the start
-of September 6, a day of 23 hours that starts at 01:00, since its midnight doesn't exist.
+of September 6, a day of 23 hours that starts at 01:00, since its midnight doesn't exist. Site S's
+solar forecast, a double-axis ticker, is resampled run by run, or as known at an instant.
 """
 
 from __future__ import annotations

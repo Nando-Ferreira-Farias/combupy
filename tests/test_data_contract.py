@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+import combupy
+from combupy.catalog import CatalogError
 from combupy.data_contract import DataContractError, FolderReading, Problem, header, read_folder
 from combupy.registry import teardown
 from combupy.sync import (
@@ -631,3 +633,40 @@ def test_adding_an_attribute_to_the_catalog_adds_its_column_to_the_expected_head
     assert read_folder(folder.root).problems == (
         Problem(sites, 1, "status", "a required column is missing"),
     )
+
+
+def test_an_attribute_or_relation_column_cant_take_the_name_of_a_period_column(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project.write(
+        "demo.py",
+        """
+        from combupy import models
+
+
+        class Site(models.EntityType):
+            valid_from = models.Date()
+
+            class Meta:
+                code = "site"
+
+
+        class Supply(models.Relation):
+            site = models.Reference(Site)
+            valid_to = models.Date()
+
+            class Meta:
+                code = "supply"
+        """,
+    )
+    monkeypatch.setenv("COMBUPY_MODELS", "demo")
+
+    with pytest.raises(CatalogError) as error:
+        combupy.setup()
+
+    assert error.value.problems == [
+        "demo.Site.valid_from: combupy uses the name valid_from itself, so an attribute can't"
+        " have it",
+        "demo.Supply.valid_to: combupy uses the name valid_to itself, so a relation's column"
+        " can't have it",
+    ]

@@ -23,7 +23,23 @@ class Command(BaseCommand):
         for folder in args.folders:
             validation = validate_folder(folder)
             state = validation.reading.state
+            for key in validation.unclaimed:
+                assert state is not None
+                dataset = state.dataset.key
+                print(
+                    f"{folder}: warning: {key}: {dataset} references it but doesn't claim it, so"
+                    " another dataset must claim it"
+                )
             facts = 0 if state is None else len(state.facts())
-            print(f"{folder}: {facts} facts, {validation.errors} errors, 0 warnings")
+            counts = [
+                _count(facts, "fact"),
+                _count(validation.errors, "error"),
+                _count(len(validation.unclaimed), "warning"),
+            ]
+            print(f"{folder}: {', '.join(counts)}")
             failed = failed or validation.errors > 0
         return DATA_ERROR if failed else 0
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"

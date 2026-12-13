@@ -162,6 +162,9 @@ class FolderValidation:
     reading: FolderReading
     violations: tuple[Violation, ...]
     """The rules that the folder's facts break among themselves."""
+    unclaimed: tuple[str, ...]
+    """The keys that the folder references but doesn't claim, sorted: another dataset must
+    claim each of them."""
 
     @property
     def errors(self) -> int:
@@ -173,9 +176,10 @@ def validate_folder(folder: str | os.PathLike[str]) -> FolderValidation:
     """Read the dataset folder `folder` and check its facts with the rules, offline."""
     reading = read_folder(folder)
     if reading.state is None:
-        return FolderValidation(reading, ())
-    violations = rules.check(RegistryState().replace(reading.state), current().catalog)
-    return FolderValidation(reading, tuple(violations))
+        return FolderValidation(reading, (), ())
+    state = RegistryState().replace(reading.state)
+    violations, unclaimed = rules.check_offline(state, current().catalog)
+    return FolderValidation(reading, tuple(violations), tuple(u.key for u in unclaimed))
 
 
 def header(file: str) -> tuple[str, ...]:

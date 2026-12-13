@@ -45,3 +45,19 @@ def test_a_folder_that_states_everything_it_references_is_valid_without_a_databa
 
     assert (exit_code, err) == (0, "")
     assert out == f"{folder}: 5 facts, 0 errors, 0 warnings\n"
+
+
+@pytest.mark.usefixtures("demo")
+def test_a_key_that_a_folder_references_without_claiming_it_is_a_warning(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = DATA / "test.other"
+
+    exit_code, out, err = run(["validate", str(folder)], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out.splitlines() == [
+        f"{folder}: warning: cl.province.diguillin: test.other references it but doesn't claim"
+        " it, so another dataset must claim it",
+        f"{folder}: 5 facts, 0 errors, 1 warning",
+    ]

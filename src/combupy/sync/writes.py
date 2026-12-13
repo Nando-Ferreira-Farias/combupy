@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from combupy.catalog import Catalog
-from combupy.facts import AttributeVersion, Claim, Dataset, DesiredState, Edge, Fact
+from combupy.facts import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge, Fact
 from combupy.models import EntityTypeMeta, HierarchyMeta
 from combupy.periods import InstantLike, PeriodError, instant
 from combupy.registry import current
@@ -139,6 +139,18 @@ class _Edit:
             elif at in fact.period:
                 self.change([fact], [fact.normalized(start, at)])
 
+    def end_alias(self, scheme: str, code: str, at: datetime) -> None:
+        old = _in_force(self.versions(Alias, (scheme, code)), at)
+        if old is None:
+            self.problem(
+                f"{scheme} {code}",
+                f"the dataset gives it to no entity at {at.isoformat()}, so it can't end there",
+            )
+        elif old.period.start == at:
+            self.change([old], [])
+        else:
+            self.change([old], [old.normalized(old.period.start, at)])
+
     def _same_values(self, version: AttributeVersion, values: dict[str, object]) -> bool:
         """Whether `version` already has `values`, read as its attributes' Python types. A value
         that can't be read differs (normalizing the new version reports it)."""
@@ -229,6 +241,27 @@ class Writer:
         stay: a rule refuses them if they now outlive it.
         """
         return self._write_from(key, at, lambda edit, moment: edit.retire(key, moment))
+
+    def add_alias(
+        self,
+        key: str,
+        scheme: str,
+        code: str,
+        start: InstantLike | None = None,
+        end: InstantLike | None = None,
+    ) -> Plan:
+        """Give the entity `key` the code `code` in another system's `scheme`, from `start` to
+        `end`."""
+        alias = Alias(key, scheme, code, start, end)
+        return self._write(lambda edit: edit.change([], [alias]))
+
+    def end_alias(self, scheme: str, code: str, at: InstantLike) -> Plan:
+        """End the dataset's version of the code `code` in `scheme` in force at the instant `at`
+        there. Later versions of the code stay as they are."""
+        subject = f"{scheme} {code}"
+        return self._write_from(
+            subject, at, lambda edit, moment: edit.end_alias(scheme, code, moment)
+        )
 
     def _write_from(
         self, subject: str, at: InstantLike, change: Callable[[_Edit, datetime], None]

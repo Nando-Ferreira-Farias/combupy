@@ -30,7 +30,7 @@ from combupy.sync import (
     Writer,
     sync,
 )
-from tests.testproject.models import Commune, Machine, Site, SiteComposition
+from tests.testproject.models import AdminArea, Commune, Country, Machine, Site, SiteComposition
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -40,14 +40,20 @@ OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/San
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
 SITE_T = Claim("cl.site.t", Site, "Site T", start="2018-01-01")
 M1 = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")
+CHILLAN = Claim("cl.commune.chillan", Commune, "Chillán")
+OLD_CUT = Alias("cl.commune.chillan", "cl.cut", "08401", end="2018-09-06")
+NEW_CUT = Alias("cl.commune.chillan", "cl.cut", "16101", start="2018-09-06")
 
 MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
 JANUARY_1_2018_IN_CHILE = datetime(2018, 1, 1, 3, tzinfo=UTC)
+SEPTEMBER_6_2018_IN_CHILE = datetime(2018, 9, 6, 3, tzinfo=UTC)
+JANUARY_1_2020_IN_CHILE = datetime(2020, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
 JANUARY_1_2024_IN_CHILE = datetime(2024, 1, 1, 3, tzinfo=UTC)
 MARCH_1_2024_IN_CHILE = datetime(2024, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2025_IN_CHILE = datetime(2025, 1, 1, 3, tzinfo=UTC)
+JANUARY_1_2030_IN_CHILE = datetime(2030, 1, 1, 3, tzinfo=UTC)
 
 
 def site_s(
@@ -81,10 +87,10 @@ def same_as_sync(write: Callable[[], Plan], equivalent: DesiredState) -> Plan:
 
 
 def test_claiming_an_entity_plans_what_a_sync_of_the_claim_would() -> None:
-    claim = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
-    expected = sync(DesiredState(SAMPLE, claims=[claim]), dry_run=True)
-
-    plan = Writer(SAMPLE).claim("cl.site.s", Site, "Site S", start="2015-03-01")
+    plan = same_as_sync(
+        lambda: Writer(SAMPLE).claim("cl.site.s", Site, "Site S", start="2015-03-01"),
+        DesiredState(SAMPLE, claims=[SITE_S]),
+    )
 
     assert plan == Plan(
         dataset="test.sample",
@@ -92,8 +98,21 @@ def test_claiming_an_entity_plans_what_a_sync_of_the_claim_would() -> None:
         created=("cl.site.s",),
         executed=True,
     )
-    assert plan.entries == expected.entries
     assert [site.key for site in Site.objects.all()] == ["cl.site.s"]
+
+
+def test_claiming_an_entity_the_dataset_claims_already_changes_its_claim() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S]))
+    retired = dataclasses.replace(SITE_S, end="2030-01-01")
+
+    plan = same_as_sync(
+        lambda: Writer(SAMPLE).claim("cl.site.s", "site", "Site S", "2015-03-01", "2030-01-01"),
+        DesiredState(SAMPLE, claims=[retired]),
+    )
+
+    assert plan.entries == (
+        Close(Claim("cl.site.s", "site", "Site S", MARCH_1_2015_IN_CHILE), JANUARY_1_2030_IN_CHILE),
+    )
 
 
 def test_setting_attributes_from_an_instant_closes_the_version_in_force_and_opens_a_new_one() -> (
@@ -250,9 +269,13 @@ def test_a_write_may_reference_entities_that_only_other_datasets_claim() -> None
 
     set_plan = other.set("cl.site.s", "2016-01-01", capacity_mw=90, status="building")
     move_plan = other.move("cl.machine.m1", SiteComposition, "cl.site.t", "2018-01-01")
+    alias_plan = other.add_alias("cl.machine.m1", "cl.cen", "M1", start="2015-03-01")
 
     assert set_plan.entries == (Insert(site_s(90, JANUARY_1_2016_IN_CHILE, status="building")),)
     assert move_plan.entries == (Insert(m1_in("cl.site.t", JANUARY_1_2018_IN_CHILE)),)
+    assert alias_plan.entries == (
+        Insert(Alias("cl.machine.m1", "cl.cen", "M1", MARCH_1_2015_IN_CHILE)),
+    )
     [site] = Site.objects.as_of("2017-01-01").filter(key="cl.site.s")
     assert (site.capacity_mw, site.status) == (Decimal(90), "building")
     [edge] = SiteComposition.objects.as_of("2019-01-01").edges()
@@ -346,4 +369,97 @@ def test_a_dataset_retires_only_what_it_claims_and_only_inside_its_lifetime() ->
         "test.sample: cl.site.s: it can't be retired at 2015-03-01T03:00:00+00:00, which is not"
         " after the start and before the end of its claimed lifetime"
         " [2015-03-01T03:00:00+00:00, ∞)"
+    ]
+
+
+def test_ending_a_code_and_giving_its_successor_plan_what_a_sync_of_both_would() -> None:
+    sync(
+        DesiredState(
+            SAMPLE, claims=[CHILLAN], aliases=[Alias("cl.commune.chillan", "cl.cut", "08401")]
+        )
+    )
+    equivalent = DesiredState(SAMPLE, claims=[CHILLAN], aliases=[OLD_CUT, NEW_CUT])
+    expected = sync(equivalent, dry_run=True)
+    writer = Writer(SAMPLE)
+
+    ended = writer.end_alias("cl.cut", "08401", "2018-09-06")
+    added = writer.add_alias("cl.commune.chillan", "cl.cut", "16101", start="2018-09-06")
+
+    assert ended.entries + added.entries == expected.entries
+    assert expected.entries == (
+        Close(Alias("cl.commune.chillan", "cl.cut", "08401"), SEPTEMBER_6_2018_IN_CHILE),
+        Insert(Alias("cl.commune.chillan", "cl.cut", "16101", SEPTEMBER_6_2018_IN_CHILE)),
+    )
+    assert sync(equivalent, dry_run=True) == Plan("test.sample")
+
+
+def test_setting_attributes_declared_along_an_entitys_lineage_changes_each_types_version() -> None:
+    chile = Claim("cl", Country, "Chile")
+    country = AttributeVersion("cl", Country, {"currency": "CLP", "timezone": "America/Santiago"})
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[chile],
+            attributes=[AttributeVersion("cl", AdminArea, {"area_km2": 756096}), country],
+        )
+    )
+    equivalent = DesiredState(
+        SAMPLE,
+        claims=[chile],
+        attributes=[
+            AttributeVersion("cl", AdminArea, {"area_km2": 756096}, end="2020-01-01"),
+            AttributeVersion("cl", AdminArea, {"area_km2": 756102}, start="2020-01-01"),
+            country,
+        ],
+    )
+
+    plan = same_as_sync(
+        lambda: Writer(SAMPLE).set("cl", "2020-01-01", area_km2=756102, currency="CLP"),
+        equivalent,
+    )
+
+    assert plan.entries == (
+        Close(AttributeVersion("cl", "admin_area", {"area_km2": 756096}), JANUARY_1_2020_IN_CHILE),
+        Insert(AttributeVersion("cl", "admin_area", {"area_km2": 756102}, JANUARY_1_2020_IN_CHILE)),
+    )
+
+
+def test_setting_attributes_of_a_key_no_dataset_claims_or_that_its_type_lacks_is_refused() -> None:
+    sync(site_s_from_2020())
+    writer = Writer(SAMPLE)
+
+    with pytest.raises(RuleViolationError) as unclaimed:
+        writer.set("cl.site.x", "2024-03-01", capacity_mw=145)
+    with pytest.raises(RuleViolationError) as lacking:
+        writer.set("cl.site.s", "2024-03-01", capacity_mw=145, voltage_kv=220, area_km2=3)
+
+    assert [str(violation) for violation in unclaimed.value.violations] == [
+        "test.sample: cl.site.x: no dataset claims it, so it can't have attributes"
+    ]
+    assert [str(violation) for violation in lacking.value.violations] == [
+        "test.sample: cl.site.s: site has no attribute voltage_kv",
+        "test.sample: cl.site.s: site has no attribute area_km2",
+    ]
+
+
+def test_ending_a_code_the_dataset_gives_no_entity_at_that_instant_is_refused() -> None:
+    sync(DesiredState(SAMPLE, claims=[CHILLAN], aliases=[OLD_CUT]))
+
+    with pytest.raises(RuleViolationError) as error:
+        Writer(SAMPLE).end_alias("cl.cut", "08401", "2019-01-01")
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.cut 08401: the dataset gives it to no entity at"
+        " 2019-01-01T03:00:00+00:00, so it can't end there"
+    ]
+
+
+def test_an_instant_a_write_cant_read_is_a_violation_as_in_a_sync() -> None:
+    sync(site_s_from_2020())
+
+    with pytest.raises(RuleViolationError) as error:
+        Writer(SAMPLE).set("cl.site.s", "2024-02-30", capacity_mw=145)
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.site.s: '2024-02-30' is not a date or an ISO timestamp"
     ]

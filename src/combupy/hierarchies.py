@@ -1,9 +1,12 @@
-"""Reading hierarchies as of an instant: each child's edge, and the tree.
+"""Reading hierarchies as of an instant: each child's edge, the tree, ancestors and descendants.
 
     GeoAdmin.objects.as_of("2019-01-01").edges()   # each child's edge then
     GeoAdmin.objects.as_of("2019-01-01").tree()    # the tree from its roots
     with combupy.as_of("2019-01-01"):
-        GeoAdmin.objects.tree("cl.region.nuble")    # the tree under Ñuble
+        GeoAdmin.objects.tree("cl.region.nuble")            # the tree under Ñuble
+        GeoAdmin.objects.descendants("cl.region.nuble")     # the same, without Ñuble
+        GeoAdmin.objects.ancestors("cl.site.s")             # Chillán at depth 1, then up
+        GeoAdmin.objects.ancestor("cl.site.s", Region)      # Ñuble, whatever its depth
 
 A read looks at one as-of instant: the one `as_of` gave, else the innermost `combupy.as_of`'s,
 else now.
@@ -13,8 +16,8 @@ of the child in force then: the lowest priority number, ties going to the datase
 first. A winning root edge makes the child a root, even where a lower-ranked dataset gives it a
 parent. An entity with no edge at the instant, and none under it, is not in the hierarchy then.
 
-To add a read (ancestors, descendants), give `HierarchyManager` a method built on `_edges`, the
-resolved edges at the instant.
+To add a read, give `HierarchyManager` a method built on `_edges`, the resolved edges at the
+instant.
 """
 
 from __future__ import annotations
@@ -135,6 +138,14 @@ class HierarchyManager:
             for row in rows
         ]
         return sorted(nodes, key=lambda node: [entity.key for entity in node.path])
+
+    def descendants(self, entity: EntityType | str) -> list[TreeNode]:
+        """The entities under `entity` (an entity or a key) at the instant, in the order of its
+        tree: each with its depth below it (1 for its children) and its path from it.
+
+        Raises `LookupError` for a key that names no entity.
+        """
+        return self.tree(entity)[1:]
 
     def ancestors(self, entity: EntityType | str) -> list[Ancestor]:
         """The entities above `entity` (an entity or a key) at the instant, nearest first: its

@@ -1,4 +1,5 @@
-"""Hierarchies: datasets' edges, the rules every edge follows, and the tree readers see at T.
+"""Hierarchies: datasets' edges, the rules every edge follows, and the tree, ancestors and
+descendants readers see at T.
 
 The story is Ñuble's split out of Biobío, which made it Chile's 16th region on 2018-09-06 (a
 local day in America/Santiago). The commune of Chillán moved that day from the old Ñuble province
@@ -603,3 +604,56 @@ def test_inserting_a_level_changes_ancestors_depths_but_not_the_nearest_of_a_typ
 
     assert before == ("cl.site.s", [("cl.site.s", 1)])
     assert m1s_site_and_ancestors() == ("cl.site.s", [("cl.group.s1", 1), ("cl.site.s", 2)])
+
+
+def a_second_source() -> DesiredState:
+    """test.other's Pinto in Diguillín, and site S, which it places in Pinto."""
+    return DesiredState(
+        OTHER,
+        claims=[
+            Claim("cl.commune.pinto", Commune, "Pinto"),
+            Claim("cl.site.s", Site, "S solar park", start="2014-06-01"),
+        ],
+        edges=[
+            Edge(GeoAdmin, "cl.commune.pinto", "cl.province.diguillin", start=SPLIT),
+            Edge(GeoAdmin, "cl.site.s", "cl.commune.pinto", start=SPLIT),
+        ],
+    )
+
+
+def test_an_entitys_descendants_at_t_with_their_depths_below_it() -> None:
+    sync(chile())
+    sync(the_split())
+    sync(a_second_source())
+
+    under_nuble = GeoAdmin.objects.as_of("2025-01-01").descendants("cl.region.nuble")
+    with combupy.as_of("2017-06-01"):
+        under_biobio_before_the_split = GeoAdmin.objects.descendants("cl.region.biobio")
+    under_biobio_after_the_split = GeoAdmin.objects.as_of("2019-01-01").descendants(
+        "cl.region.biobio"
+    )
+
+    assert keys_and_depths(under_nuble) == [
+        ("cl.province.diguillin", 1),
+        ("cl.commune.chillan", 2),
+        ("cl.site.s", 3),
+        ("cl.site.t", 3),
+        ("cl.commune.pinto", 2),
+    ]
+    assert keys_and_depths(under_biobio_before_the_split) == [
+        ("cl.province.nuble", 1),
+        ("cl.commune.chillan", 2),
+        ("cl.site.s", 3),
+    ]
+    assert under_biobio_after_the_split == []
+
+
+def test_ancestors_and_descendants_of_a_key_or_a_type_that_names_nothing_are_errors() -> None:
+    sync(chile())
+
+    with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
+        GeoAdmin.objects.ancestors("cl.nowhere")
+    with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
+        GeoAdmin.objects.descendants("cl.nowhere")
+    with pytest.raises(LookupError, match=r"there is no entity type planet"):
+        GeoAdmin.objects.ancestor("cl", "planet")

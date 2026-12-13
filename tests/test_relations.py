@@ -25,6 +25,7 @@ from combupy.sync import (
     Insert,
     RelationVersion,
     RuleViolationError,
+    Writer,
     sync,
 )
 from tests.testproject.models import Machine, Site, Supply
@@ -39,7 +40,10 @@ M1 = Claim("cl.machine.m1", Machine, "Machine 1", start="2015-03-01")
 M2 = Claim("cl.machine.m2", Machine, "Machine 2", start="2015-03-01")
 
 MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
+JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
+JANUARY_1_2019_IN_CHILE = datetime(2019, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
+JANUARY_1_2022_IN_CHILE = datetime(2022, 1, 1, 3, tzinfo=UTC)
 
 
 def supply(
@@ -240,4 +244,31 @@ def test_every_problem_with_the_columns_of_relation_versions_is_reported_togethe
         "test.sample: supply(machine=cl.machine.m1, site=7): its version in"
         " [2016-01-01T03:00:00+00:00, ∞) needs share",
         "test.sample: supply(machine=cl.machine.m1, site=7): site: 7 is not an entity's key",
+    ]
+
+
+def test_retiring_an_entity_ends_the_datasets_relations_naming_it_in_any_entity_column() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S, M1, M2],
+            relations=[
+                supply(1, end="2020-07-01"),
+                supply("0.5", "2020-07-01"),
+                supply(1, "2016-01-01", machine=M2.key),
+            ],
+        )
+    )
+    writer = Writer(SAMPLE)
+
+    writer.retire(M1.key, "2019-01-01")
+    plan = writer.retire(SITE_S.key, "2022-01-01")
+
+    assert [(type(entry), entry.fact.subject) for entry in plan.entries] == [
+        (Close, "cl.site.s"),
+        (Close, "supply(machine=cl.machine.m2, site=cl.site.s)"),
+    ]
+    assert [(s.machine, s.period) for s in Supply.objects.as_of("2018-01-01")] == [
+        (M1.key, Period(MARCH_1_2015_IN_CHILE, JANUARY_1_2019_IN_CHILE)),
+        (M2.key, Period(JANUARY_1_2016_IN_CHILE, JANUARY_1_2022_IN_CHILE)),
     ]

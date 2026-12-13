@@ -1,0 +1,17 @@
+---
+description: Explanations of combupy's concepts in depth - the registry, reading it, datasets and sync, the TSV data contract, and settings.
+---
+
+# Topic guides
+
+The topic guides explain combupy's concepts in depth.
+
+```{toctree}
+:maxdepth: 1
+
+registry
+reads
+sync
+data-contract
+settings
+```

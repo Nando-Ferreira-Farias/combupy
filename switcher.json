@@ -3,5 +3,11 @@
     "name": "dev",
     "version": "dev",
     "url": "https://nando-ferreira-farias.github.io/combupy/dev/"
+  },
+  {
+    "name": "0.1 (stable)",
+    "version": "0.1",
+    "url": "https://nando-ferreira-farias.github.io/combupy/stable/",
+    "preferred": true
   }
 ]

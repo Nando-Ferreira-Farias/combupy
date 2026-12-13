@@ -14,8 +14,12 @@ Each code table gets a table named after its code: an id, a unique code and a na
 attribute's column holds the id of its code's row, and a `Reference` attribute's the id of its
 entity. `RegistryTables.attribute_value` reads the code or the entity's key back.
 
-To add the catalog's tables (relations, code tables), build them in `RegistryTables.__init__` from
-the catalog.
+Each relation gets a table named after its code: a column per entity column (`<name>_id`, the
+entity's id), the dataset, the validity period, and a column per other column. Its exclusion
+constraint keeps one dataset's versions of a relation between the same entities from overlapping.
+`RegistryTables.relation_value` reads a column back as versions give it.
+
+To add the catalog's tables, build them in `RegistryTables.__init__` from the catalog.
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint
 
-from combupy.catalog import Catalog
+from combupy.catalog import Catalog, RelationInfo
 from combupy.models import Attribute, Code, Reference
 
 NAMING_CONVENTION = {
@@ -173,6 +177,10 @@ class RegistryTables:
             if info.attributes
         }
         """The attribute tables, by the code of the entity type that declares the attributes."""
+        self.relations: dict[str, sa.Table] = {
+            code: self._relation_table(info) for code, info in catalog.relations.items()
+        }
+        """The relation tables, by the relation's code."""
 
     def _attribute_table(self, code: str, attributes: Mapping[str, Attribute[Any]]) -> sa.Table:
         return sa.Table(
@@ -184,6 +192,19 @@ class RegistryTables:
             *[self._attribute_column(attribute) for attribute in attributes.values()],
             not_empty("valid"),
             no_overlap(code, "entity_id", "dataset_id"),
+        )
+
+    def _relation_table(self, info: RelationInfo) -> sa.Table:
+        entities = [column.column for column in info.entities.values()]
+        return sa.Table(
+            info.code,
+            self.metadata,
+            *[self._attribute_column(column) for column in info.entities.values()],
+            sa.Column("dataset_id", sa.SmallInteger, sa.ForeignKey("dataset.id"), nullable=False),
+            sa.Column("valid", TSTZRANGE, nullable=False),
+            *[self._attribute_column(column) for column in info.columns.values()],
+            not_empty("valid"),
+            no_overlap(info.code, *entities, "dataset_id"),
         )
 
     def _attribute_column(self, attribute: Attribute[Any]) -> sa.Column[Any]:
@@ -212,12 +233,28 @@ class RegistryTables:
         """The value of the attribute `name` in the attribute table of the entity type `code`,
         as versions and reads give it: a code or an entity's key rather than its id."""
         attribute = self.catalog.entity_types[code].attributes[name]
-        column = self.attributes[code].c[attribute.column]
+        return self._value(self.attributes[code], attribute, f"{code}__{name}")
+
+    def relation_value(self, code: str, name: str) -> sa.ColumnElement[Any]:
+        """The value of the column `name` of the relation `code`, entity column or other, as
+        versions and reads give it: a code or an entity's key rather than its id."""
+        info = self.catalog.relations[code]
+        column = info.entities.get(name) or info.columns[name]
+        return self._value(self.relations[code], column, f"{code}__{name}")
+
+    def _value(
+        self, table: sa.Table, attribute: Attribute[Any], alias: str
+    ) -> sa.ColumnElement[Any]:
+        """The value of `attribute`'s column of `table`: for a code or an entity, a subquery that
+        reads its code or key, with `alias` as its table's alias, labelled with the attribute's
+        name."""
+        name = attribute.name
+        column = table.c[attribute.column]
         if isinstance(attribute, Code):
             codes = self.codes[attribute.table_code]
             value = sa.select(codes.c.code).where(codes.c.id == column)
         elif isinstance(attribute, Reference):
-            entity = self.entity.alias(f"{code}__{name}")  # Not the entity a read selects.
+            entity = self.entity.alias(alias)  # Not the entity a read selects.
             value = sa.select(entity.c.key).where(entity.c.id == column)
         else:
             return column

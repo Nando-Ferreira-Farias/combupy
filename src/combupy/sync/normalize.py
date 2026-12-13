@@ -9,18 +9,21 @@ code.
 An attribute version's values become the Python types of the catalog's attributes, read in the
 same time zone. A version of attributes the catalog doesn't declare, without a value its type
 requires, with a value its type can't read, or with a code that its code table lacks is a
-violation, and is left out too.
+violation, and is left out too. So is a relation version of a relation the catalog doesn't
+declare, without a key for each entity column, or with a column problem of the same kinds.
 """
 
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Any
 
 from combupy import conf
 from combupy.catalog import Catalog
-from combupy.facts import AttributeVersion, Dataset, DesiredState, Fact
-from combupy.models import Code
+from combupy.facts import AttributeVersion, Dataset, DesiredState, Fact, RelationVersion
+from combupy.models import Attribute, Code
 from combupy.periods import InstantLike, Period, PeriodError, instant
 from combupy.rules import Violation
 from combupy.schema.tables import DATASET_KINDS
@@ -44,6 +47,12 @@ def normalize(
         if isinstance(fact, AttributeVersion):
             fact, problems = _typed(fact, catalog, time_zone)
             violations += [Violation(dataset.key, f"{fact.key}: {p}") for p in problems]
+            if problems:
+                continue
+        if isinstance(fact, RelationVersion):
+            subject = fact.subject
+            fact, problems = _typed_relation(fact, catalog, time_zone)
+            violations += [Violation(dataset.key, f"{subject}: {p}") for p in problems]
             if problems:
                 continue
         facts.append(fact)
@@ -79,19 +88,66 @@ def _typed(
     ]
     if missing:
         problems.append(f"its {code} version in {version.period} needs {', '.join(missing)}")
-    values = {}
-    for name, value in version.attributes.items():
+    values, value_problems = _values(version.attributes, declared, catalog, time_zone)
+    return dataclasses.replace(version, attributes=values), problems + value_problems
+
+
+def _typed_relation(
+    version: RelationVersion, catalog: Catalog, time_zone: str
+) -> tuple[RelationVersion, list[str]]:
+    """`version` with its entity columns in the relation's order and its other columns' values
+    in their Python types, and what is wrong with it."""
+    code = version.relation_code
+    relation = catalog.relations.get(code)
+    if relation is None:
+        return version, [f"there is no relation {code}"]
+    problems = [
+        f"{code} has no entity column {name}"
+        for name in version.entities
+        if name not in relation.entities
+    ]
+    problems += [
+        f"{code} has no column {name} besides its entity columns"
+        for name in version.columns
+        if name not in relation.columns
+    ]
+    missing = [name for name in relation.entities if name not in version.entities]
+    missing += [
+        name
+        for name, column in relation.columns.items()
+        if not column.null and name not in version.columns
+    ]
+    if missing:
+        problems.append(f"its version in {version.period} needs {', '.join(missing)}")
+    entities, entity_problems = _values(version.entities, relation.entities, catalog, time_zone)
+    columns, column_problems = _values(version.columns, relation.columns, catalog, time_zone)
+    ordered = {name: entities[name] for name in relation.entities if name in entities}
+    typed = dataclasses.replace(version, entities=ordered, columns=columns)
+    return typed, problems + entity_problems + column_problems
+
+
+def _values(
+    values: Mapping[str, object],
+    declared: Mapping[str, Attribute[Any]],
+    catalog: Catalog,
+    time_zone: str,
+) -> tuple[dict[str, Any], list[str]]:
+    """The `values` of the `declared` attributes or columns in their Python types, and what is
+    wrong with them. Values of undeclared names are left out."""
+    typed = {}
+    problems = []
+    for name, value in values.items():
         if name in declared:
             attribute = declared[name]
             try:
-                values[name] = attribute.to_python(value, time_zone)
+                typed[name] = attribute.to_python(value, time_zone)
             except ValueError as error:
                 problems.append(f"{name}: {error}")
                 continue
             if isinstance(attribute, Code) and not _known_code(attribute, value, catalog):
                 table = attribute.table_code
                 problems.append(f"{name}: the code table {table} has no code {value}")
-    return dataclasses.replace(version, attributes=values), problems
+    return typed, problems
 
 
 def _known_code(attribute: Code, code: object, catalog: Catalog) -> bool:

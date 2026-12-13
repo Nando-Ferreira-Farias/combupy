@@ -1,4 +1,5 @@
-"""The test project's catalog: Chile's administrative areas, and facilities (sites, machines).
+"""The test project's catalog: Chile's administrative areas, and facilities (sites, machines)
+with the supply relation between machines and sites.
 
 Machines have an attribute of every type.
 """
@@ -125,3 +126,14 @@ class MachineGroups(models.HierarchyRules):
     class Meta:
         hierarchy = SiteComposition
         rules = ((Site, MachineGroup), (MachineGroup, Machine))
+
+
+class Supply(models.Relation):
+    """A machine supplies a share of its output to a site, not necessarily its own."""
+
+    machine = models.Reference(Machine)
+    site = models.Reference(Site)
+    share = models.Numeric()
+
+    class Meta:
+        code = "supply"

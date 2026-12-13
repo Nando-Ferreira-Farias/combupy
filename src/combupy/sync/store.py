@@ -22,8 +22,15 @@ from combupy.sync.claims import ClaimTable
 from combupy.sync.edges import EdgeTable
 from combupy.sync.fact_table import FactTable, Ids
 from combupy.sync.plan import Close, Delete, Insert, Plan
+from combupy.sync.relations import RelationTable
 
-FACT_TABLES: list[type[FactTable[Any]]] = [ClaimTable, AttributeTable, EdgeTable, AliasTable]
+FACT_TABLES: list[type[FactTable[Any]]] = [
+    ClaimTable,
+    AttributeTable,
+    EdgeTable,
+    AliasTable,
+    RelationTable,
+]
 """Where each kind of fact is stored."""
 
 

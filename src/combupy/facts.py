@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
-from combupy.models import EntityTypeMeta, HierarchyMeta
+from combupy.models import EntityTypeMeta, HierarchyMeta, RelationMeta
 from combupy.periods import InstantLike, Period
 
 type DatasetKind = Literal["curated", "source", "derived"]
@@ -254,6 +254,62 @@ class Edge:
         return Edge(self.hierarchy_code, self.child, self.parent, start, end)
 
 
+@dataclass(frozen=True)
+class RelationVersion:
+    """A version of a relation between entities: one dataset's values for them over one validity
+    period.
+
+    `relation` is the relation, as its class or its code. `entities` holds the key of the entity in
+    each of its entity columns, and `columns` the values of its other columns, by name. The
+    entities identify the version: a dataset's versions of a relation between the same entities
+    never overlap. A column left out, or None, is null.
+
+    Before sync normalizes the version, `columns` may hold any value the column's type reads (see
+    `combupy.models.Attribute.to_python`). Afterwards they are of its Python type.
+    """
+
+    relation: RelationMeta | str
+    entities: Mapping[str, str] = field(default_factory=dict)
+    columns: Mapping[str, object] = field(default_factory=dict)
+    start: InstantLike | None = None
+    end: InstantLike | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("entities", "columns"):
+            stated = getattr(self, name).items()
+            object.__setattr__(self, name, {k: v for k, v in stated if v is not None})
+
+    def __hash__(self) -> int:
+        return hash((self.identity, self.values, self.start, self.end))
+
+    @property
+    def identity(self) -> tuple[object, ...]:
+        return (self.relation_code, *sorted(self.entities.items()))
+
+    @property
+    def subject(self) -> str:
+        entities = ", ".join(f"{name}={key}" for name, key in self.entities.items())
+        return f"{self.relation_code}({entities})"
+
+    @property
+    def values(self) -> tuple[tuple[str, object], ...]:
+        return tuple(sorted(self.columns.items()))
+
+    @property
+    def relation_code(self) -> str:
+        if isinstance(self.relation, str):
+            return self.relation
+        return str(self.relation._meta.code)
+
+    @property
+    def period(self) -> Period:
+        """The validity period, once normalized."""
+        return period(self.start, self.end)
+
+    def normalized(self, start: datetime | None, end: datetime | None) -> RelationVersion:
+        return RelationVersion(self.relation_code, self.entities, self.columns, start, end)
+
+
 def facts_of(kind: type[Fact]) -> Mapping[str, type[Fact]]:
     """The metadata of a `DesiredState` field that holds facts of the class `kind`."""
     return {"facts": kind}
@@ -268,6 +324,7 @@ class DesiredState:
     attributes: Sequence[AttributeVersion] = field(default=(), metadata=facts_of(AttributeVersion))
     edges: Sequence[Edge] = field(default=(), metadata=facts_of(Edge))
     aliases: Sequence[Alias] = field(default=(), metadata=facts_of(Alias))
+    relations: Sequence[RelationVersion] = field(default=(), metadata=facts_of(RelationVersion))
 
     def facts(self) -> list[Fact]:
         """Every fact the dataset states, kind by kind in the order of the fields."""

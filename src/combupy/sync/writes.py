@@ -21,7 +21,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from combupy.catalog import Catalog
-from combupy.facts import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge, Fact
+from combupy.facts import (
+    Alias,
+    AttributeVersion,
+    Claim,
+    Dataset,
+    DesiredState,
+    Edge,
+    Fact,
+    RelationVersion,
+)
 from combupy.models import EntityTypeMeta, HierarchyMeta
 from combupy.periods import InstantLike, PeriodError, instant
 from combupy.registry import current
@@ -132,7 +141,7 @@ class _Edit:
                 f" before the end of its claimed lifetime {lifetime}",
             )
             return
-        for fact in [fact for fact in self.facts if fact.subject == key]:
+        for fact in [fact for fact in self.facts if _about(fact, key)]:
             start = fact.period.start
             if start is not None and start >= at:
                 self.change([fact], [])
@@ -163,6 +172,13 @@ class _Edit:
             if version.attributes.get(name) != typed:
                 return False
         return True
+
+
+def _about(fact: Fact, key: str) -> bool:
+    """Whether `fact` is about the entity `key`: its subject, or one of a relation's entities."""
+    if isinstance(fact, RelationVersion):
+        return key in fact.entities.values()
+    return fact.subject == key
 
 
 def _in_force[F: Fact](versions: Sequence[F], at: datetime) -> F | None:
@@ -236,9 +252,10 @@ class Writer:
         """Retire the entity `key` at the instant `at`, as far as the dataset says.
 
         The dataset's claim of the entity ends at `at`, which must lie inside its lifetime and
-        after its start. So do its versions of facts about the entity (its attributes, its edges
-        and its aliases) in force then, and its later versions go. Other entities' edges under it
-        stay: a rule refuses them if they now outlive it.
+        after its start. So do its versions of facts about the entity (its attributes, its edges,
+        its aliases, and the relations that name it in any entity column) in force then, and its
+        later versions go. Other entities' edges under it stay: a rule refuses them if they now
+        outlive it.
         """
         return self._write_from(key, at, lambda edit, moment: edit.retire(key, moment))
 

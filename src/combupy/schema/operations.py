@@ -9,11 +9,16 @@ autogenerate plugin, and writes them as operations such as::
 Migration files are frozen once written, so these operations' names and arguments are permanent:
 add new ones, never change them. They take codes and names, never ids.
 
-To add a kind of catalog row (codes): add create, alter and drop operations like the entity type
-ones, and compare the rows in `compare_catalog`. Operations run in this order: the creates and
-changes of entity types, then of hierarchies, then of hierarchy rules (and codes); then the drops
-in the reverse order, so that a row goes before the rows it names. A downgrade runs them
-backwards.
+To add a kind of catalog row: add create, alter and drop operations like the entity type ones,
+and compare the rows in `compare_catalog`. Operations run in this order: the creates and changes
+of entity types, then of hierarchies, then of hierarchy rules, then of codes; then the drops in
+the reverse order, so that a row goes before the rows it names. A downgrade runs them backwards.
+
+Codes live in their code table, which the migration creates before it inserts them::
+
+    op.create_code("technology", "solar", name="Solar PV")
+
+A code table that leaves the catalog is dropped with its codes, so its codes get no operations.
 
 The plugin also compares the exclusion constraints of existing tables (`compare_exclusions`),
 which Alembic's autogenerate sees only in the tables it creates.
@@ -202,6 +207,7 @@ def compare_catalog(
         _entity_type_ops(context.connection, catalog),
         _hierarchy_ops(context.connection, catalog),
         _hierarchy_rule_ops(context.connection, catalog),
+        _code_ops(context.connection, catalog),
     ]
     for creates, _ in kinds:
         upgrade_ops.ops.extend(creates)
@@ -543,6 +549,144 @@ def _hierarchy_rule_ops(connection: sa.Connection, catalog: Catalog) -> Changes:
         DropHierarchyRuleOp(row) for row in existing if row not in wanted
     ]
     return creates, drops
+
+
+@dataclass(frozen=True)
+class CodeRow:
+    """A code's row in its code table."""
+
+    table: str
+    code: str
+    name: str
+
+    def arguments(self) -> str:
+        return f"{self.table!r}, {self.code!r}, name={self.name!r}"
+
+    def __str__(self) -> str:
+        return f"{self.table}: {self.code}"
+
+
+def _code_table(table: str) -> sa.TableClause:
+    return sa.table(
+        table, sa.column("id", sa.Integer), sa.column("code", sa.Text), sa.column("name", sa.Text)
+    )
+
+
+@Operations.register_operation("create_code")
+class CreateCodeOp(MigrateOperation):
+    """Add a code to a code table."""
+
+    def __init__(self, row: CodeRow) -> None:
+        self.row = row
+
+    @classmethod
+    def create_code(cls, operations: Operations, table: str, code: str, *, name: str) -> None:
+        operations.invoke(cls(CodeRow(table, code, name)))
+
+    def reverse(self) -> DropCodeOp:
+        return DropCodeOp(self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("add code", str(self.row))
+
+
+@Operations.register_operation("alter_code")
+class AlterCodeOp(MigrateOperation):
+    """Change the name of a code."""
+
+    def __init__(self, row: CodeRow, existing: CodeRow | None = None) -> None:
+        self.row = row
+        self.existing = existing
+
+    @classmethod
+    def alter_code(cls, operations: Operations, table: str, code: str, *, name: str) -> None:
+        operations.invoke(cls(CodeRow(table, code, name)))
+
+    def reverse(self) -> AlterCodeOp:
+        assert self.existing is not None
+        return AlterCodeOp(self.existing, self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("change code", str(self.row))
+
+
+@Operations.register_operation("drop_code")
+class DropCodeOp(MigrateOperation):
+    """Remove a code from a code table."""
+
+    def __init__(self, row: CodeRow) -> None:
+        self.row = row
+
+    @classmethod
+    def drop_code(cls, operations: Operations, table: str, code: str) -> None:
+        operations.invoke(cls(CodeRow(table, code, code)))
+
+    def reverse(self) -> CreateCodeOp:
+        return CreateCodeOp(self.row)
+
+    def to_diff_tuple(self) -> tuple[Any, ...]:
+        return ("remove code", str(self.row))
+
+
+@Operations.implementation_for(CreateCodeOp)
+def _create_code(operations: Operations, operation: CreateCodeOp) -> None:
+    row = operation.row
+    operations.execute(sa.insert(_code_table(row.table)).values(code=row.code, name=row.name))
+
+
+@Operations.implementation_for(AlterCodeOp)
+def _alter_code(operations: Operations, operation: AlterCodeOp) -> None:
+    row = operation.row
+    codes = _code_table(row.table)
+    operations.execute(sa.update(codes).where(codes.c.code == row.code).values(name=row.name))
+
+
+@Operations.implementation_for(DropCodeOp)
+def _drop_code(operations: Operations, operation: DropCodeOp) -> None:
+    codes = _code_table(operation.row.table)
+    operations.execute(sa.delete(codes).where(codes.c.code == operation.row.code))
+
+
+@renderers.dispatch_for(CreateCodeOp)
+def _render_create_code(context: AutogenContext, operation: CreateCodeOp) -> str:
+    return f"op.create_code({operation.row.arguments()})"
+
+
+@renderers.dispatch_for(AlterCodeOp)
+def _render_alter_code(context: AutogenContext, operation: AlterCodeOp) -> str:
+    return f"op.alter_code({operation.row.arguments()})"
+
+
+@renderers.dispatch_for(DropCodeOp)
+def _render_drop_code(context: AutogenContext, operation: DropCodeOp) -> str:
+    return f"op.drop_code({operation.row.table!r}, {operation.row.code!r})"
+
+
+def _code_ops(connection: sa.Connection, catalog: Catalog) -> Changes:
+    inspector = sa.inspect(connection)
+    existing: dict[tuple[str, str], CodeRow] = {}
+    for table in catalog.code_tables:
+        if inspector.has_table(table):
+            codes = _code_table(table)
+            query = sa.select(codes.c.code, codes.c.name).order_by(codes.c.id)
+            existing |= {(table, c): CodeRow(table, c, n) for c, n in connection.execute(query)}
+    wanted = {
+        (info.code, code): CodeRow(info.code, code, name)
+        for info in catalog.code_tables.values()
+        for code, name in info.codes.items()
+    }
+    creates: list[MigrateOperation] = [
+        CreateCodeOp(row) for key, row in wanted.items() if key not in existing
+    ]
+    alters: list[MigrateOperation] = [
+        AlterCodeOp(row, existing[key])
+        for key, row in wanted.items()
+        if key in existing and existing[key] != row
+    ]
+    drops: list[MigrateOperation] = [
+        DropCodeOp(row) for key, row in existing.items() if key not in wanted
+    ]
+    return creates + alters, drops
 
 
 type Exclusion = tuple[str, tuple[tuple[str, str], ...]]

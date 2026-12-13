@@ -8,7 +8,8 @@ code.
 
 An attribute version's values become the Python types of the catalog's attributes, read in the
 same time zone. A version of attributes the catalog doesn't declare, without a value its type
-requires, or with a value its type can't read is a violation, and is left out too.
+requires, with a value its type can't read, or with a code that its code table lacks is a
+violation, and is left out too.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from datetime import datetime
 from combupy import conf
 from combupy.catalog import Catalog
 from combupy.facts import AttributeVersion, Dataset, DesiredState, Fact
+from combupy.models import Code
 from combupy.periods import InstantLike, Period, PeriodError, instant
 from combupy.rules import Violation
 from combupy.schema.tables import DATASET_KINDS
@@ -80,11 +82,20 @@ def _typed(
     values = {}
     for name, value in version.attributes.items():
         if name in declared:
+            attribute = declared[name]
             try:
-                values[name] = declared[name].to_python(value, time_zone)
+                values[name] = attribute.to_python(value, time_zone)
             except ValueError as error:
                 problems.append(f"{name}: {error}")
+                continue
+            if isinstance(attribute, Code) and not _known_code(attribute, value, catalog):
+                table = attribute.table_code
+                problems.append(f"{name}: the code table {table} has no code {value}")
     return dataclasses.replace(version, attributes=values), problems
+
+
+def _known_code(attribute: Code, code: object, catalog: Catalog) -> bool:
+    return code in catalog.code_tables[attribute.table_code].codes
 
 
 def _problems(dataset: Dataset) -> list[str]:

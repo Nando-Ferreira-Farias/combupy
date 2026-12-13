@@ -7,8 +7,11 @@ works from: the schema, the rules, sync and the reads.
 Hierarchies hold their rules, both those their own class declares and those that
 `HierarchyRules` classes add. `Catalog.allows` tells whether a hierarchy's rules allow an edge.
 
-To add a kind of declaration (attributes, relations, code tables): read it in `load_catalog`,
-check it in `_Checker`, and give `Catalog` a lookup for it.
+Code tables hold their codes. `Code` and `Reference` attributes name a code table or an entity
+type of the catalog.
+
+To add a kind of declaration (relations): read it in `load_catalog`, check it in `_Checker`, and
+give `Catalog` a lookup for it.
 """
 
 from __future__ import annotations
@@ -21,11 +24,15 @@ from typing import Any
 
 from combupy.models import (
     Attribute,
+    Code,
+    CodeTable,
+    CodeTableMeta,
     EntityTypeMeta,
     Hierarchy,
     HierarchyMeta,
     HierarchyRules,
     HierarchyRulesMeta,
+    Reference,
     is_declaration,
 )
 
@@ -62,7 +69,7 @@ CORE_TABLES = frozenset(
     }
 )
 """The tables of the registry schema that combupy makes itself (see `combupy.schema.tables`),
-which an attribute table can't be named after."""
+which an attribute table or a code table can't be named after."""
 
 
 class CatalogError(Exception):
@@ -115,16 +122,33 @@ class HierarchyInfo:
     """The class that declares it."""
 
 
+@dataclass(frozen=True)
+class CodeTableInfo:
+    """A code table, as the catalog holds it."""
+
+    code: str
+    """The code table's code, which is its table's name."""
+    codes: Mapping[str, str]
+    """The name of each code, by code, in the order they are declared."""
+    declaration: CodeTableMeta
+    """The class that declares it."""
+
+
 class Catalog:
     """A project's checked catalog."""
 
     def __init__(
-        self, entity_types: Iterable[EntityTypeInfo], hierarchies: Iterable[HierarchyInfo] = ()
+        self,
+        entity_types: Iterable[EntityTypeInfo],
+        hierarchies: Iterable[HierarchyInfo] = (),
+        code_tables: Iterable[CodeTableInfo] = (),
     ) -> None:
         self.entity_types: Mapping[str, EntityTypeInfo] = {t.code: t for t in entity_types}
         """The entity types by code, each after its parent type."""
         self.hierarchies: Mapping[str, HierarchyInfo] = {h.code: h for h in hierarchies}
         """The hierarchies by code."""
+        self.code_tables: Mapping[str, CodeTableInfo] = {c.code: c for c in code_tables}
+        """The code tables by code."""
 
     def lineage(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type above it, nearest first."""
@@ -181,7 +205,11 @@ def load_catalog(modules: Iterable[ModuleType]) -> Catalog:
         _declarations(scope, HierarchyRulesMeta, lambda cls: cls is not HierarchyRules),
         key=lambda cls: cls._meta.order,
     )
-    return _Checker(scope, declarations, hierarchies, extensions).check()
+    code_tables = sorted(
+        _declarations(scope, CodeTableMeta, lambda cls: cls is not CodeTable),
+        key=lambda cls: cls._meta.order,
+    )
+    return _Checker(scope, declarations, hierarchies, extensions, code_tables).check()
 
 
 def _declarations[M: type](
@@ -220,21 +248,25 @@ class _Checker:
         declarations: list[EntityTypeMeta],
         hierarchies: Sequence[HierarchyMeta] = (),
         extensions: Sequence[HierarchyRulesMeta] = (),
+        code_tables: Sequence[CodeTableMeta] = (),
     ) -> None:
         self.scope = scope
         self.declarations = declarations
         self.hierarchies = hierarchies
         self.extensions = extensions
         """The declarations of more rules for a hierarchy."""
+        self.code_tables = code_tables
         self.problems: list[str] = []
 
     def check(self) -> Catalog:
         entity_types = self._entity_types()
         self._check_attributes(entity_types)
         hierarchies = self._hierarchies({info.code for info in entity_types})
+        code_tables = self._code_tables(entity_types)
+        self._check_references(entity_types, code_tables)
         if self.problems:
             raise CatalogError(self.problems)
-        return Catalog(entity_types, hierarchies)
+        return Catalog(entity_types, hierarchies, code_tables)
 
     def _entity_types(self) -> list[EntityTypeInfo]:
         by_code: dict[str, list[EntityTypeMeta]] = {}
@@ -283,7 +315,9 @@ class _Checker:
             while ancestor is not None and ancestor.code != info.code:
                 above |= {name: ancestor.code for name in ancestor.attributes if name not in above}
                 ancestor = by_code.get(ancestor.parent or "")
-            for name in info.attributes:
+            columns: dict[str, str] = {}
+            for name, attribute in info.attributes.items():
+                column = attribute.column
                 if name in above:
                     self.problems.append(
                         f"{where}.{name}: {above[name]}, a type above {info.code}, already has an"
@@ -299,6 +333,16 @@ class _Checker:
                         f"{where}.{name}: an attribute's name can't contain __, which reads"
                         " filters apart"
                     )
+                elif column in RESERVED_NAMES:
+                    self.problems.append(
+                        f"{where}.{name}: its column would be {column}, which combupy uses itself"
+                    )
+                elif column in columns:
+                    self.problems.append(
+                        f"{where}.{name}: its column would be {column}, which is"
+                        f" {columns[column]}'s column"
+                    )
+                columns.setdefault(column, name)
 
     def _parent(self, cls: EntityTypeMeta) -> str | None:
         parents = cls._meta.parents
@@ -422,6 +466,109 @@ class _Checker:
         if isinstance(ref, EntityTypeMeta):
             return ref in self.declarations
         return ref in type_codes
+
+    def _code_tables(self, entity_types: list[EntityTypeInfo]) -> list[CodeTableInfo]:
+        """The code tables declared with a code, each code once, with their codes."""
+        attribute_tables = {info.code for info in entity_types if info.attributes}
+        code_tables = []
+        for cls in self.code_tables:
+            code, where = cls._meta.code, _qualified(cls)
+            if code is None:
+                self.problems.append(f"{where}: its Meta has no code")
+                continue
+            namesakes = [c for c in self.code_tables if c._meta.code == code]
+            if namesakes[0] is not cls:
+                continue
+            if len(namesakes) > 1:
+                times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
+                self.problems.append(
+                    f"the code table code {code} is declared {times}:"
+                    f" {_join([_qualified(c) for c in namesakes])}"
+                )
+            if code in CORE_TABLES:
+                self.problems.append(
+                    f"{where}: its codes would go in a table named {code}, one of combupy's own"
+                    " tables"
+                )
+            elif code in attribute_tables:
+                self.problems.append(
+                    f"{where}: its codes would go in a table named {code}, which holds the"
+                    f" attributes of the entity type {code}"
+                )
+            code_tables.append(CodeTableInfo(code, self._codes(cls), cls))
+        return code_tables
+
+    def _codes(self, cls: CodeTableMeta) -> dict[str, str]:
+        """The names of the codes `cls` declares, by code."""
+        declared, where = cls._meta.codes, _qualified(cls)
+        if isinstance(declared, Mapping):
+            pairs = list(declared.items())
+        elif isinstance(declared, list | tuple):
+            pairs = list(declared)
+        else:
+            self.problems.append(
+                f"{where}: its codes are (code, name) pairs or a mapping of names by code,"
+                f" not {declared!r}"
+            )
+            return {}
+        codes: dict[str, str] = {}
+        repeated: set[str] = set()
+        for pair in pairs:
+            if not (
+                isinstance(pair, list | tuple)
+                and len(pair) == 2
+                and all(isinstance(part, str) for part in pair)
+            ):
+                self.problems.append(
+                    f"{where}: a code is a (code, name) pair of strings, not {pair!r}"
+                )
+                continue
+            code, name = pair
+            if code in codes:
+                if code not in repeated:
+                    self.problems.append(f"{where}: the code {code} is declared more than once")
+                repeated.add(code)
+                continue
+            codes[code] = name
+        return codes
+
+    def _check_references(
+        self, entity_types: list[EntityTypeInfo], code_tables: list[CodeTableInfo]
+    ) -> None:
+        """Check that each `Code` attribute names a code table of the catalog, and each
+        `Reference` attribute an entity type."""
+        table_codes = {info.code for info in code_tables}
+        type_codes = {info.code for info in entity_types}
+        for info in entity_types:
+            for name, attribute in info.attributes.items():
+                where = f"{_qualified(info.declaration)}.{name}"
+                if isinstance(attribute, Code):
+                    self._check_named(
+                        where, "code table", attribute.table, self.code_tables, table_codes
+                    )
+                elif isinstance(attribute, Reference):
+                    self._check_named(
+                        where, "entity type", attribute.to, self.declarations, type_codes
+                    )
+
+    def _check_named(
+        self,
+        where: str,
+        kind: str,
+        ref: CodeTableMeta | EntityTypeMeta | str,
+        declared: Sequence[type],
+        codes: set[str],
+    ) -> None:
+        """Check that `ref`, a declaration of `kind` as its class or its code, is in the
+        catalog."""
+        if isinstance(ref, str):
+            if ref not in codes:
+                self.problems.append(f"{where}: there is no {kind} {ref} in the catalog")
+        elif ref not in declared:
+            self.problems.append(
+                f"{where}: its {kind} {ref._meta.code} is not in the catalog"
+                f" ({ref.__module__}, which declares it, is not in MODELS)"
+            )
 
 
 def _code(ref: object) -> str:

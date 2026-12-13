@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from combupy.cli import main
+from combupy.data_contract import dataset_folders
 from tests.support import Project
 from tests.test_data_contract import Folder
 
@@ -146,6 +147,22 @@ def test_with_no_folder_validate_checks_every_dataset_folder_in_the_data_folder(
         " another dataset must claim it",
         "data/test.sample: 35 facts, 0 errors, 1 warning",
     ]
+
+
+def test_dataset_folders_are_the_folders_holding_a_dataset_file_at_any_depth(
+    tmp_path: Path,
+) -> None:
+    for folder in ("b.second", "a.first", "chile/c.third", ".hidden/d.fourth"):
+        Folder(tmp_path / folder).write("_dataset.tsv", "field|value")
+    (tmp_path / "no.dataset" / "entity").mkdir(parents=True)
+
+    assert dataset_folders(tmp_path) == [
+        tmp_path / "a.first",
+        tmp_path / "b.second",
+        tmp_path / "chile" / "c.third",
+    ]
+    assert dataset_folders(tmp_path / "a.first") == [tmp_path / "a.first"]
+    assert dataset_folders(tmp_path / "missing") == []
 
 
 @pytest.mark.usefixtures("demo")

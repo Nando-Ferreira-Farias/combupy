@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import pytest
 
-from combupy.sync import AttributeVersion, Claim, Dataset, DesiredState, sync
-from tests.testproject.models import Machine, Site
+from combupy.sync import AttributeVersion, Claim, Dataset, DesiredState, RuleViolationError, sync
+from tests.testproject.models import Commune, Machine, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
+OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
 
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
 M1 = Claim("cl.machine.m1", Machine, "Machine 1", start="2015-03-01")
@@ -62,3 +63,58 @@ def test_an_attribute_referencing_entities_of_its_type_or_a_subtype_reads_back_t
         ("cl.machine.m2", "cl.machine.m1"),
     ]
     assert sync(desired).entries == ()
+
+
+def test_a_reference_may_name_an_entity_that_only_another_dataset_claims() -> None:
+    sync(DesiredState(OTHER, claims=[SITE_S]))
+    sync(DesiredState(SAMPLE, claims=[M1], attributes=[machine(backs_up="cl.site.s")]))
+
+    [m1] = Machine.objects.as_of("2020-01-01")
+
+    assert m1.backs_up == "cl.site.s"
+    assert violations(DesiredState(OTHER)) == [
+        "test.sample: cl.machine.m1: backs_up references cl.site.s, which no dataset claims"
+    ]
+
+
+def violations(desired: DesiredState) -> list[str]:
+    """The violations that syncing `desired` reports."""
+    with pytest.raises(RuleViolationError) as error:
+        sync(desired)
+    return [str(violation) for violation in error.value.violations]
+
+
+def test_a_reference_to_an_entity_of_the_wrong_type_names_the_column_types_and_key() -> None:
+    chillan = Claim("cl.commune.chillan", Commune, "Chillán")
+    desired = DesiredState(
+        SAMPLE, claims=[M1, chillan], attributes=[machine(backs_up="cl.commune.chillan")]
+    )
+
+    assert violations(desired) == [
+        "test.sample: cl.machine.m1: backs_up must be a facility, but cl.commune.chillan is"
+        " a commune"
+    ]
+    assert list(Machine.objects.all()) == []
+
+
+def test_a_reference_to_an_unclaimed_key_or_outside_the_entitys_lifetime_is_a_violation() -> None:
+    site_s_from_2016 = Claim("cl.site.s", Site, "Site S", start="2016-01-01")
+    desired = DesiredState(
+        SAMPLE,
+        claims=[M1, M2, site_s_from_2016],
+        attributes=[
+            machine(backs_up="cl.site.s"),
+            AttributeVersion(
+                "cl.machine.m2",
+                Machine,
+                {"status": "reserve", "backs_up": "cl.site.x"},
+                start="2015-03-01",
+            ),
+        ],
+    )
+
+    assert violations(desired) == [
+        "test.sample: cl.machine.m1: backs_up references cl.site.s in [2015-03-01T03:00:00+00:00,"
+        " ∞), outside its lifetime [2016-01-01T03:00:00+00:00, ∞)",
+        "test.sample: cl.machine.m2: backs_up references cl.site.x, which no dataset claims",
+    ]

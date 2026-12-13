@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ruff and mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy --strict
+
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    # GitHub's Ubuntu runners come with Docker, which the integration tests use through
+    # testcontainers.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: docker info
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  wheel:
+    name: wheel smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: scripts/wheel-smoke-test.sh
+
+  docs:
+    name: docs build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The newest Sphinx needs Python 3.13. The tests build the docs on every Python.
+          python-version: "3.13"
+      - run: uv sync --locked
+      - name: Build the dev docs, with warnings as errors
+        run: uv run sphinx-build --fail-on-warning --builder=html docs docs/_build/html
+        env:
+          DOCS_VERSION: dev
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-html
+          path: docs/_build/html
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-docs:
+    name: publish the dev docs
+    # Pushing to the gh-pages branch works whether or not GitHub Pages serves it yet.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, wheel, docs]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      docs-version: dev
+      artifact: docs-html

@@ -1,0 +1,6 @@
+field	value
+key	test.other
+kind	source
+priority	100
+timezone	America/Santiago
+description	A second source, which disagrees with test.sample about site S.

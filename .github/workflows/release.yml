@@ -1,0 +1,129 @@
+name: Release
+
+# Pushing a version tag vX.Y.Z releases combupy X.Y.Z, with no stored tokens:
+#
+# 1. `build` checks that the tag names the version in pyproject.toml, and builds the sdist and the
+#    wheel.
+# 2. `testpypi` publishes them to TestPyPI, then `pypi` to PyPI, through Trusted Publishing. Each
+#    job runs in the GitHub environment of its name, which its Trusted Publisher names, together
+#    with this workflow's file name, release.yml. Trusted Publishing doesn't work from a reusable
+#    workflow, so these jobs stay here.
+# 3. `docs` builds the docs as the X.Y docs version. Once PyPI has the release, `publish-docs`
+#    puts them in X.Y/ on the gh-pages branch, refreshes stable/ and lists X.Y in the switcher.
+#
+# To release, set `version` in pyproject.toml to X.Y.Z on main, then tag that commit vX.Y.Z once
+# CI passes on it, and push the tag.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build the sdist and the wheel
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      docs-version: ${{ steps.version.outputs.docs-version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Check that the tag names the version in pyproject.toml
+        id: version
+        run: |
+          version="$(uv version --short)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't name combupy's version, $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # A release's docs version is its feature release: 0.1 for 0.1.0 and 0.1.1.
+          echo "docs-version=${version%.*}" >> "$GITHUB_OUTPUT"
+      - run: uv build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  testpypi:
+    name: publish to TestPyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/combupy/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write # Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # A release run again after a later job failed finds its files on TestPyPI already.
+          skip-existing: true
+
+  pypi:
+    name: publish to PyPI
+    needs: [build, testpypi]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/combupy/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write # Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  docs:
+    name: build the ${{ needs.build.outputs.docs-version }} docs
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The newest Sphinx needs Python 3.13, as in CI.
+          python-version: "3.13"
+      - run: uv sync --locked
+      - name: Build the docs, with warnings as errors
+        run: uv run sphinx-build --fail-on-warning --builder=html docs docs/_build/html
+        env:
+          DOCS_VERSION: ${{ needs.build.outputs.docs-version }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-html
+          path: docs/_build/html
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-docs:
+    name: publish the docs
+    needs: [build, docs, pypi]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      docs-version: ${{ needs.build.outputs.docs-version }}
+      artifact: docs-html

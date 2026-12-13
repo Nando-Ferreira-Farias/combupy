@@ -1,0 +1,22 @@
+"""Settings of the {{ project_name }} combupy project.
+
+`COMBUPY_<NAME>` environment variables override the settings here. Keep secrets out of this
+file: give the URL of the PostgreSQL database that holds the registry in COMBUPY_DATABASE_URL,
+e.g. `postgresql://user:password@localhost/{{ project_name }}`.
+"""
+
+# The time zone in which plain dates in datasets mean local days.
+TIME_ZONE = "UTC"
+
+# The modules that declare the catalog.
+MODELS = ["{{ project_name }}.models"]
+
+# The folder of the dataset folders, and the folder of the migrations, from the project's root.
+DATA_DIR = "data"
+MIGRATIONS_DIR = "migrations"
+
+# The PostgreSQL schema that holds the registry.
+REGISTRY_SCHEMA = "registry"
+
+# The modules of the project's own combupy commands.
+COMMANDS: list[str] = []

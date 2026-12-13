@@ -1,0 +1,48 @@
+name: Publish docs
+
+# Publishes one docs version's HTML build into its folder on the gh-pages branch, which GitHub
+# Pages serves, and brings stable/, the site's switcher.json and its root in line (see
+# scripts/publish_docs.py). CI calls it for `dev` on pushes to main, and the release workflow for
+# a release's feature release, such as `0.1`, on version tags. The caller builds the HTML with
+# DOCS_VERSION set to the same docs version and uploads it as an artifact of the run, and grants
+# `contents: write`.
+
+on:
+  workflow_call:
+    inputs:
+      docs-version:
+        description: The site folder to publish into, dev or a feature release such as 0.1.
+        type: string
+        required: true
+      artifact:
+        description: The artifact of this run that holds the HTML build of that docs version.
+        type: string
+        required: true
+
+jobs:
+  publish:
+    name: publish ${{ inputs.docs-version }} to gh-pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/build
+      - name: Push the build to the gh-pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCS_VERSION: ${{ inputs.docs-version }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: >-
+          scripts/push-docs.sh
+          "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          "$RUNNER_TEMP/build"
+          "$DOCS_VERSION"

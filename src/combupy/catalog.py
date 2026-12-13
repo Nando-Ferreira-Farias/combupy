@@ -10,8 +10,11 @@ Hierarchies hold their rules, both those their own class declares and those that
 Code tables hold their codes. `Code` and `Reference` attributes name a code table or an entity
 type of the catalog.
 
-To add a kind of declaration (relations): read it in `load_catalog`, check it in `_Checker`, and
-give `Catalog` a lookup for it.
+Relations hold their columns: the `Reference` columns are the entity columns, which identify a
+version, and the others are typed like attributes.
+
+To add a kind of declaration: read it in `load_catalog`, check it in `_Checker`, and give
+`Catalog` a lookup for it.
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ from combupy.models import (
     HierarchyRules,
     HierarchyRulesMeta,
     Reference,
+    Relation,
+    RelationMeta,
     is_declaration,
 )
 
@@ -69,7 +74,10 @@ CORE_TABLES = frozenset(
     }
 )
 """The tables of the registry schema that combupy makes itself (see `combupy.schema.tables`),
-which an attribute table or a code table can't be named after."""
+which an attribute table, a code table or a relation table can't be named after."""
+
+RESERVED_RELATION_NAMES = frozenset({"dataset", "period", "objects", "Meta", "dataset_id", "valid"})
+"""Names a relation's column can't have: a version's own, and its relation table's columns."""
 
 
 class CatalogError(Exception):
@@ -134,6 +142,21 @@ class CodeTableInfo:
     """The class that declares it."""
 
 
+@dataclass(frozen=True)
+class RelationInfo:
+    """A relation, as the catalog holds it."""
+
+    code: str
+    """The relation's code, which is its table's name."""
+    entities: Mapping[str, Reference]
+    """Its entity columns by name, in their order: the entity types they require. A version's
+    entities identify it."""
+    columns: Mapping[str, Attribute[Any]]
+    """Its other columns by name, in their order."""
+    declaration: RelationMeta
+    """The class that declares it."""
+
+
 class Catalog:
     """A project's checked catalog."""
 
@@ -142,6 +165,7 @@ class Catalog:
         entity_types: Iterable[EntityTypeInfo],
         hierarchies: Iterable[HierarchyInfo] = (),
         code_tables: Iterable[CodeTableInfo] = (),
+        relations: Iterable[RelationInfo] = (),
     ) -> None:
         self.entity_types: Mapping[str, EntityTypeInfo] = {t.code: t for t in entity_types}
         """The entity types by code, each after its parent type."""
@@ -149,6 +173,8 @@ class Catalog:
         """The hierarchies by code."""
         self.code_tables: Mapping[str, CodeTableInfo] = {c.code: c for c in code_tables}
         """The code tables by code."""
+        self.relations: Mapping[str, RelationInfo] = {r.code: r for r in relations}
+        """The relations by code."""
 
     def lineage(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type above it, nearest first."""
@@ -209,7 +235,11 @@ def load_catalog(modules: Iterable[ModuleType]) -> Catalog:
         _declarations(scope, CodeTableMeta, lambda cls: cls is not CodeTable),
         key=lambda cls: cls._meta.order,
     )
-    return _Checker(scope, declarations, hierarchies, extensions, code_tables).check()
+    relations = sorted(
+        _declarations(scope, RelationMeta, lambda cls: cls is not Relation),
+        key=lambda cls: cls._meta.order,
+    )
+    return _Checker(scope, declarations, hierarchies, extensions, code_tables, relations).check()
 
 
 def _declarations[M: type](
@@ -249,6 +279,7 @@ class _Checker:
         hierarchies: Sequence[HierarchyMeta] = (),
         extensions: Sequence[HierarchyRulesMeta] = (),
         code_tables: Sequence[CodeTableMeta] = (),
+        relations: Sequence[RelationMeta] = (),
     ) -> None:
         self.scope = scope
         self.declarations = declarations
@@ -256,6 +287,7 @@ class _Checker:
         self.extensions = extensions
         """The declarations of more rules for a hierarchy."""
         self.code_tables = code_tables
+        self.relations = relations
         self.problems: list[str] = []
 
     def check(self) -> Catalog:
@@ -264,9 +296,10 @@ class _Checker:
         hierarchies = self._hierarchies({info.code for info in entity_types})
         code_tables = self._code_tables(entity_types)
         self._check_references(entity_types, code_tables)
+        relations = self._relations(entity_types, code_tables)
         if self.problems:
             raise CatalogError(self.problems)
-        return Catalog(entity_types, hierarchies, code_tables)
+        return Catalog(entity_types, hierarchies, code_tables, relations)
 
     def _entity_types(self) -> list[EntityTypeInfo]:
         by_code: dict[str, list[EntityTypeMeta]] = {}
@@ -550,6 +583,100 @@ class _Checker:
                     self._check_named(
                         where, "entity type", attribute.to, self.declarations, type_codes
                     )
+
+    def _relations(
+        self, entity_types: list[EntityTypeInfo], code_tables: list[CodeTableInfo]
+    ) -> list[RelationInfo]:
+        """The relations declared with a code, each code once, with their columns."""
+        tables = {
+            info.code: f"the attributes of the entity type {info.code}"
+            for info in entity_types
+            if info.attributes
+        }
+        tables |= {info.code: f"the codes of the code table {info.code}" for info in code_tables}
+        relations = []
+        for cls in self.relations:
+            code, where = cls._meta.code, _qualified(cls)
+            if code is None:
+                self.problems.append(f"{where}: its Meta has no code")
+                continue
+            namesakes = [c for c in self.relations if c._meta.code == code]
+            if namesakes[0] is not cls:
+                continue
+            if len(namesakes) > 1:
+                times = "twice" if len(namesakes) == 2 else f"{len(namesakes)} times"
+                self.problems.append(
+                    f"the relation code {code} is declared {times}:"
+                    f" {_join([_qualified(c) for c in namesakes])}"
+                )
+            if code in CORE_TABLES:
+                self.problems.append(
+                    f"{where}: its versions would go in a table named {code}, one of combupy's own"
+                    " tables"
+                )
+            elif code in tables:
+                self.problems.append(
+                    f"{where}: its versions would go in a table named {code}, which holds"
+                    f" {tables[code]}"
+                )
+            relations.append(self._relation(cls, code, entity_types, code_tables))
+        return relations
+
+    def _relation(
+        self,
+        cls: RelationMeta,
+        code: str,
+        entity_types: list[EntityTypeInfo],
+        code_tables: list[CodeTableInfo],
+    ) -> RelationInfo:
+        where = _qualified(cls)
+        columns = {column.name: column for column in cls._meta.columns}
+        entities = {
+            name: column for name, column in columns.items() if isinstance(column, Reference)
+        }
+        if not entities:
+            self.problems.append(
+                f"{where}: a relation links entities, so it needs an entity column (a Reference)"
+            )
+        for name, entity in entities.items():
+            if entity.null:
+                self.problems.append(
+                    f"{where}.{name}: an entity column identifies a version, so it can't be null"
+                )
+        self._check_relation_columns(where, columns)
+        type_codes = {info.code for info in entity_types}
+        table_codes = {info.code for info in code_tables}
+        for name, column in columns.items():
+            if isinstance(column, Code):
+                self._check_named(
+                    f"{where}.{name}", "code table", column.table, self.code_tables, table_codes
+                )
+            elif isinstance(column, Reference):
+                self._check_named(
+                    f"{where}.{name}", "entity type", column.to, self.declarations, type_codes
+                )
+        others = {name: column for name, column in columns.items() if name not in entities}
+        return RelationInfo(code, entities, others, cls)
+
+    def _check_relation_columns(self, where: str, columns: Mapping[str, Attribute[Any]]) -> None:
+        names: dict[str, str] = {}
+        for name, column in columns.items():
+            if name in RESERVED_RELATION_NAMES:
+                self.problems.append(
+                    f"{where}.{name}: combupy uses the name {name} itself, so a relation's column"
+                    " can't have it"
+                )
+            elif column.column in RESERVED_RELATION_NAMES:
+                self.problems.append(
+                    f"{where}.{name}: its column would be {column.column}, which combupy uses"
+                    " itself"
+                )
+            elif column.column in names:
+                self.problems.append(
+                    f"{where}.{name}: its column would be {column.column}, which is"
+                    f" {names[column.column]}'s column"
+                )
+            names.setdefault(column.column, name)
 
     def _check_named(
         self,

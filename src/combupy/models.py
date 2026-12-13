@@ -69,6 +69,21 @@ that another module declares::
 
 Entity types and hierarchies in rules may be given as their classes or their codes.
 `GeoAdmin.objects` reads the hierarchy's edges and trees (see `combupy.hierarchies`).
+
+A relation is a subclass of `Relation`: a link between several entities that a hierarchy can't
+hold, such as a line's two ends or an ownership share. Its `Reference` columns are its entity
+columns, each with a required entity type; its other columns are typed like attributes::
+
+    class Supply(models.Relation):
+        machine = models.Reference(Machine)
+        site = models.Reference(Site)
+        share = models.Numeric()
+
+        class Meta:
+            code = "supply"
+
+A dataset's versions of a relation between the same entities never overlap. `Supply.objects`
+reads every dataset's rows (see `combupy.relations`).
 """
 
 from __future__ import annotations
@@ -86,6 +101,7 @@ if TYPE_CHECKING:
     from combupy.hierarchies import HierarchyManager
     from combupy.periods import Period
     from combupy.query import Manager
+    from combupy.relations import RelationManager
 
 _creation_order = itertools.count()
 
@@ -530,3 +546,74 @@ class CodeTable(metaclass=CodeTableMeta):
 
 type CodeTableRef = CodeTableMeta | str
 """A code table, as its class or its code."""
+
+
+@dataclass(frozen=True)
+class RelationOptions:
+    """A relation's declaration as its class states it, unchecked."""
+
+    code: str | None
+    columns: tuple[Attribute[Any], ...]
+    """The columns the class body declares, in their order: `Reference` columns are its entity
+    columns."""
+    order: int
+
+
+class RelationMeta(type):
+    """Reads a relation's `Meta` and columns when its class is created."""
+
+    _meta: RelationOptions
+
+    def __new__(
+        mcs, name: str, bases: tuple[type, ...], namespace: dict[str, Any], **kwargs: Any
+    ) -> RelationMeta:
+        cls = super().__new__(mcs, name, bases, namespace, **kwargs)
+        meta = namespace.get("Meta")
+        cls._meta = RelationOptions(
+            code=getattr(meta, "code", None),
+            columns=tuple(value for value in namespace.values() if isinstance(value, Attribute)),
+            order=next(_creation_order),
+        )
+        return cls
+
+
+class RelationManagerDescriptor:
+    """Gives each relation class its manager, `<Relation>.objects`."""
+
+    def __get__[R: Relation](self, instance: R | None, owner: type[R]) -> RelationManager[R]:
+        from combupy.relations import RelationManager
+
+        if instance is not None:
+            raise AttributeError("objects is reached through a relation's class")
+        return RelationManager(owner)
+
+
+class Relation(metaclass=RelationMeta):
+    """The base class of a project's relations: typed, time-bound links between several entities.
+
+    An instance is one dataset's version of the relation, as a read found it: its entity columns
+    hold the entities' keys, and its other columns their values.
+    """
+
+    objects = RelationManagerDescriptor()
+
+    dataset: Dataset
+    """The dataset that states the version."""
+    period: Period
+    """The version's validity period."""
+
+    def __init__(self, *, dataset: Dataset, period: Period, **columns: object) -> None:
+        self.dataset = dataset
+        self.period = period
+        for column, value in columns.items():
+            setattr(self, column, value)
+
+    def __repr__(self) -> str:
+        columns = " ".join(
+            f"{column.name}={getattr(self, column.name)}" for column in type(self)._meta.columns
+        )
+        return f"<{type(self).__name__} {columns} {self.period} {self.dataset.key}>"
+
+
+type RelationRef = RelationMeta | str
+"""A relation, as its class or its code."""

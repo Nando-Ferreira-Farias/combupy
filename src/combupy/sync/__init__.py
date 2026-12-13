@@ -19,7 +19,15 @@ each write a sync of the dataset's facts as they stand with that change (`combup
     Writer(Dataset("cl.curated", kind="curated")).set("cl.site.s", "2024-03-01", capacity_mw=145)
 """
 
-from combupy.facts import Alias, AttributeVersion, Claim, Dataset, DesiredState, Edge
+from combupy.facts import (
+    Alias,
+    AttributeVersion,
+    Claim,
+    Dataset,
+    DesiredState,
+    Edge,
+    RelationVersion,
+)
 from combupy.rules import RuleViolationError, Violation
 from combupy.sync.plan import Close, Delete, Insert, Plan, PlanEntry, PriorityChange
 from combupy.sync.run import sync
@@ -38,6 +46,7 @@ __all__ = [
     "Plan",
     "PlanEntry",
     "PriorityChange",
+    "RelationVersion",
     "RuleViolationError",
     "Violation",
     "Writer",

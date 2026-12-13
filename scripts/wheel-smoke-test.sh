@@ -16,6 +16,13 @@ cd "$work"
 "$work/venv/bin/combupy" startproject demo
 # The template's empty folders reach the wheel only through their placeholder files.
 test -d demo/migrations && test -d demo/data
+# startproject installs the agent skills from the wheel: each with every file the repo has.
+for skill in "$repo"/src/combupy/skills/*/SKILL.md; do
+  name="$(basename "$(dirname "$skill")")"
+  diff -r --exclude=.combupy-installed.json "$(dirname "$skill")" "demo/.claude/skills/$name"
+done
+test -f demo/.claude/skills/combupy-modeling/SKILL.md && test -f demo/.claude/skills/combupy-data/SKILL.md
 cd demo
 "$work/venv/bin/combupy" --help
+"$work/venv/bin/combupy" skills install
 echo "Wheel smoke test passed."

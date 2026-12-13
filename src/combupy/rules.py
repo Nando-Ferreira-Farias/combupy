@@ -12,11 +12,13 @@ To add a rule, write a function that takes a `RuleContext` and yields violations
 from __future__ import annotations
 
 import itertools
-from collections.abc import Callable, Iterable, Sequence
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
 from combupy.facts import Alias, AttributeVersion, Dataset, Edge
+from combupy.periods import Period
 from combupy.state import RegistryState
 
 
@@ -166,6 +168,74 @@ def one_parent_at_a_time(context: RuleContext) -> Iterable[Violation]:
                     )
 
 
+def no_cycles(context: RuleContext) -> Iterable[Violation]:
+    """No loop of edges in a hierarchy shares an instant, whichever datasets state its edges and
+    whatever their priorities, so that no combination of datasets ever shows readers a loop.
+
+    Edges that would form a loop only at different instants are fine. Each cycle is reported
+    once, on an edge that the write adds, and names the cycle's other edges.
+    """
+    stored = {(dataset.key, edge) for dataset, edge in context.before.facts(Edge)}
+    parents: dict[tuple[str, str], list[tuple[Dataset, Edge]]] = {}
+    for dataset, edge in context.state.facts(Edge):
+        if edge.parent is not None and edge.parent != edge.child:
+            parents.setdefault((edge.hierarchy_code, edge.child), []).append((dataset, edge))
+    edges = [pair for pairs in parents.values() for pair in pairs]
+    edges.sort(key=lambda pair: (pair[0].key, pair[1]) in stored)
+    in_reported_cycles: set[tuple[str, Edge]] = set()
+    for dataset, edge in edges:
+        if (dataset.key, edge) in in_reported_cycles:
+            continue
+        cycle = _cycle(parents, dataset, edge)
+        if cycle is None:
+            continue
+        in_reported_cycles.update((d.key, e) for d, e in cycle)
+        added = next((i for i, (d, e) in enumerate(cycle) if (d.key, e) not in stored), 0)
+        (writer, closing), *others = cycle[added:] + cycle[:added]
+        rest = [f"{d.key} places {e.child} under {e.parent} in {e.period}" for d, e in others]
+        yield Violation(
+            writer.key,
+            f"{closing.child}: placing it under {closing.parent} in {closing.hierarchy_code} in"
+            f" {closing.period} makes a cycle, as {_join(rest)}",
+        )
+
+
+type _Step = tuple[str, Period]
+"""A node that a walk up a hierarchy reached, and the instants every edge on the way shares."""
+
+
+def _cycle(
+    parents: Mapping[tuple[str, str], Sequence[tuple[Dataset, Edge]]], dataset: Dataset, edge: Edge
+) -> list[tuple[Dataset, Edge]] | None:
+    """The shortest cycle that `edge` closes with the edges in `parents` (each child's edges with
+    a parent, by hierarchy and child), among those whose edges all share an instant: `edge`, then
+    the edges from its parent up to its child. None if there is no such cycle."""
+    assert edge.parent is not None
+    start: _Step = (edge.parent, edge.period)
+    came_from: dict[_Step, tuple[_Step, tuple[Dataset, Edge]] | None] = {start: None}
+    queue = deque([start])
+    while queue:
+        step = queue.popleft()
+        node, shared = step
+        if node == edge.child:
+            path = []
+            while (previous := came_from[step]) is not None:
+                step, up = previous
+                path.append(up)
+            return [(dataset, edge), *reversed(path)]
+        for up in parents.get((edge.hierarchy_code, node), ()):
+            parent, still_shared = up[1].parent, shared.intersection(up[1].period)
+            if parent is None or still_shared is None or (parent, still_shared) in came_from:
+                continue
+            came_from[parent, still_shared] = (step, up)
+            queue.append((parent, still_shared))
+    return None
+
+
+def _join(items: Sequence[str]) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
 def _parent(edge: Edge) -> str:
     return "no parent (a root)" if edge.parent is None else edge.parent
 
@@ -267,6 +337,7 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     edges_of_entities,
     edges_follow_hierarchy_rules,
     one_parent_at_a_time,
+    no_cycles,
     aliases_of_entities,
     one_entity_per_alias,
     attribute_versions_of_entities,

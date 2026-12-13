@@ -106,7 +106,8 @@ def test_a_reference_may_name_an_entity_that_only_another_dataset_claims() -> No
 
     assert m1.backs_up == "cl.site.s"
     assert violations(DesiredState(OTHER)) == [
-        "test.sample: cl.machine.m1: backs_up references cl.site.s, which no dataset claims"
+        "test.sample: cl.machine.m1: backs_up references cl.site.s, which no dataset claims, now"
+        " that test.other no longer claims cl.site.s"
     ]
 
 

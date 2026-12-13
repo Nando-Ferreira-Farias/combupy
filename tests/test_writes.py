@@ -21,23 +21,31 @@ from combupy.sync import (
     Dataset,
     Delete,
     DesiredState,
+    Edge,
     Insert,
     Plan,
+    RuleViolationError,
+    Violation,
     Writer,
     sync,
 )
-from tests.testproject.models import Site
+from tests.testproject.models import Commune, Machine, Site, SiteComposition
 
 pytestmark = pytest.mark.usefixtures("registry")
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
+OTHER = Dataset("test.other", kind="source", priority=100, timezone="America/Santiago")
 
 SITE_S = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
+SITE_T = Claim("cl.site.t", Site, "Site T", start="2018-01-01")
+M1 = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")
 
 MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
+JANUARY_1_2018_IN_CHILE = datetime(2018, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
 MARCH_1_2024_IN_CHILE = datetime(2024, 3, 1, 3, tzinfo=UTC)
+JANUARY_1_2025_IN_CHILE = datetime(2025, 1, 1, 3, tzinfo=UTC)
 
 
 def site_s(
@@ -157,3 +165,93 @@ def test_setting_the_values_an_entity_already_has_changes_nothing() -> None:
     plan = Writer(SAMPLE).set("cl.site.s", "2024-03-01", capacity_mw="130", status="operating")
 
     assert plan == Plan("test.sample", executed=True)
+
+
+def m1_in(site: str, start: str | datetime | None, end: str | datetime | None = None) -> Edge:
+    """An edge of machine m1 in a site, as a desired state or a plan holds it."""
+    return Edge("site_composition", "cl.machine.m1", site, start, end)
+
+
+def test_moving_an_entity_from_an_instant_closes_its_edge_in_force_and_opens_a_new_one() -> None:
+    sync(
+        DesiredState(SAMPLE, claims=[SITE_S, SITE_T, M1], edges=[m1_in("cl.site.s", "2015-03-01")])
+    )
+    equivalent = DesiredState(
+        SAMPLE,
+        claims=[SITE_S, SITE_T, M1],
+        edges=[m1_in("cl.site.s", "2015-03-01", "2025-01-01"), m1_in("cl.site.t", "2025-01-01")],
+    )
+
+    plan = same_as_sync(
+        lambda: Writer(SAMPLE).move("cl.machine.m1", SiteComposition, "cl.site.t", "2025-01-01"),
+        equivalent,
+    )
+
+    assert plan.entries == (
+        Close(m1_in("cl.site.s", MARCH_1_2015_IN_CHILE), end=JANUARY_1_2025_IN_CHILE),
+        Insert(m1_in("cl.site.t", JANUARY_1_2025_IN_CHILE)),
+    )
+    [edge] = SiteComposition.objects.as_of("2025-06-01").edges()
+    assert (edge.child.key, edge.parent and edge.parent.key) == ("cl.machine.m1", "cl.site.t")
+
+
+def test_a_write_that_breaks_a_rule_is_refused_with_the_violation_a_sync_would_give() -> None:
+    claims = [SITE_S, M1, Claim("cl.commune.chillan", Commune, "Chillán")]
+    before = DesiredState(SAMPLE, claims=claims, edges=[m1_in("cl.site.s", "2015-03-01")])
+    sync(before)
+    equivalent = DesiredState(
+        SAMPLE,
+        claims=claims,
+        edges=[
+            m1_in("cl.site.s", "2015-03-01", "2025-01-01"),
+            m1_in("cl.commune.chillan", "2025-01-01"),
+        ],
+    )
+
+    def move_m1_under_chillan(writer: Writer) -> Plan:
+        return writer.move("cl.machine.m1", SiteComposition, "cl.commune.chillan", "2025-01-01")
+
+    with pytest.raises(RuleViolationError) as error:
+        move_m1_under_chillan(Writer(SAMPLE))
+
+    assert error.value.violations == [
+        Violation(
+            "test.sample",
+            "cl.machine.m1: site_composition does not allow a machine under a commune"
+            " (cl.commune.chillan)",
+        )
+    ]
+    assert move_m1_under_chillan(Writer(SAMPLE, dry_run=True)) == sync(equivalent, dry_run=True)
+    assert sync(before, dry_run=True) == Plan("test.sample")
+
+
+def test_attributes_set_where_no_version_is_in_force_need_every_value_their_type_requires() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S]))
+    equivalent = DesiredState(
+        SAMPLE,
+        claims=[SITE_S],
+        attributes=[AttributeVersion("cl.site.s", Site, {"capacity_mw": 90}, "2016-01-01")],
+    )
+
+    with pytest.raises(RuleViolationError) as error:
+        Writer(SAMPLE).set("cl.site.s", "2016-01-01", capacity_mw=90)
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.site.s: its site version in [2016-01-01T03:00:00+00:00, ∞) needs status"
+    ]
+    assert error.value.violations == list(sync(equivalent, dry_run=True).violations)
+
+
+def test_a_write_may_reference_entities_that_only_other_datasets_claim() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S, SITE_T, M1]))
+    other = Writer(OTHER)
+
+    set_plan = other.set("cl.site.s", "2016-01-01", capacity_mw=90, status="building")
+    move_plan = other.move("cl.machine.m1", SiteComposition, "cl.site.t", "2018-01-01")
+
+    assert set_plan.entries == (Insert(site_s(90, JANUARY_1_2016_IN_CHILE, status="building")),)
+    assert move_plan.entries == (Insert(m1_in("cl.site.t", JANUARY_1_2018_IN_CHILE)),)
+    [site] = Site.objects.as_of("2017-01-01").filter(key="cl.site.s")
+    assert (site.capacity_mw, site.status) == (Decimal(90), "building")
+    [edge] = SiteComposition.objects.as_of("2019-01-01").edges()
+    assert (edge.parent and edge.parent.key, edge.dataset) == ("cl.site.t", "test.other")

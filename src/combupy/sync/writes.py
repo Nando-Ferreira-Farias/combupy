@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from combupy.catalog import Catalog
-from combupy.facts import AttributeVersion, Claim, Dataset, DesiredState, Fact
-from combupy.models import EntityTypeMeta
+from combupy.facts import AttributeVersion, Claim, Dataset, DesiredState, Edge, Fact
+from combupy.models import EntityTypeMeta, HierarchyMeta
 from combupy.periods import InstantLike, PeriodError, instant
 from combupy.registry import current
 from combupy.rules import Violation
@@ -107,6 +107,16 @@ class _Edit:
                 new = AttributeVersion(key, code, {**old.attributes, **named}, at, old.end)
                 self.change_from(at, versions, new)
 
+    def move(self, key: str, hierarchy: str, parent: str | None, at: datetime) -> None:
+        versions = self.versions(Edge, (hierarchy, key))
+        old = _in_force(versions, at)
+        if old is not None and old.parent == parent:
+            return
+        entity = self.state.entities().get(key)
+        lifetime_end = entity.lifetime.end if entity else None
+        end = old.end if old is not None else _until(versions, at, lifetime_end)
+        self.change_from(at, versions, Edge(hierarchy, key, parent, at, end))
+
     def _same_values(self, version: AttributeVersion, values: dict[str, object]) -> bool:
         """Whether `version` already has `values`, read as its attributes' Python types. A value
         that can't be read differs (normalizing the new version reports it)."""
@@ -174,6 +184,19 @@ class Writer:
         of the entity's lifetime. A version whose values don't change stays as it is.
         """
         return self._write_from(key, at, lambda edit, moment: edit.set(key, moment, values))
+
+    def move(
+        self, key: str, hierarchy: HierarchyMeta | str, parent: str | None, at: InstantLike
+    ) -> Plan:
+        """Move the entity `key` under the entity `parent` (None: make it a root) in `hierarchy`,
+        given as its class or its code, from the instant `at`.
+
+        The dataset's edge of the entity in force at `at` ends there, and a new one runs from `at`
+        to the old edge's end. With no edge in force at `at`, the new one runs until the next edge
+        or the end of the entity's lifetime. An edge already under `parent` stays as it is.
+        """
+        code = Edge(hierarchy, key, parent).hierarchy_code
+        return self._write_from(key, at, lambda edit, moment: edit.move(key, code, parent, moment))
 
     def _write_from(
         self, subject: str, at: InstantLike, change: Callable[[_Edit, datetime], None]

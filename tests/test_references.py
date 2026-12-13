@@ -65,6 +65,29 @@ def test_an_attribute_referencing_entities_of_its_type_or_a_subtype_reads_back_t
     assert sync(desired).entries == ()
 
 
+def test_a_queryset_filters_and_orders_by_codes_and_referenced_keys() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[SITE_S, M1, M2],
+            attributes=[
+                machine(technology="wind", backs_up="cl.site.s"),
+                AttributeVersion(
+                    "cl.machine.m2",
+                    Machine,
+                    {"status": "operating", "technology": "solar", "backs_up": "cl.machine.m1"},
+                    start="2015-03-01",
+                ),
+            ],
+        )
+    )
+    in_2020 = Machine.objects.as_of("2020-01-01")
+
+    assert [m.key for m in in_2020.filter(technology="solar")] == ["cl.machine.m2"]
+    assert [m.key for m in in_2020.filter(backs_up="cl.site.s")] == ["cl.machine.m1"]
+    assert [m.key for m in in_2020.order_by("technology")] == ["cl.machine.m2", "cl.machine.m1"]
+
+
 def test_a_reference_may_name_an_entity_that_only_another_dataset_claims() -> None:
     sync(DesiredState(OTHER, claims=[SITE_S]))
     sync(DesiredState(SAMPLE, claims=[M1], attributes=[machine(backs_up="cl.site.s")]))

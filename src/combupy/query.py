@@ -16,7 +16,8 @@ instant. For each of those types, a reader sees the whole version of the dataset
 priority number (ties go to the dataset key that sorts first), never a version mixed from several
 datasets. Each type's version is resolved on its own, so a region may read its administrative
 area attributes from one dataset and its own from another. An attribute with no version in force
-is None.
+is None. A `Code` attribute reads as its code, and a `Reference` attribute as the key of the
+entity it names.
 
 Filters and ordering name `id`, `key`, `name`, or an attribute of the queried type or a type
 above it. A filter is `<name>=value` or `<name>__<lookup>=value`, with a lookup of `LOOKUPS`.

@@ -29,6 +29,24 @@ A subtype adds its attributes to those of its parent type: a solar site has a si
 and its own. Each entity type that declares attributes gets a table of its own, which holds only
 the attributes it declares.
 
+A code table is a subclass of `CodeTable`, whose `Meta` lists its codes with their names, as
+(code, name) pairs or as a mapping of names by code. A `Code` attribute takes its values from a
+code table, and a `Reference` attribute names another entity of a required entity type (or of a
+subtype of it)::
+
+    class Technology(models.CodeTable):
+        class Meta:
+            code = "technology"
+            codes = [("solar", "Solar PV"), ("wind", "Wind")]
+
+    class Machine(Facility):
+        technology = models.Code(Technology)
+        backs_up = models.Reference(Facility, null=True)
+
+Versions and reads give a code attribute's code and a reference attribute's entity key. Code
+tables and entity types may be given as their classes or their codes. Migrations insert, rename
+and remove the codes as the code table's rows.
+
 `Region.objects` reads the registry's regions (see `combupy.query`), each an instance of `Region`
 with the attributes in force at the instant.
 

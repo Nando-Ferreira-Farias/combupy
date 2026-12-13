@@ -10,14 +10,17 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
-from combupy.cli.base import BaseCommand
-from combupy.cli.output import fact_json, json_value, print_json
+from combupy.cli.base import BaseCommand, CommandError
+from combupy.cli.commands.show import describe
+from combupy.cli.output import fact_json, json_value, period_text, print_json, values_text
 from combupy.conf import Settings
 from combupy.data_contract import dataset_folders, read_folder
-from combupy.facts import DesiredState
+from combupy.facts import Claim, DesiredState, RelationVersion
+from combupy.periods import Period
 from combupy.sync import (
     Close,
     Delete,
@@ -62,14 +65,28 @@ class Command(BaseCommand):
         states = [read_folder(folder).desired_state() for folder in folders]
         try:
             plans = sync_all(states, dry_run=not args.execute, no_delete=args.no_delete)
-            violations = [violation for plan in plans[:1] for violation in plan.violations]
+            violations: Sequence[Violation] = plans[0].violations if plans else ()
         except RuleViolationError as error:
             # Nothing changed: plan again, to show what the violations refuse.
             plans = sync_all(states, dry_run=True, no_delete=args.no_delete)
             violations = error.violations
         executed = any(plan.executed for plan in plans)
-        print_json(as_json(plans, violations, executed, settings.TIME_ZONE))
-        return DATA_ERROR if violations else 0
+        if args.json:
+            print_json(as_json(plans, violations, executed, settings.TIME_ZONE))
+            return DATA_ERROR if violations else 0
+        print_text(plans, settings.TIME_ZONE)
+        if violations:
+            count = "a rule" if len(violations) == 1 else f"{len(violations)} rules"
+            lines = "".join(f"\n  {violation}" for violation in violations)
+            raise CommandError(
+                f"the plan breaks {count}, so nothing has changed:{lines}", DATA_ERROR
+            )
+        print()
+        if executed:
+            print("The plan is carried out.")
+        else:
+            print("Nothing has changed: run apply with --execute to carry out the plan.")
+        return 0
 
 
 def as_json(
@@ -114,3 +131,56 @@ def entry_json(entry: PlanEntry, time_zone: str) -> dict[str, object]:
     if isinstance(entry, Close):
         return {**fact, "end": json_value(entry.end, time_zone)}
     return fact
+
+
+SIGNS: dict[type, str] = {Insert: "+", Close: "~", Delete: "-"}
+"""How a line of the text output marks each kind of plan entry."""
+
+DESCRIPTIONS: Mapping[type, Callable[[Any, str], str]] = {
+    Claim: lambda claim, time_zone: f"{claim.name} ({claim.type_code})",
+    RelationVersion: lambda relation, time_zone: values_text(relation.columns, time_zone),
+}
+"""How the text output describes a version of each kind of fact, given the project's time zone,
+where it says more than `combupy show` does."""
+
+
+def print_text(plans: Sequence[Plan], time_zone: str) -> None:
+    """Print each dataset's plan: a line of counts, then its entries kind by kind of fact."""
+    kinds = fact_kinds()
+    for plan in plans:
+        print(f"{plan.dataset}: {summary(plan)}")
+        by_kind: dict[str, list[PlanEntry]] = {}
+        for entry in plan.entries:
+            by_kind.setdefault(kinds[type(entry.fact)], []).append(entry)
+        for kind in kinds.values():
+            if kind in by_kind:
+                print(f"  {kind}:")
+                for entry in by_kind[kind]:
+                    print(f"    {entry_text(entry, time_zone)}")
+        if plan.created:
+            print(f"  creates {', '.join(plan.created)}")
+        if plan.removed:
+            print(f"  removes {', '.join(plan.removed)}")
+
+
+def summary(plan: Plan) -> str:
+    """What a plan does, counted: its inserts, closes and deletes, and its priority change."""
+    parts = []
+    for op, name in (("insert", "insert"), ("close", "close"), ("delete", "delete")):
+        count = sum(entry.op == op for entry in plan.entries)
+        if count:
+            parts.append(f"{count} {name}{'' if count == 1 else 's'}")
+    if (change := plan.priority_change) is not None:
+        parts.append(f"priority {change.old} → {change.new}")
+    return ", ".join(parts) or "nothing to change"
+
+
+def entry_text(entry: PlanEntry, time_zone: str) -> str:
+    """A plan entry as a line: its sign, the version's subject, what it says, and its period
+    (a close's period, then the period it closes to)."""
+    fact = entry.fact
+    description = DESCRIPTIONS.get(type(fact), describe)(fact, time_zone)
+    period = period_text(fact.period, time_zone)
+    if isinstance(entry, Close):
+        period += f" → {period_text(Period(fact.period.start, entry.end), time_zone)}"
+    return f"{SIGNS[type(entry)]} {fact.subject}  {description}  {period}"

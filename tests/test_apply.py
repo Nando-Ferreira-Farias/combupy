@@ -154,3 +154,96 @@ def test_folders_that_break_rules_exit_1_with_every_violation_and_change_nothing
     )
     assert [plan["removed"] for plan in shown["plans"]] == [[], [], ["cl.province.diguillin"]]
     assert entity_exists("cl.province.diguillin", capsys)
+
+
+@pytest.fixture
+def other_changed(data: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Every folder applied, then test.other's folder changed: its priority goes from 100 to 50,
+    its version of site S's attributes ends on 2020-01-01, and it no longer places site S under
+    Pinto."""
+    apply_json(["--execute"], capsys)
+    other = data / "test.other"
+    dataset = other / "_dataset.tsv"
+    dataset.write_text(dataset.read_text().replace("priority\t100", "priority\t50"))
+    sites = other / "attribute" / "site.tsv"
+    sites.write_text(sites.read_text().replace("2014-06-01\t\t95", "2014-06-01\t2020-01-01\t95"))
+    drop_row(other / "hierarchy" / "geo_admin.tsv", "cl.site.s")
+
+
+@pytest.mark.usefixtures("other_changed")
+def test_apply_json_gives_each_plans_inserts_closes_deletes_and_priority_change(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shown = apply_json([], capsys)
+
+    curated, other, sample = shown["plans"]
+    assert other["priority_change"] == {"old": 100, "new": 50}
+    assert other["closes"]["attributes"] == [
+        {
+            "key": "cl.site.s",
+            "type": "site",
+            "attributes": {"capacity_mw": "95", "status": "operating"},
+            "valid": {"from": "2014-06-01T00:00:00-04:00", "to": None},
+            "end": "2020-01-01T00:00:00-03:00",
+        }
+    ]
+    assert other["deletes"]["edges"] == [
+        {
+            "hierarchy": "geo_admin",
+            "child": "cl.site.s",
+            "parent": "cl.commune.pinto",
+            "valid": {"from": "2018-09-06T00:00:00-03:00", "to": None},
+        }
+    ]
+    assert [facts for facts in other["inserts"].values() if facts] == []
+    assert curated["priority_change"] is None
+    assert sample["priority_change"] is None
+
+
+CURATED_PLAN = """\
+cl.curated: 5 inserts
+  claims:
+    + cl  Chile (country)  [-∞, ∞)
+  attributes:
+    + cl  country: currency=CLP timezone=America/Santiago  [-∞, ∞)
+  edges:
+    + cl  geo_admin: a root  [-∞, ∞)
+  aliases:
+    + cl  iso3166.alpha2 CL  [-∞, ∞)
+    + cl  iso3166.alpha3 CHL  [-∞, ∞)
+  creates cl
+"""
+
+
+@pytest.mark.usefixtures("data")
+def test_apply_prints_the_plan_of_the_folders_it_names_and_whether_it_was_carried_out(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    planned = run(["apply", "data/cl.curated"], capsys)
+    executed = run(["apply", "data/cl.curated", "--execute"], capsys)
+
+    assert planned == (
+        0,
+        CURATED_PLAN + "\nNothing has changed: run apply with --execute to carry out the plan.\n",
+        "",
+    )
+    assert executed == (0, CURATED_PLAN + "\nThe plan is carried out.\n", "")
+
+
+@pytest.mark.usefixtures("other_changed")
+def test_apply_prints_closes_deletes_and_a_priority_change(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code, out, err = run(["apply"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out.splitlines()[:6] == [
+        "cl.curated: nothing to change",
+        "test.other: 1 close, 1 delete, priority 100 → 50",
+        "  attributes:",
+        "    ~ cl.site.s  site: capacity_mw=95 status=operating"
+        "  [2014-06-01, ∞) → [2014-06-01, 2020-01-01)",
+        "  edges:",
+        "    - cl.site.s  geo_admin: under cl.commune.pinto  [2018-09-06, ∞)",
+    ]
+    assert out.splitlines()[6] == "test.sample: nothing to change"

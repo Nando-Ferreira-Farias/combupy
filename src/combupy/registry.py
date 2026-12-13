@@ -67,16 +67,29 @@ def setup(settings: Settings | None = None) -> Registry:
     """Load the models of `settings` (default: the current project's), check the catalog, and make
     the registry current.
 
-    Raises `combupy.conf.SettingsError` for broken settings and `combupy.catalog.CatalogError` for
-    catalog mistakes.
+    Raises `combupy.conf.SettingsError` for broken settings, or for time series turned on without
+    `combupy[timeseries]`, and `combupy.catalog.CatalogError` for catalog mistakes.
     """
     global _current
     if settings is None:
         settings = load_settings()
+    if settings.TIMESERIES:
+        _check_timeseries_installed()
     registry = Registry(settings, load_catalog(settings.import_models()))
     teardown()
     _current = registry
     return registry
+
+
+def _check_timeseries_installed() -> None:
+    """Raise SettingsError unless `combupy[timeseries]`'s dependencies are installed."""
+    try:
+        import pydantic  # noqa: F401
+    except ImportError:
+        raise SettingsError(
+            "time series are on (TIMESERIES), but Pydantic, which they need, is missing:"
+            " install combupy[timeseries]"
+        ) from None
 
 
 def current() -> Registry:

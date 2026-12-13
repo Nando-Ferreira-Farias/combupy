@@ -1,6 +1,6 @@
 [project]
 name = "combupy"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "A Django-style framework for a temporal, multi-source entity registry on PostgreSQL."
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,12 @@ Issues = "https://github.com/Nando-Ferreira-Farias/combupy/issues"
 [project.scripts]
 combupy = "combupy.cli:main"
 
+[project.optional-dependencies]
+# Time series, on TimescaleDB. The query model is a Pydantic model.
+timeseries = [
+    "pydantic>=2.12",
+]
+
 [build-system]
 requires = ["uv_build>=0.12.22,<0.14"]
 build-backend = "uv_build"
@@ -43,6 +49,8 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "mypy>=1.15",
+    # combupy[timeseries]'s dependency, for the time-series tests.
+    "pydantic>=2.12",
     "pytest>=8.3",
     "ruff>=0.11",
     "testcontainers>=4.15",

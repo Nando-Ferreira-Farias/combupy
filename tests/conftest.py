@@ -20,6 +20,7 @@ from combupy.schema import make_migrations, migrate
 from tests.support import Project
 
 POSTGRES_IMAGE = "timescale/timescaledb-ha:pg17"
+PLAIN_POSTGRES_IMAGE = "postgres:17"
 
 
 @pytest.fixture
@@ -62,6 +63,14 @@ def postgres() -> Iterator[str]:
         yield container.get_connection_url()
 
 
+@pytest.fixture(scope="session")
+def plain_postgres() -> Iterator[str]:
+    """The URL of a PostgreSQL database without TimescaleDB, in one container for the whole
+    session. Needs Docker."""
+    with PostgresContainer(PLAIN_POSTGRES_IMAGE, driver="psycopg") as container:
+        yield container.get_connection_url()
+
+
 @pytest.fixture
 def database(project: Project, postgres: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     """Give the test's project a clean registry schema of its own in the session's database, and
@@ -77,18 +86,36 @@ def database(project: Project, postgres: str, monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.fixture
+def timeseries(database: str, postgres: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """Turn time series on for the test's project, with a time-series schema of its own beside
+    its registry schema, and return the time-series schema's name. It is dropped afterwards."""
+    schema = f"{database}_timeseries"
+    monkeypatch.setenv("COMBUPY_TIMESERIES", "true")
+    monkeypatch.setenv("COMBUPY_TIMESERIES_SCHEMA", schema)
+    yield schema
+    teardown()
+    engine = sa.create_engine(postgres, poolclass=NullPool)
+    with engine.begin() as connection:
+        connection.execute(sa.text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+
+
+@pytest.fixture
 def fresh_database(
     project: Project, postgres: str, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[None]:
+) -> Iterator[str]:
     """Give the test's project a database of its own in the session's container, which nothing
-    has touched: no registry schema and no extensions beyond the server's defaults."""
+    has touched: no registry schema and no extensions beyond PostgreSQL's own. Returns its URL.
+
+    It is made from `template0`, because the image installs TimescaleDB in `template1`, which
+    `CREATE DATABASE` copies by default.
+    """
     name = f"fresh_{uuid.uuid4().hex[:12]}"
     admin = sa.create_engine(postgres, poolclass=NullPool, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
-        connection.execute(sa.text(f'CREATE DATABASE "{name}"'))
-    url = sa.make_url(postgres).set(database=name)
-    monkeypatch.setenv("COMBUPY_DATABASE_URL", url.render_as_string(hide_password=False))
-    yield
+        connection.execute(sa.text(f'CREATE DATABASE "{name}" TEMPLATE template0'))
+    url = sa.make_url(postgres).set(database=name).render_as_string(hide_password=False)
+    monkeypatch.setenv("COMBUPY_DATABASE_URL", url)
+    yield url
     teardown()
     with admin.connect() as connection:
         connection.execute(sa.text(f'DROP DATABASE "{name}" WITH (FORCE)'))

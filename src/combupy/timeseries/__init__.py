@@ -17,15 +17,26 @@
     tickers()                                     # every ticker's, by code
     update_ticker("FPOWERGEN", unit="GWh")        # new labels
 
+    write_points("FPOWERGEN", [                   # rows in long format
+        {"power_plant": "cl.site.s", "fuel": "diesel", "ref_ts": "2026-01-01T00:00", "value": 9.5},
+    ])
+    query("FPOWERGEN").range("2026-01-01", "2026-02-01").filter(
+        power_plant="cl.site.s", fuel=["diesel", "fuel_oil"]
+    ).rows()                                      # one operation per dimension
+    read_points(Query.model_validate_json(text))  # the same query, as JSON
+
 Tickers are data (ADR-0004): they are created at runtime, and the first ticker that names a data
 table creates it, as a hypertable in TIMESERIES_SCHEMA. They need TIMESERIES on, and `migrate`
 run since.
 
 The modules: `definitions` (what a ticker is, checked without the database), `catalog` (the
 tickers as the database holds them, and their locks), `data_tables` (creating and inspecting data
-tables) and `tables` (the SQLAlchemy tables).
+tables), `tables` (the SQLAlchemy tables), `points` (the point writer), `query_model` (the query
+model), `builder` (the Python builder of queries), `compiler` (queries as SQL) and `reads`
+(running queries, and their results).
 """
 
+from combupy.timeseries.builder import QueryBuilder, query
 from combupy.timeseries.catalog import create_ticker, get_ticker, tickers, update_ticker
 from combupy.timeseries.definitions import (
     TIME_AXIS_MODES,
@@ -38,12 +49,21 @@ from combupy.timeseries.definitions import (
     ValueDimension,
     ValueType,
 )
+from combupy.timeseries.points import PointError, write_points
+from combupy.timeseries.query_model import Filter, Query, QueryError
+from combupy.timeseries.reads import QueryResult, read_points
 
 __all__ = [
     "TIME_AXIS_MODES",
     "VALUE_TYPES",
     "Dimension",
     "EntityDimension",
+    "Filter",
+    "PointError",
+    "Query",
+    "QueryBuilder",
+    "QueryError",
+    "QueryResult",
     "Ticker",
     "TickerError",
     "TimeAxisMode",
@@ -51,6 +71,9 @@ __all__ = [
     "ValueType",
     "create_ticker",
     "get_ticker",
+    "query",
+    "read_points",
     "tickers",
     "update_ticker",
+    "write_points",
 ]

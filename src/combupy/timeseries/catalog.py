@@ -38,19 +38,19 @@ def create_ticker(ticker: Ticker) -> Ticker:
     creating nothing, if the definition is wrong, if a ticker has the code already, or if the data
     table exists and holds another kind of point.
     """
-    with _catalog() as catalog:
+    with transaction() as catalog:
         return catalog.create(ticker)
 
 
 def get_ticker(code: str) -> Ticker:
     """The definition of the ticker `code`. Raises `LookupError` if there is none."""
-    with _catalog() as catalog:
+    with transaction() as catalog:
         return catalog.get(code)
 
 
 def tickers() -> list[Ticker]:
     """The definitions of every ticker, ordered by code."""
-    with _catalog() as catalog:
+    with transaction() as catalog:
         return catalog.all()
 
 
@@ -61,13 +61,16 @@ def update_ticker(
 
     Raises `LookupError` if there is no ticker `code`, and `TickerError` if a label is wrong.
     """
-    with _catalog() as catalog:
+    with transaction() as catalog:
         return catalog.update(code, name=name, description=description, unit=unit)
 
 
 @contextmanager
-def _catalog() -> Iterator[TickerCatalog]:
-    """The current registry's time-series catalog, in a transaction of its own."""
+def transaction() -> Iterator[TickerCatalog]:
+    """The current registry's time-series catalog, in a transaction of its own: what the
+    public functions of the time-series API each run in.
+
+    Raises `SettingsError` if time series are off."""
     registry = current()
     if not registry.settings.TIMESERIES:
         raise SettingsError("time series are off: turn TIMESERIES on, then run migrate")

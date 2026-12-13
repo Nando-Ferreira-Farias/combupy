@@ -56,9 +56,12 @@ RESERVED_NAMES = frozenset(
         "entity_id",
         "dataset_id",
         "valid",
+        "valid_from",
+        "valid_to",
     }
 )
-"""Names an attribute can't have: an entity's own, and its attribute table's columns."""
+"""Names an attribute can't have: an entity's own, its attribute table's columns, and the columns
+that data files write a version's validity period in."""
 
 CORE_TABLES = frozenset(
     {
@@ -76,8 +79,11 @@ CORE_TABLES = frozenset(
 """The tables of the registry schema that combupy makes itself (see `combupy.schema.tables`),
 which an attribute table, a code table or a relation table can't be named after."""
 
-RESERVED_RELATION_NAMES = frozenset({"dataset", "period", "objects", "Meta", "dataset_id", "valid"})
-"""Names a relation's column can't have: a version's own, and its relation table's columns."""
+RESERVED_RELATION_NAMES = frozenset(
+    {"dataset", "period", "objects", "Meta", "dataset_id", "valid", "valid_from", "valid_to"}
+)
+"""Names a relation's column can't have: a version's own, its relation table's columns, and the
+columns that data files write a version's validity period in."""
 
 
 class CatalogError(Exception):

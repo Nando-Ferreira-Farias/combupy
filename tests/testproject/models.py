@@ -77,6 +77,8 @@ class Machine(Facility):
     commissioned = models.Date(null=True)
     inspected = models.Timestamp(null=True)
     technology = models.Code(Technology, null=True)
+    backs_up = models.Reference(Facility, null=True)
+    """The facility, a site or another machine, that the machine stands in for."""
 
     class Meta:
         code = "machine"

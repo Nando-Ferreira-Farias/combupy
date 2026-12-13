@@ -3,7 +3,8 @@
 Each row is one dataset's version of one entity's attributes of that type. A dataset has at most
 one version of an entity's attributes starting at a given instant, so the start picks it out.
 
-A version holds codes where the row holds the ids of the codes' rows.
+A version holds codes and entity keys where the row holds the ids of the codes' rows and of the
+entities.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from collections.abc import Iterator
 import sqlalchemy as sa
 
 from combupy.facts import AttributeVersion
-from combupy.models import Code
+from combupy.models import Code, Reference
 from combupy.periods import Period
 from combupy.sync.fact_table import FactTable, Ids
 
@@ -57,5 +58,7 @@ class AttributeTable(FactTable[AttributeVersion]):
             attribute = declared[name]
             if isinstance(attribute, Code):
                 value = self.tables.code_id(attribute.table_code, str(value))
+            elif isinstance(attribute, Reference):
+                value = ids.entities[str(value)]
             row[attribute.column] = value
         return row

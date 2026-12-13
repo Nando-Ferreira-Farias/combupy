@@ -11,8 +11,8 @@ Each entity type that declares attributes gets an attribute table named after it
 entity, the dataset, the validity period, and a column per attribute the type declares itself.
 
 Each code table gets a table named after its code: an id, a unique code and a name. A `Code`
-attribute's column holds the id of its code's row, and `RegistryTables.attribute_value` reads the
-code back.
+attribute's column holds the id of its code's row, and a `Reference` attribute's the id of its
+entity. `RegistryTables.attribute_value` reads the code or the entity's key back.
 
 To add the catalog's tables (relations, code tables), build them in `RegistryTables.__init__` from
 the catalog.
@@ -28,7 +28,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import TSTZRANGE, ExcludeConstraint
 
 from combupy.catalog import Catalog
-from combupy.models import Attribute, Code
+from combupy.models import Attribute, Code, Reference
 
 NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
@@ -49,6 +49,7 @@ COLUMN_TYPES: dict[str, Callable[[], sa.types.TypeEngine[Any]]] = {
     "date": sa.Date,
     "timestamp": partial(sa.DateTime, timezone=True),
     "code": sa.Integer,
+    "reference": sa.BigInteger,
 }
 """The column type of each kind of attribute (`Attribute.kind`)."""
 
@@ -189,6 +190,8 @@ class RegistryTables:
         references = []
         if isinstance(attribute, Code):
             references.append(sa.ForeignKey(f"{attribute.table_code}.id"))
+        elif isinstance(attribute, Reference):
+            references.append(sa.ForeignKey("entity.id"))
         return sa.Column(
             attribute.column,
             COLUMN_TYPES[attribute.kind](),
@@ -207,13 +210,18 @@ class RegistryTables:
 
     def attribute_value(self, code: str, name: str) -> sa.ColumnElement[Any]:
         """The value of the attribute `name` in the attribute table of the entity type `code`,
-        as versions and reads give it: for a `Code` attribute, the code rather than its id."""
+        as versions and reads give it: a code or an entity's key rather than its id."""
         attribute = self.catalog.entity_types[code].attributes[name]
         column = self.attributes[code].c[attribute.column]
         if isinstance(attribute, Code):
             codes = self.codes[attribute.table_code]
-            return sa.select(codes.c.code).where(codes.c.id == column).scalar_subquery().label(name)
-        return column
+            value = sa.select(codes.c.code).where(codes.c.id == column)
+        elif isinstance(attribute, Reference):
+            entity = self.entity.alias(f"{code}__{name}")  # Not the entity a read selects.
+            value = sa.select(entity.c.key).where(entity.c.id == column)
+        else:
+            return column
+        return value.scalar_subquery().label(name)
 
     def code_id(self, table: str, code: str) -> sa.ScalarSelect[Any]:
         """The id of `code`'s row in the code table `table`."""

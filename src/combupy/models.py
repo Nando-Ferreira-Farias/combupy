@@ -292,6 +292,34 @@ class Code(Attribute[str]):
         return value if isinstance(value, str) else None
 
 
+class Reference(Attribute[str]):
+    """An attribute whose value is another entity, of a required entity type or a subtype of it.
+
+    `to` is the required entity type, as its class or its code. Versions, reads and data files
+    give the entity's key. Its column, `<name>_id`, holds the entity's id.
+    """
+
+    kind = "reference"
+    expected = "an entity's key"
+
+    def __init__(self, to: EntityTypeRef, *, null: bool = False) -> None:
+        super().__init__(null=null)
+        self.to = to
+        """The required entity type, as its class or its code."""
+
+    @property
+    def type_code(self) -> str:
+        """The required entity type's code."""
+        return str(self.to._meta.code) if isinstance(self.to, EntityTypeMeta) else str(self.to)
+
+    @property
+    def column(self) -> str:
+        return f"{self.name}_id"
+
+    def _convert(self, value: object, time_zone: str) -> str | None:
+        return value if isinstance(value, str) else None
+
+
 class DoesNotExist(LookupError):
     """A `get` found no entity. Also reached as `<EntityType>.DoesNotExist`."""
 

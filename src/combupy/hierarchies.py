@@ -23,7 +23,7 @@ import dataclasses
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, overload
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -58,6 +58,19 @@ class TreeNode:
     """0 at the top of the tree, 1 for its children, and so on."""
     path: tuple[EntityType, ...]
     """The entities from the top of the tree down to this one, both included."""
+
+
+MAX_ANCESTOR_DEPTH = 100
+"""How far up reads of ancestors go: the deepest ancestor they find is at this depth."""
+
+
+@dataclass(frozen=True)
+class Ancestor:
+    """An entity above another in a hierarchy at an instant."""
+
+    entity: EntityType
+    depth: int
+    """1 for the parent, 2 for the grandparent, and so on."""
 
 
 @dataclass(frozen=True)
@@ -123,6 +136,48 @@ class HierarchyManager:
         ]
         return sorted(nodes, key=lambda node: [entity.key for entity in node.path])
 
+    def ancestors(self, entity: EntityType | str) -> list[Ancestor]:
+        """The entities above `entity` (an entity or a key) at the instant, nearest first: its
+        parent at depth 1, its grandparent at depth 2, and so on up to `MAX_ANCESTOR_DEPTH`.
+
+        Empty if the entity has no parent then. Raises `LookupError` for a key that names no
+        entity.
+        """
+        registry = current()
+        edges = self._edges(registry)
+        with registry.engine.connect() as connection:
+            start_id = _entity_id(registry, connection, entity)
+            above = _ancestors(edges, start_id)
+            rows = connection.execute(sa.select(above).order_by(above.c.depth)).all()
+            entities = _entities(registry, connection, [row.entity_id for row in rows])
+        return [Ancestor(entities[row.entity_id], row.depth) for row in rows]
+
+    @overload
+    def ancestor[E: EntityType](
+        self, entity: EntityType | str, entity_type: type[E]
+    ) -> E | None: ...
+    @overload
+    def ancestor(self, entity: EntityType | str, entity_type: str) -> EntityType | None: ...
+    def ancestor(
+        self, entity: EntityType | str, entity_type: type[EntityType] | str
+    ) -> EntityType | None:
+        """The nearest entity above `entity` (an entity or a key) at the instant whose type is
+        `entity_type` (a class or a code) or a subtype of it, whatever its depth; None if there
+        is none.
+
+        Ask for an ancestor by its type, never by its depth: inserting a level in the hierarchy
+        changes depths, but not the answer. Raises `LookupError` for a key or a code that names
+        nothing.
+        """
+        code = entity_type if isinstance(entity_type, str) else entity_type._meta.code
+        catalog = current().catalog
+        if code is None or code not in catalog.entity_types:
+            raise LookupError(f"there is no entity type {code}")
+        codes = catalog.subtypes(code)
+        return next(
+            (a.entity for a in self.ancestors(entity) if type(a.entity)._meta.code in codes), None
+        )
+
     def _instant(self, registry: Registry) -> datetime:
         return registry.instant(self.instant if self.instant is not None else _as_of.get())
 
@@ -182,6 +237,25 @@ def _tree(registry: Registry, edges: sa.CTE, start_id: int | None) -> sa.CTE:
         .where(sa.not_(edges.c.child_id == sa.any_(tree.c.path)))
     )
     return tree.union_all(below)
+
+
+def _ancestors(edges: sa.CTE, start_id: int) -> sa.CTE:
+    """The entities above the entity `start_id` in `edges`, with their depths, up to
+    `MAX_ANCESTOR_DEPTH`."""
+    parent = (
+        sa.select(
+            edges.c.parent_id.label("entity_id"), sa.literal_column("1", sa.Integer).label("depth")
+        )
+        .where(edges.c.child_id == start_id, edges.c.parent_id.is_not(None))
+        .cte("ancestors", recursive=True)
+    )
+    above = (
+        sa.select(edges.c.parent_id, parent.c.depth + 1)
+        .select_from(edges)
+        .join(parent, edges.c.child_id == parent.c.entity_id)
+        .where(edges.c.parent_id.is_not(None), parent.c.depth < MAX_ANCESTOR_DEPTH)
+    )
+    return parent.union_all(above)
 
 
 def _ids(rows: Iterable[sa.Row[tuple[object, ...]]], column: str) -> list[int]:

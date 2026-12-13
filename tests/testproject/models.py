@@ -79,3 +79,19 @@ class FacilitiesInCommunes(models.HierarchyRules):
     class Meta:
         hierarchy = GeoAdmin
         rules = ((Commune, Facility),)
+
+
+class MachineGroup(Facility):
+    """A group of a site's machines, such as a block of a solar park."""
+
+    class Meta:
+        code = "machine_group"
+        name = "Machine group"
+
+
+class MachineGroups(models.HierarchyRules):
+    """Machine groups: a level that a catalog inserts between sites and their machines."""
+
+    class Meta:
+        hierarchy = SiteComposition
+        rules = ((Site, MachineGroup), (MachineGroup, Machine))

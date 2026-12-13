@@ -9,13 +9,14 @@ root, and test.sample states everything under it. test.other (priority 100) disa
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import pytest
 
 import combupy
-from combupy.hierarchies import TreeNode
-from combupy.models import Hierarchy
+from combupy.hierarchies import Ancestor, TreeNode
+from combupy.models import EntityType, Hierarchy
 from combupy.sync import (
     Claim,
     Close,
@@ -29,10 +30,12 @@ from combupy.sync import (
     sync,
 )
 from tests.testproject.models import (
+    AdminArea,
     Commune,
     Country,
     GeoAdmin,
     Machine,
+    MachineGroup,
     Province,
     Region,
     Site,
@@ -82,7 +85,7 @@ def the_split() -> DesiredState:
     )
 
 
-def keys_and_depths(nodes: list[TreeNode]) -> list[tuple[str, int]]:
+def keys_and_depths(nodes: Sequence[TreeNode | Ancestor]) -> list[tuple[str, int]]:
     return [(node.entity.key, node.depth) for node in nodes]
 
 
@@ -500,3 +503,103 @@ def test_a_cycle_within_one_dataset_is_reported_once() -> None:
         " makes a cycle, as test.sample places cl.site.t under cl.site.s in"
         " [2019-01-01T03:00:00+00:00, ∞)"
     ]
+
+
+def test_an_entitys_ancestors_run_up_from_its_parent_at_depth_1() -> None:
+    sync(chile())
+    sync(the_split())
+
+    before_the_split = GeoAdmin.objects.as_of("2017-06-01").ancestors("cl.site.s")
+    with combupy.as_of("2019-01-01"):
+        after_the_split = GeoAdmin.objects.ancestors("cl.site.s")
+
+    assert keys_and_depths(before_the_split) == [
+        ("cl.commune.chillan", 1),
+        ("cl.province.nuble", 2),
+        ("cl.region.biobio", 3),
+        ("cl", 4),
+    ]
+    assert keys_and_depths(after_the_split) == [
+        ("cl.commune.chillan", 1),
+        ("cl.province.diguillin", 2),
+        ("cl.region.nuble", 3),
+        ("cl", 4),
+    ]
+
+
+def test_ancestors_stop_at_depth_100() -> None:
+    sites = [f"cl.site.{number:03}" for number in range(102)]
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[Claim(site, Site, site) for site in sites],
+            edges=[
+                Edge(SiteComposition, site, parent)
+                for site, parent in zip(sites, [None, *sites], strict=False)
+            ],
+        )
+    )
+
+    ancestors = SiteComposition.objects.ancestors("cl.site.101")
+
+    assert (len(ancestors), ancestors[0].entity.key) == (100, "cl.site.100")
+    assert (ancestors[-1].entity.key, ancestors[-1].depth) == ("cl.site.001", 100)
+
+
+def key(entity: EntityType | None) -> str | None:
+    return None if entity is None else entity.key
+
+
+def test_an_entitys_nearest_ancestor_of_a_type_or_a_subtype_of_it_at_any_depth() -> None:
+    sync(chile())
+    sync(the_split())
+
+    with combupy.as_of("2019-01-01"):
+        region_after_the_split = GeoAdmin.objects.ancestor("cl.site.s", Region)
+        commune = GeoAdmin.objects.ancestor("cl.site.s", AdminArea)
+        country = GeoAdmin.objects.ancestor("cl.site.s", "country")
+        no_site = GeoAdmin.objects.ancestor("cl.site.s", Site)
+    region_before_the_split = GeoAdmin.objects.as_of("2018-01-01").ancestor("cl.site.s", Region)
+
+    assert [key(region_before_the_split), key(region_after_the_split)] == [
+        "cl.region.biobio",
+        "cl.region.nuble",
+    ]
+    assert (type(commune), key(commune)) == (Commune, "cl.commune.chillan")
+    assert (key(country), key(no_site)) == ("cl", None)
+
+
+def test_inserting_a_level_changes_ancestors_depths_but_not_the_nearest_of_a_type() -> None:
+    site_s = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
+    m1 = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")
+    m1_in_s = Edge(SiteComposition, "cl.machine.m1", "cl.site.s", start="2015-03-01")
+    s_as_root = Edge(SiteComposition, "cl.site.s", None, start="2015-03-01")
+
+    def m1s_site_and_ancestors() -> tuple[str | None, list[tuple[str, int]]]:
+        objects = SiteComposition.objects.as_of("2021-01-01")
+        return (
+            key(objects.ancestor("cl.machine.m1", Site)),
+            keys_and_depths(objects.ancestors("cl.machine.m1")),
+        )
+
+    sync(DesiredState(SAMPLE, claims=[site_s, m1], edges=[s_as_root, m1_in_s]))
+    before = m1s_site_and_ancestors()
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[
+                site_s,
+                m1,
+                Claim("cl.group.s1", MachineGroup, "Site S block 1", start="2020-07-01"),
+            ],
+            edges=[
+                s_as_root,
+                dataclasses.replace(m1_in_s, end="2020-07-01"),
+                Edge(SiteComposition, "cl.group.s1", "cl.site.s", start="2020-07-01"),
+                Edge(SiteComposition, "cl.machine.m1", "cl.group.s1", start="2020-07-01"),
+            ],
+        )
+    )
+
+    assert before == ("cl.site.s", [("cl.site.s", 1)])
+    assert m1s_site_and_ancestors() == ("cl.site.s", [("cl.group.s1", 1), ("cl.site.s", 2)])

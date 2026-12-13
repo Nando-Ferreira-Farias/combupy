@@ -396,7 +396,7 @@ def test_unparsable_values_are_reported_with_their_file_line_and_column(folder: 
         "cl.machine.m1|2015-03-01||lots|operating|maybe|nuclear",
         "cl.machine.m2|2010-13-01|||reserve||",
         "cl.machine.m3|2021-01-01|2020-01-01||reserve||",
-        "|||||",
+        "|||||true|",
         "cl.machine.m5|||1|operating|||8",
         "cl.machine.m6|||1|operating|false|solar",
     )
@@ -670,3 +670,24 @@ def test_an_attribute_or_relation_column_cant_take_the_name_of_a_period_column(
         "demo.Supply.valid_to: combupy uses the name valid_to itself, so a relation's column"
         " can't have it",
     ]
+
+
+def test_lines_may_end_in_crlf_blank_ones_are_skipped_and_cells_are_trimmed(
+    folder: Folder,
+) -> None:
+    path = folder.write("entity/region.tsv")
+    path.write_bytes(
+        b"\xef\xbb\xbfkey\tname\texists_from\texists_to\r\n"
+        b"\r\n"
+        b"cl.region.biobio\tB\xedob\xedo\t\t\r\n"
+        b"\t\t\t\r\n"
+        b"cl.region.nuble\t \xc3\x91uble \t2018-09-06\t\r\n"
+    )
+
+    reading = read_folder(folder.root)
+
+    assert reading.problems == (Problem(path, 3, None, "the line is not UTF-8 text"),)
+    assert reading.state is not None
+    assert reading.state.claims == (
+        Claim("cl.region.nuble", "region", "Ñuble", SEPTEMBER_6_2018_IN_CHILE),
+    )

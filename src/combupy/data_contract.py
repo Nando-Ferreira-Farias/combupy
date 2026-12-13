@@ -440,18 +440,21 @@ def _table(
     """The rows of the file `path`, each with its cells by column, and the problems of its
     header, which must name only `columns` and every one of `required`. A file whose header has
     a problem gives no rows. A line with more cells than the header is a problem of its row."""
-    lines = path.read_text().splitlines()
+    lines = _lines(path)
     if not lines:
         return [], []
-    header = [cell.strip() for cell in lines[0].split("\t")]
-    problems = _header_problems(path, header, columns, required)
+    (header_line, header), *body = lines
+    if header is None:
+        return [], [Problem(path, header_line, None, _NOT_UTF8)]
+    problems = _header_problems(path, header_line, header, columns, required)
     if problems:
         return [], problems
     rows = []
-    for number, line in enumerate(lines[1:], start=2):
-        cells = [cell.strip() for cell in line.split("\t")]
-        row = _Row(path, number, dict(zip(header, cells, strict=False)), time_zone)
-        if len(cells) > len(header):
+    for number, cells in body:
+        row = _Row(path, number, dict(zip(header, cells or (), strict=False)), time_zone)
+        if cells is None:
+            row.problem(None, _NOT_UTF8)
+        elif len(cells) > len(header):
             row.problem(
                 None, f"the line has {len(cells)} cells, but the header has {len(header)} columns"
             )
@@ -459,23 +462,46 @@ def _table(
     return rows, []
 
 
+_NOT_UTF8 = "the line is not UTF-8 text"
+
+
+def _lines(path: Path) -> list[tuple[int, list[str] | None]]:
+    """The lines of the file `path` that aren't blank, each with its number and its trimmed
+    cells (None if it isn't UTF-8 text). A line may end in CRLF, and the file may start with a
+    byte order mark."""
+    lines = []
+    for number, line in enumerate(path.read_bytes().split(b"\n"), start=1):
+        try:
+            text = line.decode("utf-8-sig" if number == 1 else "utf-8")
+        except UnicodeDecodeError:
+            lines.append((number, None))
+            continue
+        cells = [cell.strip() for cell in text.removesuffix("\r").split("\t")]
+        if any(cells):
+            lines.append((number, cells))
+    return lines
+
+
 def _header_problems(
-    path: Path, header: Sequence[str], columns: Sequence[str], required: Sequence[str]
+    path: Path, line: int, header: Sequence[str], columns: Sequence[str], required: Sequence[str]
 ) -> list[Problem]:
     problems = []
     for number, name in enumerate(header, start=1):
         if not name:
-            problems.append(Problem(path, 1, None, f"column {number} of the header has no name"))
+            problems.append(Problem(path, line, None, f"column {number} of the header has no name"))
         elif name not in columns:
             problems.append(
                 Problem(
-                    path, 1, name, f"unknown column; this file's columns are {', '.join(columns)}"
+                    path,
+                    line,
+                    name,
+                    f"unknown column; this file's columns are {', '.join(columns)}",
                 )
             )
         elif name in header[: number - 1]:
-            problems.append(Problem(path, 1, name, "the column appears more than once"))
+            problems.append(Problem(path, line, name, "the column appears more than once"))
     problems += [
-        Problem(path, 1, name, "a required column is missing")
+        Problem(path, line, name, "a required column is missing")
         for name in required
         if name not in header
     ]

@@ -408,3 +408,95 @@ def test_a_tree_from_an_entity_needs_something_to_place_it_but_not_an_edge_of_it
 def test_a_tree_from_a_key_that_names_no_entity_is_an_error() -> None:
     with pytest.raises(LookupError, match=r"there is no entity cl\.nowhere"):
         GeoAdmin.objects.tree("cl.nowhere")
+
+
+SITES = [
+    Claim("cl.site.s", Site, "Site S"),
+    Claim("cl.site.t", Site, "Site T"),
+    Claim("cl.site.u", Site, "Site U"),
+]
+
+
+def test_a_cycle_across_datasets_is_refused_even_where_priority_hides_one_of_its_edges() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=SITES,
+            edges=[
+                Edge(SiteComposition, "cl.site.s", None),
+                Edge(SiteComposition, "cl.site.t", "cl.site.s", start="2019-01-01"),
+            ],
+        )
+    )
+    s_under_t = Edge(SiteComposition, "cl.site.s", "cl.site.t", start="2019-01-01")
+
+    with pytest.raises(RuleViolationError) as error:
+        sync(DesiredState(OTHER, claims=SITES, edges=[s_under_t]))
+    sync(
+        DesiredState(
+            OTHER,
+            claims=SITES,
+            edges=[dataclasses.replace(s_under_t, start=None, end="2019-01-01")],
+        )
+    )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.other: cl.site.s: placing it under cl.site.t in site_composition in"
+        " [2019-01-01T03:00:00+00:00, ∞) makes a cycle, as test.sample places cl.site.t under"
+        " cl.site.s in [2019-01-01T03:00:00+00:00, ∞)"
+    ]
+    assert parent_of("cl.site.s", "2018-01-01", SiteComposition) == (None, "test.sample")
+
+
+def test_a_loop_of_edges_is_a_cycle_only_if_one_instant_falls_within_all_of_them() -> None:
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=SITES,
+            edges=[Edge(SiteComposition, "cl.site.s", "cl.site.t", "2000-01-01", "2010-01-01")],
+        )
+    )
+    sync(
+        DesiredState(
+            OTHER,
+            claims=SITES,
+            edges=[Edge(SiteComposition, "cl.site.t", "cl.site.u", "2005-01-01", "2015-01-01")],
+        )
+    )
+    u_under_s = Edge(SiteComposition, "cl.site.u", "cl.site.s", start="2012-01-01")
+
+    sync(DesiredState(CURATED, claims=SITES, edges=[u_under_s]))
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(
+                CURATED, claims=SITES, edges=[dataclasses.replace(u_under_s, start="2008-01-01")]
+            )
+        )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "cl.curated: cl.site.u: placing it under cl.site.s in site_composition in"
+        " [2008-01-01T03:00:00+00:00, ∞) makes a cycle, as test.sample places cl.site.s under"
+        " cl.site.t in [2000-01-01T03:00:00+00:00, 2010-01-01T03:00:00+00:00) and test.other"
+        " places cl.site.t under cl.site.u in"
+        " [2005-01-01T03:00:00+00:00, 2015-01-01T03:00:00+00:00)"
+    ]
+
+
+def test_a_cycle_within_one_dataset_is_reported_once() -> None:
+    with pytest.raises(RuleViolationError) as error:
+        sync(
+            DesiredState(
+                SAMPLE,
+                claims=SITES,
+                edges=[
+                    Edge(SiteComposition, "cl.site.s", "cl.site.t"),
+                    Edge(SiteComposition, "cl.site.t", "cl.site.s", start="2019-01-01"),
+                ],
+            )
+        )
+
+    assert [str(violation) for violation in error.value.violations] == [
+        "test.sample: cl.site.s: placing it under cl.site.t in site_composition in [-∞, ∞)"
+        " makes a cycle, as test.sample places cl.site.t under cl.site.s in"
+        " [2019-01-01T03:00:00+00:00, ∞)"
+    ]

@@ -60,6 +60,14 @@ class Site(Facility):
         name = "Site"
 
 
+class Technology(models.CodeTable):
+    """Generation technologies."""
+
+    class Meta:
+        code = "technology"
+        codes = (("solar", "Solar PV"), ("wind", "Wind"), ("hydro", "Hydro"))
+
+
 class Machine(Facility):
     capacity_mw = models.Numeric(null=True)
     status = models.Text()
@@ -68,6 +76,7 @@ class Machine(Facility):
     hybrid = models.Boolean(null=True)
     commissioned = models.Date(null=True)
     inspected = models.Timestamp(null=True)
+    technology = models.Code(Technology, null=True)
 
     class Meta:
         code = "machine"

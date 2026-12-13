@@ -21,6 +21,8 @@ from typing import Any
 
 from combupy.models import (
     Attribute,
+    CodeTable,
+    CodeTableMeta,
     EntityTypeMeta,
     Hierarchy,
     HierarchyMeta,
@@ -115,16 +117,33 @@ class HierarchyInfo:
     """The class that declares it."""
 
 
+@dataclass(frozen=True)
+class CodeTableInfo:
+    """A code table, as the catalog holds it."""
+
+    code: str
+    """The code table's code, which is its table's name."""
+    codes: Mapping[str, str]
+    """The name of each code, by code, in the order they are declared."""
+    declaration: CodeTableMeta
+    """The class that declares it."""
+
+
 class Catalog:
     """A project's checked catalog."""
 
     def __init__(
-        self, entity_types: Iterable[EntityTypeInfo], hierarchies: Iterable[HierarchyInfo] = ()
+        self,
+        entity_types: Iterable[EntityTypeInfo],
+        hierarchies: Iterable[HierarchyInfo] = (),
+        code_tables: Iterable[CodeTableInfo] = (),
     ) -> None:
         self.entity_types: Mapping[str, EntityTypeInfo] = {t.code: t for t in entity_types}
         """The entity types by code, each after its parent type."""
         self.hierarchies: Mapping[str, HierarchyInfo] = {h.code: h for h in hierarchies}
         """The hierarchies by code."""
+        self.code_tables: Mapping[str, CodeTableInfo] = {c.code: c for c in code_tables}
+        """The code tables by code."""
 
     def lineage(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type above it, nearest first."""
@@ -181,7 +200,11 @@ def load_catalog(modules: Iterable[ModuleType]) -> Catalog:
         _declarations(scope, HierarchyRulesMeta, lambda cls: cls is not HierarchyRules),
         key=lambda cls: cls._meta.order,
     )
-    return _Checker(scope, declarations, hierarchies, extensions).check()
+    code_tables = sorted(
+        _declarations(scope, CodeTableMeta, lambda cls: cls is not CodeTable),
+        key=lambda cls: cls._meta.order,
+    )
+    return _Checker(scope, declarations, hierarchies, extensions, code_tables).check()
 
 
 def _declarations[M: type](
@@ -220,21 +243,24 @@ class _Checker:
         declarations: list[EntityTypeMeta],
         hierarchies: Sequence[HierarchyMeta] = (),
         extensions: Sequence[HierarchyRulesMeta] = (),
+        code_tables: Sequence[CodeTableMeta] = (),
     ) -> None:
         self.scope = scope
         self.declarations = declarations
         self.hierarchies = hierarchies
         self.extensions = extensions
         """The declarations of more rules for a hierarchy."""
+        self.code_tables = code_tables
         self.problems: list[str] = []
 
     def check(self) -> Catalog:
         entity_types = self._entity_types()
         self._check_attributes(entity_types)
         hierarchies = self._hierarchies({info.code for info in entity_types})
+        code_tables = self._code_tables()
         if self.problems:
             raise CatalogError(self.problems)
-        return Catalog(entity_types, hierarchies)
+        return Catalog(entity_types, hierarchies, code_tables)
 
     def _entity_types(self) -> list[EntityTypeInfo]:
         by_code: dict[str, list[EntityTypeMeta]] = {}
@@ -422,6 +448,16 @@ class _Checker:
         if isinstance(ref, EntityTypeMeta):
             return ref in self.declarations
         return ref in type_codes
+
+    def _code_tables(self) -> list[CodeTableInfo]:
+        code_tables = []
+        for cls in self.code_tables:
+            meta = cls._meta
+            assert meta.code is not None
+            codes = meta.codes.items() if isinstance(meta.codes, Mapping) else meta.codes
+            assert isinstance(codes, Iterable)
+            code_tables.append(CodeTableInfo(meta.code, dict(codes), cls))
+        return code_tables
 
 
 def _code(ref: object) -> str:

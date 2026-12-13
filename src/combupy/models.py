@@ -150,6 +150,11 @@ class Attribute[T]:
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self.name}>"
 
+    @property
+    def column(self) -> str:
+        """The column of its attribute table that holds it: its name, unless it holds an id."""
+        return self.name
+
     def to_python(self, value: object, time_zone: str) -> T:
         """`value` as the attribute's Python type. Raises `ValueError` naming what is wrong.
 
@@ -255,6 +260,36 @@ class Timestamp(Attribute[datetime]):
             moment: InstantLike = value
             return instant(moment, time_zone)
         return None
+
+
+class Code(Attribute[str]):
+    """An attribute whose value is one of a code table's codes, such as a generation technology.
+
+    `table` is the code table, as its class or its code. Versions, reads and data files give the
+    code itself. Its column, `<name>_id`, holds the id of the code's row.
+    """
+
+    kind = "code"
+    expected = "a code"
+
+    def __init__(self, table: CodeTableRef, *, null: bool = False) -> None:
+        super().__init__(null=null)
+        self.table = table
+        """The code table, as its class or its code."""
+
+    @property
+    def table_code(self) -> str:
+        """The code table's code, which is its table's name."""
+        if isinstance(self.table, CodeTableMeta):
+            return str(self.table._meta.code)
+        return str(self.table)
+
+    @property
+    def column(self) -> str:
+        return f"{self.name}_id"
+
+    def _convert(self, value: object, time_zone: str) -> str | None:
+        return value if isinstance(value, str) else None
 
 
 class DoesNotExist(LookupError):
@@ -412,3 +447,40 @@ class HierarchyRulesMeta(type):
 class HierarchyRules(metaclass=HierarchyRulesMeta):
     """The base class of declarations that add rules to a hierarchy, such as one that another
     module declares."""
+
+
+@dataclass(frozen=True)
+class CodeTableOptions:
+    """A code table's declaration as its class states it, unchecked."""
+
+    code: str | None
+    codes: object
+    """The (code, name) pairs, or a mapping of names by code."""
+    order: int
+
+
+class CodeTableMeta(type):
+    """Reads a code table's `Meta` when its class is created."""
+
+    _meta: CodeTableOptions
+
+    def __new__(
+        mcs, name: str, bases: tuple[type, ...], namespace: dict[str, Any], **kwargs: Any
+    ) -> CodeTableMeta:
+        cls = super().__new__(mcs, name, bases, namespace, **kwargs)
+        meta = namespace.get("Meta")
+        cls._meta = CodeTableOptions(
+            code=getattr(meta, "code", None),
+            codes=getattr(meta, "codes", ()),
+            order=next(_creation_order),
+        )
+        return cls
+
+
+class CodeTable(metaclass=CodeTableMeta):
+    """The base class of a project's code tables: fixed reference lists of codes, each with a
+    name, that `Code` attributes take their values from."""
+
+
+type CodeTableRef = CodeTableMeta | str
+"""A code table, as its class or its code."""

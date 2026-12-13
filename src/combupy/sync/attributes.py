@@ -2,6 +2,8 @@
 
 Each row is one dataset's version of one entity's attributes of that type. A dataset has at most
 one version of an entity's attributes starting at a given instant, so the start picks it out.
+
+A version holds codes where the row holds the ids of the codes' rows.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from collections.abc import Iterator
 import sqlalchemy as sa
 
 from combupy.facts import AttributeVersion
+from combupy.models import Code
 from combupy.periods import Period
 from combupy.sync.fact_table import FactTable, Ids
 
@@ -27,7 +30,7 @@ class AttributeTable(FactTable[AttributeVersion]):
             names = list(t.catalog.entity_types[code].attributes)
             query = (
                 sa.select(t.dataset.c.key, t.entity.c.key, table.c.valid)
-                .add_columns(*[table.c[name] for name in names])
+                .add_columns(*[t.attribute_value(code, name) for name in names])
                 .join_from(table, t.dataset)
                 .join(t.entity, t.entity.c.id == table.c.entity_id)
                 .order_by(t.entity.c.key, sa.func.lower(table.c.valid).nulls_first())
@@ -48,4 +51,11 @@ class AttributeTable(FactTable[AttributeVersion]):
         )
 
     def columns(self, fact: AttributeVersion, ids: Ids) -> dict[str, object]:
-        return {**fact.attributes, "entity_id": ids.entities[fact.key]}
+        declared = self.tables.catalog.entity_types[fact.type_code].attributes
+        row: dict[str, object] = {"entity_id": ids.entities[fact.key]}
+        for name, value in fact.attributes.items():
+            attribute = declared[name]
+            if isinstance(attribute, Code):
+                value = self.tables.code_id(attribute.table_code, str(value))
+            row[attribute.column] = value
+        return row

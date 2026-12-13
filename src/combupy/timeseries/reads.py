@@ -38,7 +38,8 @@ class QueryResult:
     time_zone: str
     """The query's time zone."""
     names: tuple[str, ...]
-    """The names of the columns: one per dimension left, then `ref_ts` and `value`."""
+    """The names of the columns: one per dimension left, then `ref_ts`, `issue_ts` when every
+    issue of a double-axis ticker is read, and `value`."""
     records: Sequence[tuple[Any, ...]]
     """Each row's values, in the order of `names`."""
 

@@ -57,6 +57,24 @@ class QueryBuilder:
             {"from": _instant(from_), "until": _instant(until), "until_inclusive": until_inclusive}
         )
 
+    def known_at(self, instant: InstantLike | None = None) -> QueryBuilder:
+        """Read a double-axis ticker as known at `instant`: for each series and `ref_ts`, the
+        point with the latest `issue_ts` at or before it. Without `instant`, the query reads
+        known at now, as it does when it states no issue mode. It replaces the issue mode the
+        query had."""
+        issue = None if instant is None else {"known_at": _instant(instant)}
+        return self._with({"issue": issue})
+
+    def issued_at(self, instant: InstantLike) -> QueryBuilder:
+        """Read only the points of a double-axis ticker issued at `instant`, such as one run of a
+        forecast. It replaces the issue mode the query had."""
+        return self._with({"issue": {"at": _instant(instant)}})
+
+    def all_issues(self) -> QueryBuilder:
+        """Read every issue of a double-axis ticker's points, with `issue_ts` as a column. It
+        replaces the issue mode the query had."""
+        return self._with({"issue": "all"})
+
     def filter(self, **values: Any) -> QueryBuilder:
         """Filter each named dimension to a value, or to any of a list of values. An entity
         dimension's value may be an entity, an id or a key. A dimension's operation replaces

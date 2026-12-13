@@ -50,7 +50,7 @@ from combupy.timeseries.definitions import (
     ValueType,
 )
 from combupy.timeseries.points import PointError, write_points
-from combupy.timeseries.query_model import Filter, Query, QueryError
+from combupy.timeseries.query_model import Filter, IssuedAt, KnownAt, Query, QueryError
 from combupy.timeseries.reads import QueryResult, read_points
 
 __all__ = [
@@ -59,6 +59,8 @@ __all__ = [
     "Dimension",
     "EntityDimension",
     "Filter",
+    "IssuedAt",
+    "KnownAt",
     "PointError",
     "Query",
     "QueryBuilder",

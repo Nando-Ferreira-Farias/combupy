@@ -232,3 +232,87 @@ def test_show_json_marks_the_aliases_in_force_at_the_instant(
         "code": "S1",
         "valid": {"from": "2014-06-01T00:00:00-04:00", "to": "2015-03-01T00:00:00-03:00"},
     }
+
+
+@pytest.mark.usefixtures("site_s")
+def test_show_json_marks_nothing_before_the_entity_exists(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shown = show_json(["cl.site.s", "--as-of", "2014-01-01"], capsys)
+
+    assert shown["exists"] is False
+    assert [
+        (kind, version["dataset"])
+        for kind in ("claims", "attributes", "edges", "aliases")
+        for version in shown[kind]
+        if version["seen"]
+    ] == []
+    assert len(shown["claims"]) == 2
+
+
+@pytest.mark.usefixtures("site_s")
+def test_show_exits_2_naming_an_as_of_instant_it_cannot_read(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code, out, err = run(["show", "cl.site.s", "--as-of", "last year"], capsys)
+
+    assert (exit_code, out) == (2, "")
+    assert err == "combupy: error: --as-of: 'last year' is not a date or an ISO timestamp\n"
+
+
+@pytest.mark.usefixtures("site_s")
+def test_show_lists_every_datasets_versions_and_stars_the_ones_readers_see(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code, out, err = run(["show", "cl.site.s", "--as-of", "2019-01-01"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out == (
+        "cl.site.s: Site S (site), lifetime [2014-06-01, ∞)\n"
+        "As of 2019-01-01, readers see the versions marked *.\n"
+        "\n"
+        "claims:\n"
+        "  * [2015-03-01, ∞)  Site S  [test.sample, priority 0]\n"
+        "    [2014-06-01, ∞)  S solar park  [test.other, priority 100]\n"
+        "\n"
+        "attributes:\n"
+        "    [2014-06-01, ∞)  site: capacity_mw=95 status=operating  [test.other, priority 100]\n"
+        "  * [2015-03-01, 2020-07-01)  site: capacity_mw=100 status=operating"
+        "  [test.sample, priority 0]\n"
+        "    [2020-07-01, ∞)  site: capacity_mw=130 status=operating  [test.sample, priority 0]\n"
+        "\n"
+        "edges:\n"
+        "    [2014-06-01, ∞)  geo_admin: under cl.commune.pinto  [test.other, priority 100]\n"
+        "  * [2015-03-01, ∞)  geo_admin: under cl.commune.chillan  [test.sample, priority 0]\n"
+        "  * [2015-03-01, ∞)  site_composition: a root  [test.sample, priority 0]\n"
+        "\n"
+        "aliases:\n"
+        "  * [2015-03-01, ∞)  cl.cen 101  [test.sample, priority 0]\n"
+        "    [2014-06-01, 2015-03-01)  cl.cen S1  [test.other, priority 100]\n"
+    )
+
+
+@pytest.mark.usefixtures("demo")
+def test_show_says_when_the_entity_does_not_exist_at_the_instant_or_has_no_facts_of_a_kind(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sync(
+        DesiredState(SAMPLE, claims=[Claim("cl.commune.chillan", Commune, "Chillán", "2000-01-01")])
+    )
+
+    exit_code, out, err = run(["show", "cl.commune.chillan", "--as-of", "1999-06-30T12:00"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out == (
+        "cl.commune.chillan: Chillán (commune), lifetime [2000-01-01, ∞)\n"
+        "As of 1999-06-30T12:00:00-04:00, it does not exist, so readers see none of its facts.\n"
+        "\n"
+        "claims:\n"
+        "    [2000-01-01, ∞)  Chillán  [test.sample, priority 0]\n"
+        "\n"
+        "attributes: none\n"
+        "\n"
+        "edges: none\n"
+        "\n"
+        "aliases: none\n"
+    )

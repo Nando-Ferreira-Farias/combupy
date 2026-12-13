@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from combupy.data_contract import DataContractError, FolderReading, Problem, read_folder
+from combupy.data_contract import DataContractError, FolderReading, Problem, header, read_folder
+from combupy.registry import teardown
 from combupy.sync import (
     Alias,
     AttributeVersion,
@@ -566,4 +567,67 @@ def test_a_folder_without_a_dataset_file_is_not_a_dataset_folder(folder: Folder)
     )
     assert read_folder(missing) == FolderReading(
         missing, None, (Problem(missing, None, None, "there is no such folder"),)
+    )
+
+
+def test_each_files_expected_header_follows_from_the_catalog(folder: Folder) -> None:
+    assert header("_dataset.tsv") == ("field", "value")
+    assert header("entity/site.tsv") == ("key", "name", "exists_from", "exists_to")
+    assert header("attribute/site.tsv") == (
+        "key",
+        "valid_from",
+        "valid_to",
+        "capacity_mw",
+        "status",
+    )
+    assert header("hierarchy/geo_admin.tsv") == ("child", "parent", "valid_from", "valid_to")
+    assert header("relation/supply.tsv") == ("machine", "site", "valid_from", "valid_to", "share")
+    assert header("alias/cl.cut.tsv") == ("key", "code", "valid_from", "valid_to")
+    with pytest.raises(LookupError, match=r"^there is no entity type planet$"):
+        header("entity/planet.tsv")
+    with pytest.raises(LookupError, match=r"^unknown file; a dataset folder holds only"):
+        header("geometry/site.tsv")
+
+
+SITES = """
+    from combupy import models
+
+
+    class Site(models.EntityType):
+        capacity_mw = models.Numeric(null=True)
+        {attribute}
+
+        class Meta:
+            code = "site"
+"""
+
+
+def test_adding_an_attribute_to_the_catalog_adds_its_column_to_the_expected_header(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_MODELS", "demo.models")
+    project.write("demo/__init__.py", "")
+    project.write("demo/models.py", SITES.format(attribute=""))
+    folder = Folder(project.root / "data" / "test.sample")
+    folder.write("_dataset.tsv", "field|value", "key|test.sample", "kind|curated")
+    sites = folder.write(
+        "attribute/site.tsv", "key|valid_from|valid_to|capacity_mw", "cl.site.s|2015-03-01||100"
+    )
+    before = header("attribute/site.tsv")
+    assert read_folder(folder.root).problems == ()
+
+    project.write("demo/models.py", SITES.format(attribute="status = models.Text()"))
+    teardown()
+    project.forget_modules()
+
+    assert before == ("key", "valid_from", "valid_to", "capacity_mw")
+    assert header("attribute/site.tsv") == (
+        "key",
+        "valid_from",
+        "valid_to",
+        "capacity_mw",
+        "status",
+    )
+    assert read_folder(folder.root).problems == (
+        Problem(sites, 1, "status", "a required column is missing"),
     )

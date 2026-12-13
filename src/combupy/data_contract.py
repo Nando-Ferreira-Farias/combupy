@@ -33,7 +33,7 @@ import os
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, cast
 
 from combupy import conf
@@ -123,13 +123,11 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
             problems.append(_unknown(path, _DATASET_FOLDER))
             continue
         for file in _entries(path):
-            if file.is_dir() or file.suffix != ".tsv":
-                problems.append(
-                    _unknown(file, f"the {path.name} folder holds only {_FILES[path.name]}")
-                )
+            if file.is_dir():
+                problems.append(_unknown(file, _holds(path.name)))
                 continue
             try:
-                layout = _LAYOUTS[path.name](registry.catalog, file.stem)
+                layout = _layout(registry.catalog, path.name, file)
             except LookupError as error:
                 problems.append(Problem(file, None, None, str(error.args[0])))
                 continue
@@ -144,6 +142,33 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     return FolderReading(root, state, tuple(problems))
 
 
+def header(file: str) -> tuple[str, ...]:
+    """The columns of `file`, a file of a dataset folder such as `attribute/site.tsv`, in the
+    order a file writes them, as the current registry's catalog makes them.
+
+    Raises `LookupError` saying why a dataset folder can't hold the file.
+    """
+    parts = PurePosixPath(file).parts
+    if parts == ("_dataset.tsv",):
+        return _DATASET_COLUMNS
+    if len(parts) != 2 or parts[0] not in _LAYOUTS:
+        raise LookupError(f"unknown file; {_DATASET_FOLDER}")
+    return _layout(current().catalog, parts[0], PurePosixPath(parts[1])).columns
+
+
+def _layout(catalog: Catalog, directory: str, file: PurePath) -> _Layout:
+    """The layout of `file` in the folder `directory` of a dataset folder. Raises `LookupError`
+    saying why there is none."""
+    if file.suffix != ".tsv":
+        raise LookupError(f"unknown file; {_holds(directory)}")
+    return _LAYOUTS[directory](catalog, file.stem)
+
+
+def _holds(directory: str) -> str:
+    return f"the {directory} folder holds only {_FILES[directory]}"
+
+
+_DATASET_COLUMNS = ("field", "value")
 _FIELDS = ("key", "kind", "priority", "timezone", "description")
 """The fields of `_dataset.tsv`."""
 _REQUIRED_FIELDS = ("key", "kind")
@@ -152,8 +177,7 @@ _REQUIRED_FIELDS = ("key", "kind")
 def _fields(path: Path, problems: list[Problem]) -> dict[str, str]:
     """The fields that `_dataset.tsv` (at `path`) states, each with a value it may have. Adds
     every problem with them to `problems`."""
-    columns = ("field", "value")
-    rows, header_problems = _table(path, columns, columns, "")
+    rows, header_problems = _table(path, _DATASET_COLUMNS, _DATASET_COLUMNS, "")
     problems += header_problems
     if header_problems:
         return {}

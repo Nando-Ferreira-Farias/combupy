@@ -9,6 +9,8 @@ from importlib.metadata import version
 from importlib.util import find_spec
 from pathlib import Path
 
+from combupy.skills import install_skills
+
 TEMPLATE = Path(__file__).parent / "project_template"
 """The files `start_project` writes, as they sit in the project.
 
@@ -27,7 +29,8 @@ def start_project(name: str, directory: Path | None = None) -> Path:
     """Write a new project named `name` into `directory` (default: `./<name>`) and return it.
 
     The name is also the project's package's name, so it must be a valid package name that no
-    other module has. The directory must be empty or not exist yet.
+    other module has. The directory must be empty or not exist yet. combupy's agent skills go
+    into the project's `.claude/skills/`.
     """
     problem = name_problem(name)
     if problem:
@@ -38,6 +41,7 @@ def start_project(name: str, directory: Path | None = None) -> Path:
     if root.exists() and any(root.iterdir()):
         raise ProjectError(f"the directory {root} is not empty")
     write_template(root, {"project_name": name, "combupy_version": version("combupy")})
+    install_skills(root / ".claude" / "skills")
     return root
 
 

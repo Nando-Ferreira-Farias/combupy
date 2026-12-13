@@ -19,7 +19,18 @@ Subclassing an entity type makes it the parent type: a region counts as an admin
 everywhere. combupy reads the declarations when the models load (see `combupy.catalog`) and checks
 them there, so a mistake in one class is reported together with the others.
 
-`Region.objects` reads the registry's regions (see `combupy.query`), each an instance of `Region`.
+An entity type declares its attributes in its class body, each with its type::
+
+    class Site(Facility):
+        capacity_mw = models.Numeric(null=True)
+        status = models.Text()
+
+A subtype adds its attributes to those of its parent type: a solar site has a site's attributes
+and its own. Each entity type that declares attributes gets a table of its own, which holds only
+the attributes it declares.
+
+`Region.objects` reads the registry's regions (see `combupy.query`), each an instance of `Region`
+with the attributes in force at the instant.
 
 A hierarchy is a subclass of `Hierarchy`, whose `Meta` lists its rules as (parent type, child type)
 pairs, with None as the parent type of a root type::
@@ -46,9 +57,14 @@ from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from datetime import date, datetime
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any, ClassVar, Self, overload
+
+from combupy.periods import InstantLike, PeriodError, instant
 
 if TYPE_CHECKING:
+    from combupy.facts import AttributeVersion, Claim, Dataset
     from combupy.hierarchies import HierarchyManager
     from combupy.periods import Period
     from combupy.query import Manager
@@ -67,6 +83,8 @@ class EntityTypeOptions:
     """The entity types among the class's bases. A valid declaration has at most one."""
     order: int
     """When the class was created, so that the catalog keeps the declarations in their order."""
+    attributes: tuple[Attribute[Any], ...] = ()
+    """The attributes the class body declares, in their order (not its parent type's)."""
 
 
 class EntityTypeMeta(type):
@@ -87,6 +105,7 @@ class EntityTypeMeta(type):
                 base for base in bases if isinstance(base, EntityTypeMeta) and is_declaration(base)
             ),
             order=next(_creation_order),
+            attributes=tuple(value for value in namespace.values() if isinstance(value, Attribute)),
         )
         return cls
 
@@ -94,6 +113,156 @@ class EntityTypeMeta(type):
 def is_declaration(value: object) -> bool:
     """Whether `value` is a project's entity type class (not `EntityType` itself)."""
     return isinstance(value, EntityTypeMeta) and value is not EntityType
+
+
+class Attribute[T]:
+    """An attribute's declaration, in an entity type's class body. Subclasses give its type.
+
+    On an entity read from the registry, the attribute is its value in force at the read's
+    instant, or None when no version is in force (or the version leaves it null).
+    """
+
+    kind: ClassVar[str]
+    """The attribute's type, as the catalog names it (text, integer, numeric, ...)."""
+    expected: ClassVar[str]
+    """What a value must be, as a message says it."""
+
+    def __init__(self, *, null: bool = False) -> None:
+        self.null = null
+        """Whether a version may leave the attribute out (or None). By default it may not."""
+        self.name = ""
+        """The attribute's name: its name in the class body."""
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self.name = name
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> Self: ...
+
+    @overload
+    def __get__(self, instance: object, owner: type) -> T | None: ...
+
+    def __get__(self, instance: object | None, owner: type) -> Self | T | None:
+        if instance is None:
+            return self
+        return None  # An entity read without a version of the attribute in force.
+
+    def __repr__(self) -> str:
+        return f"<{type(self).__name__} {self.name}>"
+
+    def to_python(self, value: object, time_zone: str) -> T:
+        """`value` as the attribute's Python type. Raises `ValueError` naming what is wrong.
+
+        Strings are read as a data file writes them. An instant in a string, a date or a naive
+        datetime is local to `time_zone`.
+        """
+        try:
+            converted = self._convert(value, time_zone)
+        except (ArithmeticError, PeriodError, TypeError, ValueError):
+            converted = None
+        if converted is None:
+            raise ValueError(f"{value!r} is not {self.expected}")
+        return converted
+
+    def _convert(self, value: object, time_zone: str) -> T | None:
+        """`value` converted, or None if it isn't a value of the attribute's type."""
+        raise NotImplementedError
+
+
+class Text(Attribute[str]):
+    """A text attribute."""
+
+    kind = "text"
+    expected = "text"
+
+    def _convert(self, value: object, time_zone: str) -> str | None:
+        return value if isinstance(value, str) else None
+
+
+class Integer(Attribute[int]):
+    """A whole number attribute."""
+
+    kind = "integer"
+    expected = "a whole number"
+
+    def _convert(self, value: object, time_zone: str) -> int | None:
+        if isinstance(value, str):
+            return int(value)
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+class Numeric(Attribute[Decimal]):
+    """An exact decimal number attribute, read as a `Decimal`."""
+
+    kind = "numeric"
+    expected = "a number"
+
+    def _convert(self, value: object, time_zone: str) -> Decimal | None:
+        if isinstance(value, float):
+            value = repr(value)  # The shortest decimal that reads back as the float.
+        if isinstance(value, str | Decimal) or (
+            isinstance(value, int) and not isinstance(value, bool)
+        ):
+            number = Decimal(value)
+            return number if number.is_finite() else None
+        return None
+
+
+class Float(Attribute[float]):
+    """A floating-point number attribute (double precision)."""
+
+    kind = "float"
+    expected = "a number"
+
+    def _convert(self, value: object, time_zone: str) -> float | None:
+        if isinstance(value, bool):
+            return None
+        return float(value) if isinstance(value, str | int | float | Decimal) else None
+
+
+class Boolean(Attribute[bool]):
+    """A true-or-false attribute."""
+
+    kind = "boolean"
+    expected = "true or false"
+
+    def _convert(self, value: object, time_zone: str) -> bool | None:
+        if isinstance(value, str):
+            return {"true": True, "false": False}.get(value.lower())
+        return value if isinstance(value, bool) else None
+
+
+class Date(Attribute[date]):
+    """A calendar date attribute (a day, with no time zone)."""
+
+    kind = "date"
+    expected = "a date"
+
+    def _convert(self, value: object, time_zone: str) -> date | None:
+        if isinstance(value, str):
+            return date.fromisoformat(value) if len(value) == 10 else None
+        return value if isinstance(value, date) and not isinstance(value, datetime) else None
+
+
+class Timestamp(Attribute[datetime]):
+    """An instant attribute, read in UTC. A plain date is the start of that local day."""
+
+    kind = "timestamp"
+    expected = "a date or a timestamp"
+
+    def _convert(self, value: object, time_zone: str) -> datetime | None:
+        if isinstance(value, str | date):
+            moment: InstantLike = value
+            return instant(moment, time_zone)
+        return None
+
+
+class DoesNotExist(LookupError):
+    """A `get` found no entity. Also reached as `<EntityType>.DoesNotExist`."""
+
+
+class MultipleEntitiesReturned(LookupError):
+    """A `get` found several entities. Also reached as `<EntityType>.MultipleEntitiesReturned`."""
 
 
 class ManagerDescriptor:
@@ -114,6 +283,8 @@ class EntityType(metaclass=EntityTypeMeta):
     """
 
     objects = ManagerDescriptor()
+    DoesNotExist = DoesNotExist
+    MultipleEntitiesReturned = MultipleEntitiesReturned
 
     id: int
     """The entity's id, which never changes."""
@@ -124,11 +295,29 @@ class EntityType(metaclass=EntityTypeMeta):
     lifetime: Period
     """When it exists: from its claims' earliest start to their latest end."""
 
-    def __init__(self, *, id: int, key: str, name: str, lifetime: Period) -> None:
+    def __init__(
+        self, *, id: int, key: str, name: str, lifetime: Period, **attributes: object
+    ) -> None:
         self.id = id
         self.key = key
         self.name = name
         self.lifetime = lifetime
+        for attribute, value in attributes.items():
+            setattr(self, attribute, value)
+
+    def claims(self) -> list[tuple[Dataset, Claim]]:
+        """Every dataset's claim of the entity, each with its dataset, the winning claim first."""
+        from combupy.query import claims_of
+
+        return claims_of(self)
+
+    def attribute_versions(self) -> list[tuple[Dataset, AttributeVersion]]:
+        """Every dataset's versions of the entity's attributes, each with its dataset, whether
+        readers see them or not: type by type (the root type first), then by start, then in the
+        order datasets win."""
+        from combupy.query import attribute_versions_of
+
+        return attribute_versions_of(self)
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, EntityType) and type(other) is type(self) and other.id == self.id

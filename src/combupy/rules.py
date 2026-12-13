@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
-from combupy.facts import Alias, Dataset, Edge
+from combupy.facts import Alias, AttributeVersion, Dataset, Edge
 from combupy.state import RegistryState
 
 
@@ -217,6 +217,48 @@ def aliases_of_entities(context: RuleContext) -> Iterable[Violation]:
             )
 
 
+def attribute_versions_of_entities(context: RuleContext) -> Iterable[Violation]:
+    """An attribute version is about an entity that some dataset claims, of the entity type that
+    declares the attributes (or a subtype), and lies within the entity's lifetime."""
+    entities = context.state.entities()
+    for dataset, version in context.state.facts(AttributeVersion):
+        code = version.type_code
+        entity = entities.get(version.key)
+        if entity is None:
+            yield Violation(
+                dataset.key,
+                f"{version.key}: no dataset claims it, so it can't have {code} attributes",
+            )
+        elif entity.type not in context.catalog.subtypes(code):
+            yield Violation(
+                dataset.key,
+                f"{version.key}: it is a {entity.type}, not a {code}, so it can't have {code}"
+                " attributes",
+            )
+        elif not entity.lifetime.contains(version.period):
+            yield Violation(
+                dataset.key,
+                f"{version.key}: its {code} version in {version.period} lies outside its"
+                f" lifetime {entity.lifetime}",
+            )
+
+
+def one_attribute_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
+    """A dataset's versions of an entity's attributes of one entity type never overlap."""
+    for desired in context.state.datasets.values():
+        facts: dict[tuple[str, ...], list[AttributeVersion]] = {}
+        for version in desired.attributes:
+            facts.setdefault(version.identity, []).append(version)
+        for versions in facts.values():
+            for first, second in itertools.combinations(versions, 2):
+                if first.period.overlaps(second.period):
+                    yield Violation(
+                        desired.dataset.key,
+                        f"{first.key}: its {first.type_code} versions in {first.period} and"
+                        f" {second.period} overlap",
+                    )
+
+
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
@@ -227,6 +269,8 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_parent_at_a_time,
     aliases_of_entities,
     one_entity_per_alias,
+    attribute_versions_of_entities,
+    one_attribute_version_at_a_time,
 ]
 
 

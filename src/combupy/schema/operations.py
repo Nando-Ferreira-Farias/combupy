@@ -14,10 +14,14 @@ ones, and compare the rows in `compare_catalog`. Operations run in this order: t
 changes of entity types, then of hierarchies, then of hierarchy rules (and codes); then the drops
 in the reverse order, so that a row goes before the rows it names. A downgrade runs them
 backwards.
+
+The plugin also compares the exclusion constraints of existing tables (`compare_exclusions`),
+which Alembic's autogenerate sees only in the tables it creates.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -25,10 +29,12 @@ from typing import Any
 import sqlalchemy as sa
 from alembic.autogenerate import renderers
 from alembic.autogenerate.api import AutogenContext
+from alembic.ddl.postgresql import CreateExcludeConstraintOp
 from alembic.operations import MigrateOperation, Operations
-from alembic.operations.ops import UpgradeOps
+from alembic.operations.ops import DropConstraintOp, ModifyTableOps, UpgradeOps
 from alembic.runtime.plugins import Plugin
 from alembic.util import DispatchPriority, PriorityDispatchResult
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 
 from combupy.catalog import Catalog
 
@@ -539,9 +545,77 @@ def _hierarchy_rule_ops(connection: sa.Connection, catalog: Catalog) -> Changes:
     return creates, drops
 
 
+type Exclusion = tuple[str, tuple[tuple[str, str], ...]]
+"""An exclusion constraint's index method, and its (column, operator) pairs in order."""
+
+
+def compare_exclusions(
+    context: AutogenContext,
+    modify_table_ops: ModifyTableOps,
+    schema: str | None,
+    table_name: str,
+    connection_table: sa.Table | None,
+    metadata_table: sa.Table | None,
+) -> PriorityDispatchResult:
+    """Add the operations that bring an existing table's exclusion constraints in line with the
+    metadata's: a drop for each one the metadata lacks or defines otherwise, then a create for
+    each one the table lacks or defines otherwise."""
+    if connection_table is None or metadata_table is None:
+        return PriorityDispatchResult.CONTINUE
+    assert context.connection is not None
+    wanted = {
+        str(constraint.name): constraint
+        for constraint in metadata_table.constraints
+        if isinstance(constraint, ExcludeConstraint)
+    }
+    existing = _exclusions(context.connection, schema, table_name)
+    for name, (using, elements) in existing.items():
+        if name not in wanted or _exclusion(wanted[name]) != (using, elements):
+            stored = CreateExcludeConstraintOp(
+                name, table_name, list(elements), schema=schema, using=using
+            ).to_constraint()
+            modify_table_ops.ops.append(DropConstraintOp.from_constraint(stored))
+    for name, constraint in wanted.items():
+        if existing.get(name) != _exclusion(constraint):
+            modify_table_ops.ops.append(CreateExcludeConstraintOp.from_constraint(constraint))
+    return PriorityDispatchResult.CONTINUE
+
+
+def _exclusion(constraint: ExcludeConstraint) -> Exclusion:
+    elements = tuple(
+        (column.name, constraint.operators[column.name]) for column in constraint.columns
+    )
+    return str(constraint.using), elements
+
+
+_EXCLUDE = re.compile(r"EXCLUDE USING (\w+) \((.*)\)")
+
+
+def _exclusions(
+    connection: sa.Connection, schema: str | None, table_name: str
+) -> dict[str, Exclusion]:
+    """The exclusion constraints of a table in the database that combupy can read, by name."""
+    query = sa.text(
+        "SELECT c.conname, pg_get_constraintdef(c.oid) FROM pg_constraint c"
+        " JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace"
+        " WHERE c.contype = 'x' AND t.relname = :table"
+        " AND n.nspname = coalesce(:schema, current_schema())"
+    )
+    exclusions = {}
+    for name, definition in connection.execute(query, {"table": table_name, "schema": schema}):
+        match = _EXCLUDE.fullmatch(definition)
+        if match is None:
+            continue  # A predicate or an expression: not one of combupy's constraints.
+        using, elements = match.groups()
+        pairs = [element.rsplit(" WITH ", 1) for element in elements.split(", ")]
+        exclusions[name] = using, tuple((column.strip('"'), operator) for column, operator in pairs)
+    return exclusions
+
+
 def setup(plugin: Plugin) -> None:
     """Register the plugin's comparators (Alembic calls it once per process)."""
     plugin.add_autogenerate_comparator(compare_catalog, "schema", priority=DispatchPriority.LAST)
+    plugin.add_autogenerate_comparator(compare_exclusions, "table")
 
 
 setup(Plugin(PLUGIN))

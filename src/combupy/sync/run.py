@@ -25,7 +25,7 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
         store = Store(connection, registry.tables)
         store.lock()
         state, stored = store.load()
-        normalized, violations = normalize(desired, registry.settings.TIME_ZONE)
+        normalized, violations = normalize(desired, registry.settings.TIME_ZONE, registry.catalog)
         before = state.datasets.get(desired.dataset.key)
         entries = diff(before.facts() if before else (), normalized.facts())
         if no_delete:

@@ -188,7 +188,7 @@ class QuerySet[E: EntityType]:
         lineage = catalog.lineage(code)
         columns: dict[str, Column] = {name: t.entity.c[name] for name in ("id", "key", "name")}
         attributes: list[tuple[str, str]] = []
-        for table_code in [*lineage[:-1], *catalog.subtypes(code)]:
+        for table_code in [*reversed(lineage[1:]), *catalog.subtypes(code)]:
             if table_code not in t.attributes:
                 continue
             version = _version_in_force(registry, table_code, at)
@@ -291,7 +291,7 @@ def attribute_versions_of(entity: EntityType) -> list[tuple[Dataset, AttributeVe
     assert code is not None
     versions = []
     with registry.engine.connect() as connection:
-        for table_code in registry.catalog.lineage(code):
+        for table_code in reversed(registry.catalog.lineage(code)):
             if table_code not in t.attributes:
                 continue
             table = t.attributes[table_code]

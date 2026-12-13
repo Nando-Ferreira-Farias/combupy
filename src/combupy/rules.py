@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
-from combupy.facts import Alias, AttributeVersion, Dataset
+from combupy.facts import Alias, AttributeVersion, Dataset, Edge
 from combupy.state import RegistryState
 
 
@@ -94,6 +94,85 @@ def one_claim_per_key(context: RuleContext) -> Iterable[Violation]:
             if claim.key in seen:
                 yield Violation(desired.dataset.key, f"{claim.key} is claimed twice")
             seen.add(claim.key)
+
+
+def edges_of_entities(context: RuleContext) -> Iterable[Violation]:
+    """An edge names a hierarchy of the catalog and entities that some dataset claims, never a
+    child as its own parent, and lies within the lifetimes of the child and the parent."""
+    entities = context.state.entities()
+    for dataset, edge in context.state.facts(Edge):
+        hierarchy, period = edge.hierarchy_code, edge.period
+        problems = []
+        if hierarchy not in context.catalog.hierarchies:
+            problems.append(f"there is no hierarchy {hierarchy}")
+        child = entities.get(edge.child)
+        if child is None:
+            problems.append(f"no dataset claims it, so it can't have an edge in {hierarchy}")
+        elif not child.lifetime.contains(period):
+            problems.append(
+                f"its edge in {hierarchy} in {period} lies outside its lifetime {child.lifetime}"
+            )
+        parent = None if edge.parent is None else entities.get(edge.parent)
+        if edge.parent == edge.child:
+            problems.append(f"it can't be its own parent in {hierarchy}")
+        elif edge.parent is not None and parent is None:
+            problems.append(
+                f"no dataset claims {edge.parent}, so it can't be its parent in {hierarchy}"
+            )
+        elif parent is not None and not parent.lifetime.contains(period):
+            problems.append(
+                f"its edge in {hierarchy} in {period} lies outside the lifetime"
+                f" {parent.lifetime} of its parent {parent.key}"
+            )
+        for problem in problems:
+            yield Violation(dataset.key, f"{edge.child}: {problem}")
+
+
+def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
+    """An edge follows its hierarchy's rules, which match subtypes on both sides: a rule allows
+    the child's type under the parent's, or as a root for an edge with no parent."""
+    entities = context.state.entities()
+    for dataset, edge in context.state.facts(Edge):
+        hierarchy = edge.hierarchy_code
+        child = entities.get(edge.child)
+        parent = None if edge.parent is None else entities.get(edge.parent)
+        if hierarchy not in context.catalog.hierarchies or child is None:
+            continue
+        if edge.parent is not None and parent is None:
+            continue
+        if context.catalog.allows(hierarchy, parent.type if parent else None, child.type):
+            continue
+        place = "as a root" if parent is None else f"under {_a(parent.type)} ({parent.key})"
+        yield Violation(
+            dataset.key, f"{edge.child}: {hierarchy} does not allow {_a(child.type)} {place}"
+        )
+
+
+def one_parent_at_a_time(context: RuleContext) -> Iterable[Violation]:
+    """A dataset places a child under one parent at a time in a hierarchy: its edges of the child
+    there never overlap."""
+    for desired in context.state.datasets.values():
+        versions: dict[tuple[str, ...], list[Edge]] = {}
+        for edge in desired.edges:
+            versions.setdefault(edge.identity, []).append(edge)
+        for edges in versions.values():
+            for first, second in itertools.combinations(edges, 2):
+                if first.period.overlaps(second.period):
+                    yield Violation(
+                        desired.dataset.key,
+                        f"{first.child}: it has two parents at once in {first.hierarchy_code}:"
+                        f" {_parent(first)} in {first.period} and {_parent(second)} in"
+                        f" {second.period}",
+                    )
+
+
+def _parent(edge: Edge) -> str:
+    return "no parent (a root)" if edge.parent is None else edge.parent
+
+
+def _a(code: str) -> str:
+    """`code` with its indefinite article."""
+    return f"{'an' if code[:1] in tuple('aeiou') else 'a'} {code}"
 
 
 def one_entity_per_alias(context: RuleContext) -> Iterable[Violation]:
@@ -185,6 +264,9 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     known_entity_types,
     no_abstract_entities,
     permanent_entity_types,
+    edges_of_entities,
+    edges_follow_hierarchy_rules,
+    one_parent_at_a_time,
     aliases_of_entities,
     one_entity_per_alias,
     attribute_versions_of_entities,

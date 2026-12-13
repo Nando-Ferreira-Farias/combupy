@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Protocol
 
-from combupy.models import EntityTypeMeta
+from combupy.models import EntityTypeMeta, HierarchyMeta
 from combupy.periods import InstantLike, Period
 
 type DatasetKind = Literal["curated", "source", "derived"]
@@ -212,6 +212,48 @@ def period(start: InstantLike | None, end: InstantLike | None) -> Period:
     return Period(start, end)
 
 
+@dataclass(frozen=True)
+class Edge:
+    """A dataset's statement that, during a validity period, the entity `child` sits under the
+    entity `parent` in a hierarchy. With no parent, the child is a root.
+
+    `hierarchy` is the hierarchy, as its class or its code. `child` and `parent` are keys. A
+    child's edges in one hierarchy are versions of one fact: one parent at a time.
+    """
+
+    hierarchy: HierarchyMeta | str
+    child: str
+    parent: str | None
+    start: InstantLike | None = None
+    end: InstantLike | None = None
+
+    @property
+    def identity(self) -> tuple[str, ...]:
+        return (self.hierarchy_code, self.child)
+
+    @property
+    def subject(self) -> str:
+        return self.child
+
+    @property
+    def values(self) -> tuple[object, ...]:
+        return (self.parent,)
+
+    @property
+    def hierarchy_code(self) -> str:
+        if isinstance(self.hierarchy, str):
+            return self.hierarchy
+        return str(self.hierarchy._meta.code)
+
+    @property
+    def period(self) -> Period:
+        """The validity period, once normalized."""
+        return period(self.start, self.end)
+
+    def normalized(self, start: datetime | None, end: datetime | None) -> Edge:
+        return Edge(self.hierarchy_code, self.child, self.parent, start, end)
+
+
 def facts_of(kind: type[Fact]) -> Mapping[str, type[Fact]]:
     """The metadata of a `DesiredState` field that holds facts of the class `kind`."""
     return {"facts": kind}
@@ -224,6 +266,7 @@ class DesiredState:
     dataset: Dataset
     claims: Sequence[Claim] = field(default=(), metadata=facts_of(Claim))
     attributes: Sequence[AttributeVersion] = field(default=(), metadata=facts_of(AttributeVersion))
+    edges: Sequence[Edge] = field(default=(), metadata=facts_of(Edge))
     aliases: Sequence[Alias] = field(default=(), metadata=facts_of(Alias))
 
     def facts(self) -> list[Fact]:

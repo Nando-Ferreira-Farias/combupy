@@ -31,6 +31,26 @@ the attributes it declares.
 
 `Region.objects` reads the registry's regions (see `combupy.query`), each an instance of `Region`
 with the attributes in force at the instant.
+
+A hierarchy is a subclass of `Hierarchy`, whose `Meta` lists its rules as (parent type, child type)
+pairs, with None as the parent type of a root type::
+
+    class GeoAdmin(models.Hierarchy):
+        class Meta:
+            code = "geo_admin"
+            name = "Administrative divisions"
+            rules = [(None, Country), (Country, Region)]
+
+A rule matches subtypes on both sides. A subclass of `HierarchyRules` adds rules to a hierarchy
+that another module declares::
+
+    class SitesInCommunes(models.HierarchyRules):
+        class Meta:
+            hierarchy = GeoAdmin
+            rules = [(Commune, Site)]
+
+Entity types and hierarchies in rules may be given as their classes or their codes.
+`GeoAdmin.objects` reads the hierarchy's edges and trees (see `combupy.hierarchies`).
 """
 
 from __future__ import annotations
@@ -45,6 +65,7 @@ from combupy.periods import InstantLike, PeriodError, instant
 
 if TYPE_CHECKING:
     from combupy.facts import AttributeVersion, Claim, Dataset
+    from combupy.hierarchies import HierarchyManager
     from combupy.periods import Period
     from combupy.query import Manager
 
@@ -306,3 +327,88 @@ class EntityType(metaclass=EntityTypeMeta):
 
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self.key}>"
+
+
+type EntityTypeRef = EntityTypeMeta | str
+"""An entity type, as its class or its code."""
+
+
+@dataclass(frozen=True)
+class HierarchyOptions:
+    """A hierarchy's declaration as its class states it, unchecked."""
+
+    code: str | None
+    name: str | None
+    description: str
+    rules: object
+    """The (parent type, child type) pairs, each type an `EntityTypeRef` (None: a root type)."""
+    order: int
+
+
+class HierarchyMeta(type):
+    """Reads a hierarchy's `Meta` when its class is created."""
+
+    _meta: HierarchyOptions
+
+    def __new__(
+        mcs, name: str, bases: tuple[type, ...], namespace: dict[str, Any], **kwargs: Any
+    ) -> HierarchyMeta:
+        cls = super().__new__(mcs, name, bases, namespace, **kwargs)
+        meta = namespace.get("Meta")
+        cls._meta = HierarchyOptions(
+            code=getattr(meta, "code", None),
+            name=getattr(meta, "name", None),
+            description=getattr(meta, "description", ""),
+            rules=getattr(meta, "rules", ()),
+            order=next(_creation_order),
+        )
+        return cls
+
+
+class HierarchyManagerDescriptor:
+    """Gives each hierarchy class its manager, `<Hierarchy>.objects`."""
+
+    def __get__(self, instance: Hierarchy | None, owner: type[Hierarchy]) -> HierarchyManager:
+        from combupy.hierarchies import HierarchyManager
+
+        if instance is not None:
+            raise AttributeError("objects is reached through a hierarchy's class")
+        return HierarchyManager(owner)
+
+
+class Hierarchy(metaclass=HierarchyMeta):
+    """The base class of a project's hierarchies: named trees of entities that change over time."""
+
+    objects = HierarchyManagerDescriptor()
+
+
+@dataclass(frozen=True)
+class HierarchyRulesOptions:
+    """A declaration of more rules for a hierarchy, as its class states it, unchecked."""
+
+    hierarchy: HierarchyMeta | str | None
+    rules: object
+    order: int
+
+
+class HierarchyRulesMeta(type):
+    """Reads the `Meta` of a declaration of hierarchy rules when its class is created."""
+
+    _meta: HierarchyRulesOptions
+
+    def __new__(
+        mcs, name: str, bases: tuple[type, ...], namespace: dict[str, Any], **kwargs: Any
+    ) -> HierarchyRulesMeta:
+        cls = super().__new__(mcs, name, bases, namespace, **kwargs)
+        meta = namespace.get("Meta")
+        cls._meta = HierarchyRulesOptions(
+            hierarchy=getattr(meta, "hierarchy", None),
+            rules=getattr(meta, "rules", ()),
+            order=next(_creation_order),
+        )
+        return cls
+
+
+class HierarchyRules(metaclass=HierarchyRulesMeta):
+    """The base class of declarations that add rules to a hierarchy, such as one that another
+    module declares."""

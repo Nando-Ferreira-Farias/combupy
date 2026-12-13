@@ -11,6 +11,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pandas as pd
+import polars as pl
+import polars.testing
 import pytest
 from pydantic import ValidationError
 
@@ -532,4 +535,31 @@ def test_a_query_that_reduces_and_pivots_reads_in_one_sql_statement(plants: Regi
 
     assert len(statements_of(plants, reduced_and_pivoted.rows)) == len(
         statements_of(plants, filtered.rows)
+    )
+
+
+def test_a_pivoted_result_converts_to_a_pandas_or_a_polars_frame_with_its_columns() -> None:
+    result = query("FPOWERGEN").filter(scenario="avg").keep("power_plant").pivot("fuel").read()
+    columns: dict[str, list[Any]] = {
+        "power_plant": ["cl.site.s", "cl.site.s", "cl.site.t", "cl.site.t"],
+        "scenario": ["avg", "avg", "avg", "avg"],
+        "ref_ts": [at(1, 0), at(1, 1), at(1, 0), at(1, 1)],
+        "coal": [100.0, 200.0, None, None],
+        "diesel": [1.0, 2.0, 5.0, None],
+        "fuel_oil": [10.0, 20.0, None, None],
+    }
+
+    pd.testing.assert_frame_equal(
+        result.to_pandas(),
+        pd.DataFrame(
+            columns
+            | {"ref_ts": pd.Series(columns["ref_ts"], dtype="datetime64[us, America/Santiago]")}
+        ).astype({"coal": "float64", "diesel": "float64", "fuel_oil": "float64"}),
+    )
+    polars.testing.assert_frame_equal(
+        result.to_polars(),
+        pl.DataFrame(
+            columns
+            | {"ref_ts": pl.Series(columns["ref_ts"], dtype=pl.Datetime("us", "America/Santiago"))}
+        ),
     )

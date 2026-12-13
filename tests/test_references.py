@@ -118,3 +118,11 @@ def test_a_reference_to_an_unclaimed_key_or_outside_the_entitys_lifetime_is_a_vi
         " ∞), outside its lifetime [2016-01-01T03:00:00+00:00, ∞)",
         "test.sample: cl.machine.m2: backs_up references cl.site.x, which no dataset claims",
     ]
+
+
+def test_a_code_that_its_code_table_lacks_is_a_violation() -> None:
+    desired = DesiredState(SAMPLE, claims=[M1], attributes=[machine(technology="nuclear")])
+
+    assert violations(desired) == [
+        "test.sample: cl.machine.m1: technology: the code table technology has no code nuclear"
+    ]

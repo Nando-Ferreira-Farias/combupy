@@ -44,9 +44,10 @@ class QueryResult:
     time_zone: str
     """The query's time zone."""
     names: tuple[str, ...]
-    """The names of the columns. In the long format: one per dimension left, then `ref_ts` and
-    `value`. In the wide format: one per dimension left that isn't pivoted, then `ref_ts`, then
-    the pivoted columns."""
+    """The names of the columns. In the long format: one per dimension left, then `ref_ts`,
+    `issue_ts` when every issue of a double-axis ticker is read, and `value`. In the wide format:
+    one per dimension left that isn't pivoted, then `ref_ts` (and `issue_ts`), then the pivoted
+    columns."""
     records: Sequence[tuple[Any, ...]]
     """Each row's values, in the order of `names`. A pivoted column without a point in a row
     holds None there."""

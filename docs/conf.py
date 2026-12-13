@@ -32,6 +32,7 @@ extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
     "llms_txt",  # In _ext.
+    "combupy_reference",  # In _ext.
 ]
 exclude_patterns = [
     "_build",
@@ -39,6 +40,11 @@ exclude_patterns = [
     "adr",
     "agents",
 ]
+
+# Docstrings mark names with single backquotes, as Markdown does: read them as Python objects,
+# which become links where autodoc documents them.
+default_role = "py:obj"
+autodoc_member_order = "bysource"
 
 html_theme = "pydata_sphinx_theme"
 html_title = "combupy"

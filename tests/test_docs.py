@@ -18,6 +18,9 @@ from pathlib import Path
 
 import pytest
 
+from combupy.cli.app import builtin_command_modules, command_name
+from combupy.conf import SETTINGS, SETTINGS_MODULE
+
 REPO = Path(__file__).resolve().parents[1]
 SITE_URL = "https://nando-ferreira-farias.github.io/combupy/"
 
@@ -132,6 +135,27 @@ def test_llms_txt_links_to_the_main_pages_of_the_dev_docs(site: Path) -> None:
     for link in links:
         assert link.startswith(f"{SITE_URL}dev/"), link
         assert (site / "dev" / link.removeprefix(f"{SITE_URL}dev/")).is_file(), link
+
+
+def test_the_command_reference_has_an_entry_for_every_command(dev_build: Path) -> None:
+    """The entries are generated from the command registry, so a new command gets one."""
+    page = (dev_build / "reference" / "commands.html").read_text()
+
+    commands = [command_name(module) for module in builtin_command_modules()]
+    assert "apply" in commands
+    for name in commands:
+        assert f'id="command-{name}"' in page, name
+
+
+def test_the_settings_reference_has_an_entry_for_every_setting(dev_build: Path) -> None:
+    """The entries are generated from the settings table, so a new setting gets one."""
+    page = (dev_build / "reference" / "settings.html").read_text()
+
+    names = [setting.name for setting in SETTINGS]
+    assert "DATABASE_URL" in names
+    for name in [*names, SETTINGS_MODULE]:
+        assert f'id="setting-{name.lower().replace("_", "-")}"' in page, name
+        assert f"COMBUPY_{name}" in page, name
 
 
 def test_the_site_root_leads_to_the_dev_docs(site: Path) -> None:

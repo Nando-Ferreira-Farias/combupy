@@ -1,4 +1,4 @@
-"""Reading the registry: managers and querysets per entity type, and the `as_of` context.
+"""Reading the registry: managers and querysets per entity type, and the `as_of` context::
 
     Region.objects.as_of("2019-01-01")      # the regions existing then
     with combupy.as_of("2019-01-01"):

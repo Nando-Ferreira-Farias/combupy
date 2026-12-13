@@ -1,4 +1,11 @@
-"""`combupy migrate`: apply combupy's core migrations, then the project's."""
+"""`combupy migrate`: apply combupy's core migrations, then the project's.
+
+The command brings the database at DATABASE_URL up to date, in one transaction: first combupy's
+own core migrations, then the project's, from MIGRATIONS_DIR. A fresh database needs no
+preparation: the registry schema (REGISTRY_SCHEMA) and the `btree_gist` extension are created when
+they are missing. It prints `Applied <revision>: <message>` for each migration it applies, or
+`No migrations to apply.`
+"""
 
 from __future__ import annotations
 

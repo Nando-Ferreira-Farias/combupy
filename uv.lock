@@ -295,6 +295,7 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "testcontainers" },
+    { name = "types-docutils" },
 ]
 docs = [
     { name = "myst-parser" },
@@ -317,6 +318,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.11" },
     { name = "testcontainers", specifier = ">=4.15" },
+    { name = "types-docutils", specifier = ">=0.23.1.20261212" },
 ]
 docs = [
     { name = "myst-parser", specifier = ">=5.2.0" },
@@ -1250,6 +1252,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/4b/13/2cc466bddf26d0085f30a2b2bd56b7f8708b54a54db833eec97c5c69129b/testcontainers-4.15.0.tar.gz", hash = "sha256:085cde086337632e19002719460b7b80bbab2bdd51bb3ea04f77d0de96504706", size = 95340, upload-time = "2026-07-24T23:08:01.731Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/00/7e/424aac8b355597835deb333e757a0e94b5ccf38ad00f07fe6ed1f4e17c88/testcontainers-4.15.0-py3-none-any.whl", hash = "sha256:8796c14e76604031ad39cf0ed3b8e9806283a1fbf5270965c2b1c594caa31b74", size = 160771, upload-time = "2026-07-24T23:08:00.13Z" },
+]
+
+[[package]]
+name = "types-docutils"
+version = "0.23.1.20261212"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/17/fea43e8d87de90cd91263bde2b2a063052fcb6e7b44d818d4e4f181df2fc/types_docutils-0.23.1.20261212.tar.gz", hash = "sha256:fe4419dd46dd6887ee2c4e9f2aee4fcfb50c02a90dafc5aa0e8ba3dcfa0d183f", size = 59115, upload-time = "2026-12-12T16:10:14.125Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ca/5e/15ba0116bcafeaa5836c9af23eabc3f344b2b375b6abf06fc2c3d0551d60/types_docutils-0.23.1.20261212-py3-none-any.whl", hash = "sha256:51200f0f2212509fd6d72c2036ef263f90a8d347817f94388b8e962148651e0f", size = 92211, upload-time = "2026-12-12T16:10:13.026Z" },
 ]
 
 [[package]]

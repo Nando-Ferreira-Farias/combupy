@@ -1,9 +1,9 @@
-"""The data contract: a dataset written as a folder of TSV files, read into its desired state.
+"""The data contract: a dataset written as a folder of TSV files, read into its desired state::
 
     reading = read_folder("data/test.sample")
     plan = sync(reading.desired_state())
 
-A dataset folder holds:
+A dataset folder holds::
 
     _dataset.tsv                  field, value: the dataset's key and kind (curated, source or
                                   derived), and optionally its priority (default 0), timezone

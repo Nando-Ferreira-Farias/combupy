@@ -1,9 +1,19 @@
 """`combupy show <KEY> [--as-of T] [--json]`: an entity's facts from every dataset, with the ones
 readers see at the instant marked.
 
-The command prints `combupy.entity_facts.entity_facts`: each kind of fact that `EntityFacts`
-holds gets a section. A kind's versions print as JSON objects of their fields, and as text through
-`DESCRIPTIONS`, or as their fields' `name=value` for a kind it doesn't list.
+The command prints `combupy.entity_facts.entity_facts`. The text output starts with the entity's
+key, name, type and lifetime, then gives a section for each kind of fact (claims, attributes,
+edges, aliases), with a line for each dataset's version: `*` if readers see it at the instant, its
+validity period, what it says, and its dataset and priority. The JSON output is an object with the
+entity's `key`, `type`, `name`, `lifetime`, `as_of` and `exists`, and a list for each kind of fact:
+each version's `dataset`, `priority`, `seen`, its fields, and its `valid` period (`{"from", "to"}`).
+Instants are ISO timestamps in TIME_ZONE; in the text, a local midnight is a plain date.
+
+An unknown key exits 1; a `--as-of` that isn't a date or an ISO timestamp exits 2.
+
+Each kind of fact that `EntityFacts` holds gets a section: its versions print as JSON objects of
+their fields, and as text through `DESCRIPTIONS`, or as their fields' `name=value` for a kind it
+doesn't list.
 """
 
 from __future__ import annotations

@@ -7,13 +7,15 @@ evaluates it, a method per stage:
 1. `points`: the ticker's series, one column per dimension, joined to their points in the
    ticker's data table;
 2. `range`: the `ref_ts` range;
-3. `issue_mode`: on a double axis, which issue of each point is read;
+3. `issue_mode`: on a double axis, which issues of each point are read: the one known at an
+   instant (the default, at now), the one issued at an instant, or all of them;
 4. `under`: the entities under a hierarchy node that entity dimensions select;
 5. `dimension_operations`: each dimension's operation (filter, keep, reduce), and the values
    a pivot applies to;
 6. `resample`: buckets of `ref_ts`;
-7. `output`: the long format, ordered by the dimensions' columns, then `ref_ts`; or the wide
-   format, with the pivoted dimensions' values as arrays that `reads` turns into columns.
+7. `output`: the long format, ordered by the dimensions' columns, then `ref_ts` (and `issue_ts`
+   when every issue is read); or the wide format, with the pivoted dimensions' values as arrays
+   that `reads` turns into columns.
 
 Each stage takes a `Frame` and returns one. A frame is points in the making: where they come
 from, the conditions they meet so far, and their columns. Stages that only select points add
@@ -30,6 +32,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -42,7 +45,9 @@ from combupy.timeseries.query_model import (
     Aggregation,
     DimensionValue,
     Filter,
+    IssuedAt,
     Keep,
+    KnownAt,
     Pivot,
     Query,
     Reduce,
@@ -85,18 +90,28 @@ class Frame:
     ref_ts: Column
     value: Column
     conditions: tuple[Column, ...] = ()
+    issue_ts: Column | None = None
+    """The points' `issue_ts`, while they still have one: on a double axis, until the issue mode
+    keeps one issue of each point, or for good with every issue."""
 
     def where(self, *conditions: Column) -> Frame:
         """The same points, also meeting `conditions`."""
         return dataclasses.replace(self, conditions=self.conditions + conditions)
 
     def columns(self) -> list[sa.Label[Any]]:
-        """The frame's columns, named: the dimensions, then `ref_ts` and `value`."""
+        """The frame's columns, named: the dimensions, then `ref_ts`, `issue_ts` while the points
+        have one, and `value`."""
+        issue_ts = [] if self.issue_ts is None else [self.issue_ts.label("issue_ts")]
         return [
             *(column.label(name) for name, column in self.dimensions.items()),
             self.ref_ts.label("ref_ts"),
+            *issue_ts,
             self.value.label("value"),
         ]
+
+    def names(self) -> tuple[str, ...]:
+        """The names of `columns()`."""
+        return tuple(column.name for column in self.columns())
 
     def select(self) -> sa.Select[Any]:
         """The points, as a statement that returns `columns()`."""
@@ -112,12 +127,13 @@ class Frame:
 
     def over(self, statement: sa.Subquery) -> Frame:
         """A frame of the points that `statement` returns: its columns named as `columns()`
-        names them, for the dimensions the statement still has."""
+        names them, for the dimensions the statement still has, and `issue_ts` if it has it."""
         return Frame(
             statement,
             {name: statement.c[name] for name in self.dimensions if name in statement.c},
             statement.c.ref_ts,
             statement.c.value,
+            issue_ts=statement.c.get("issue_ts"),
         )
 
 
@@ -187,7 +203,10 @@ class Compiler:
             dimensions[dimension.name] = value
         source = source.join(data, data.c.series_id == series.c.id)
         ticker_id = sa.select(ticker.c.id).where(ticker.c.code == self.ticker.code)
-        return Frame(source, dimensions, data.c.ref_ts, data.c.value).where(
+        self.data = data
+        """The ticker's data table, which the issue mode reads again for later issues."""
+        issue_ts = data.c.issue_ts if self.ticker.time_axis_mode == "double" else None
+        return Frame(source, dimensions, data.c.ref_ts, data.c.value, issue_ts=issue_ts).where(
             series.c.ticker_id == ticker_id.scalar_subquery()
         )
 
@@ -203,9 +222,35 @@ class Compiler:
         return frame
 
     def issue_mode(self, frame: Frame) -> Frame:
-        """On a double axis, the issue of each point that the query reads. Single-axis points
-        have one issue each."""
-        return frame
+        """On a double axis, the issues of each point that the query reads: the one known at an
+        instant (by default now), the one issued at an instant, or every issue, which keeps
+        `issue_ts` as a column. Single-axis points have one issue each."""
+        issue_ts = frame.issue_ts
+        if issue_ts is None:
+            return frame
+        match self.query.issue:
+            case "all":
+                return frame
+            case IssuedAt(at=at):
+                frame = frame.where(issue_ts == instant(at, self.time_zone))
+            case KnownAt(known_at=known_at):
+                frame = self.known_at(frame, issue_ts, instant(known_at, self.time_zone))
+            case None:
+                frame = self.known_at(frame, issue_ts, sa.func.now())
+        return dataclasses.replace(frame, issue_ts=None)
+
+    def known_at(self, frame: Frame, issue_ts: Column, known_at: datetime | Column) -> Frame:
+        """The points issued at or before `known_at`, without a later issue of the same series
+        and `ref_ts` issued then too."""
+        data = self.data
+        later = data.alias("later")
+        superseded = sa.exists().where(
+            later.c.series_id == data.c.series_id,
+            later.c.ref_ts == data.c.ref_ts,
+            later.c.issue_ts > issue_ts,
+            later.c.issue_ts <= known_at,
+        )
+        return frame.where(issue_ts <= known_at, ~superseded)
 
     def under(self, frame: Frame) -> Frame:
         """The points of the entities that the entity dimensions' `under` selectors select. No
@@ -272,17 +317,19 @@ class Compiler:
     def output(self, frame: Frame) -> Compiled:
         """The points in the long format, or in the wide format if any dimension is pivoted.
 
-        The long format has a column per dimension left, then `ref_ts` and `value`, ordered by
-        the dimensions' columns, then `ref_ts`. The wide format has a row per value of the other
-        columns, ordered the same way, with an array of each pivoted dimension's values and one
-        of the points' values: `reads` turns them into columns."""
+        The long format has a column per dimension left, then `ref_ts`, `issue_ts` when every
+        issue is read, and `value`, ordered by the dimensions' columns, then `ref_ts` and
+        `issue_ts`. The wide format has a row per value of the other columns, ordered the same
+        way, with an array of each pivoted dimension's values and one of the points' values:
+        `reads` turns them into columns."""
         pivoted = tuple(
             name for name in frame.dimensions if isinstance(self.query.dimensions[name], Pivot)
         )
         if not pivoted:
             by_dimension = [sa.collate(column, "C") for column in frame.dimensions.values()]
-            statement = frame.select().order_by(*by_dimension, frame.ref_ts)
-            return Compiled(statement, (*frame.dimensions, "ref_ts", "value"))
+            issue_ts = [] if frame.issue_ts is None else [frame.issue_ts]
+            statement = frame.select().order_by(*by_dimension, frame.ref_ts, *issue_ts)
+            return Compiled(statement, frame.names())
         points = frame.select().subquery()
         keys = [column for column in points.c if column.name not in (*pivoted, "value")]
         within = [sa.collate(points.c[name], "C") for name in pivoted]

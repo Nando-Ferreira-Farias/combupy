@@ -14,6 +14,10 @@ A query states:
 - `time_zone`, for plain dates and naive timestamps in the query, and for the result's
   timestamps (default: TIME_ZONE);
 - one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`;
+- on a double-axis ticker, `issue`, the issue mode: `{"known_at": <instant>}` reads, for each
+  series and `ref_ts`, the point with the latest `issue_ts` at or before the instant (left out,
+  the query reads known at now); `{"at": <instant>}` reads one `issue_ts`; `"all"` reads every
+  issue, with `issue_ts` as a column;
 - optionally, `resample`: buckets of `ref_ts` that the points are aggregated into, after the
   dimension operations and before pivot (`{"every": "1 day", "agg": "sum"}`).
 
@@ -33,8 +37,8 @@ it was written.
 
 Parsing checks the query on its own, and raises `pydantic.ValidationError`. `Query.problems`
 checks it against the ticker's definition: every dimension stated, none unknown, each operation
-fit for its dimension, and resampling only of numbers. Reading a query raises `QueryError` with
-those problems.
+fit for its dimension, no issue mode on a single-axis ticker, and resampling only of numbers.
+Reading a query raises `QueryError` with those problems.
 """
 
 from __future__ import annotations
@@ -44,13 +48,16 @@ from collections.abc import Sequence
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
+    Discriminator,
     Field,
     StrictBool,
     StrictInt,
     StrictStr,
+    Tag,
     field_validator,
     model_validator,
 )
@@ -75,6 +82,19 @@ def _dimension_value(value: Any) -> Any:
 type DimensionValue = Annotated[StrictInt | StrictStr, BeforeValidator(_dimension_value)]
 """A dimension's value in a query: text for a value dimension; for an entity dimension, an
 entity's id (an integer) or its key (a string)."""
+
+
+def _readable_instant(value: str) -> str:
+    try:
+        instant(value, "UTC")
+    except PeriodError as error:
+        raise PydanticCustomError("instant", str(error)) from None
+    return value
+
+
+type Instant = Annotated[StrictStr, AfterValidator(_readable_instant)]
+"""An instant in a query: an ISO timestamp, or a plain date. Plain dates and naive timestamps are
+read in the query's time zone."""
 
 
 class QueryError(ValueError):
@@ -257,6 +277,60 @@ def _operation(value: Any) -> Any:
     )
 
 
+class KnownAt(_Strict):
+    """The known-at issue mode: for each series and `ref_ts`, the point with the latest
+    `issue_ts` at or before `known_at`. A query without an issue mode reads a double-axis ticker
+    known at now."""
+
+    known_at: Instant
+    """The instant the points were known at."""
+
+
+class IssuedAt(_Strict):
+    """The at issue mode: only the points issued at `at`, one run of a forecast."""
+
+    at: Instant
+    """The `issue_ts` of the points to read."""
+
+
+ALL_ISSUES = "all"
+"""The all issue mode: every point, with `issue_ts` as a column."""
+
+
+ISSUE_MODES = ("known_at", "at")
+"""The keys that name an issue mode in its object form."""
+
+
+def _issue_mode(value: Any) -> str | None:
+    """Which issue mode `value` is, or None if it is none of them."""
+    if isinstance(value, KnownAt):
+        return "known_at"
+    if isinstance(value, IssuedAt):
+        return "at"
+    if value == ALL_ISSUES:
+        return ALL_ISSUES
+    if isinstance(value, dict):
+        named = [key for key in ISSUE_MODES if key in value]
+        return named[0] if len(named) == 1 else None
+    return None
+
+
+type IssueMode = Annotated[
+    Annotated[KnownAt, Tag("known_at")]
+    | Annotated[IssuedAt, Tag("at")]
+    | Annotated[Literal["all"], Tag(ALL_ISSUES)],
+    Discriminator(
+        _issue_mode,
+        custom_error_type="issue_mode",
+        custom_error_message=(
+            'an issue mode is "all", or an object that names one of known_at or at'
+        ),
+    ),
+]
+"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`,
+`{"at": <instant>}` or `"all"`."""
+
+
 _EVERY_PART = r"(\d+)\s*(minute|hour|day|week|month|year)s?"
 _EVERY = re.compile(rf"\s*{_EVERY_PART}(?:\s+{_EVERY_PART})*\s*")
 _CALENDAR_UNITS = {"month", "year"}
@@ -342,6 +416,8 @@ class Query(_Strict):
         default_factory=dict
     )
     """The operation of each dimension, by the dimension's name."""
+    issue: IssueMode | None = None
+    """How a double-axis ticker's issues are read, or None for known at now."""
     resample: Resample | None = None
     """The buckets of `ref_ts` the points are resampled into, after the dimension operations
     and before pivot, or None to keep each `ref_ts`."""
@@ -349,12 +425,7 @@ class Query(_Strict):
     @field_validator("from_", "until")
     @classmethod
     def _readable_instant(cls, value: str | None) -> str | None:
-        if value is not None:
-            try:
-                instant(value, "UTC")
-            except PeriodError as error:
-                raise PydanticCustomError("instant", str(error)) from None
-        return value
+        return value if value is None else _readable_instant(value)
 
     @field_validator("time_zone")
     @classmethod
@@ -382,6 +453,10 @@ class Query(_Strict):
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))
+        if self.issue is not None and ticker.time_axis_mode == "single":
+            found.append(
+                f"{ticker.code} is a single-axis ticker, so a query of it takes no issue mode"
+            )
         if self.resample is not None:
             found.extend(self.resample.problems(ticker))
         return found

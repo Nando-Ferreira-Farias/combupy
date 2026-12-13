@@ -1,7 +1,8 @@
 """The point writer: a ticker's points, written in bulk, in one transaction per call.
 
 `write_points(ticker, rows)` takes rows, or a pandas or a polars DataFrame, in long format: one
-column per dimension, then `ref_ts` and `value`. In one transaction, it:
+column per dimension, then `ref_ts`, `issue_ts` on a double-axis ticker, and `value`. In one
+transaction, it:
 
 1. reads each row into the staging table's values (`Staging.records`), and loads them into the
    staging table, a temporary table, through COPY;
@@ -10,10 +11,11 @@ column per dimension, then `ref_ts` and `value`. In one transaction, it:
 3. registers the series that don't exist yet;
 4. upserts the points into the ticker's data table: a point that exists takes the new value.
 
-A value of None is stored as NULL, a point known to be missing. A naive `ref_ts` is local to
-TIME_ZONE. Points are not compared to the lifetimes of their entities. When one call writes a
-point more than once, the last row wins. Anything wrong refuses the whole call with `PointError`,
-and writes nothing.
+Each issue of a `ref_ts` on a double-axis ticker is a point of its own. A value of None is stored
+as NULL, a point known to be missing. A naive `ref_ts` or `issue_ts` is local to TIME_ZONE.
+Points are not compared to the lifetimes of their entities. When one call writes a point more
+than once, the last row wins. Anything wrong refuses the whole call with `PointError`, and writes
+nothing.
 
 Writers take their ticker's lock shared: they write alongside each other, while a change to the
 ticker waits for them, and they for it.
@@ -63,8 +65,9 @@ class PointError(ValueError):
 
 def write_points(ticker: str, rows: Points) -> None:
     """Write the points of the ticker `ticker` that `rows` hold, in long format: one column per
-    dimension, then `ref_ts` and `value`. `rows` are mappings of column names to values, or a
-    pandas or a polars DataFrame, whose missing values (NaN, NaT, NA or null) are None.
+    dimension, then `ref_ts`, `issue_ts` if the ticker has a double axis, and `value`. `rows` are
+    mappings of column names to values, or a pandas or a polars DataFrame, whose missing values
+    (NaN, NaT, NA or null) are None.
 
     An entity dimension's value may be an entity, its id or its key. A point that exists takes
     the new value. Raises `LookupError` if there is no ticker `ticker`, and `PointError`, writing
@@ -282,7 +285,8 @@ class Staging:
 
     It has a column `line` (the row's number, from 1), then, for each dimension in order, two
     columns for an entity dimension (`d<position>_id` and `d<position>_key`, of which one holds
-    the value given), or one (`d<position>`) for a value dimension, then `ref_ts` and `value`.
+    the value given), or one (`d<position>`) for a value dimension, then `ref_ts`, `issue_ts` on
+    a double axis, and `value`.
     """
 
     def __init__(self, ticker: Ticker, time_zone: str) -> None:
@@ -353,6 +357,8 @@ class Staging:
         where = "" if line is None else f"row {line}: "
         missing = [name for name in self.names if name not in given]
         unknown = [str(name) for name in given if name not in self.names]
+        stray_issue_ts = self.ticker.time_axis_mode == "single" and "issue_ts" in unknown
+        unknown = [name for name in unknown if not (stray_issue_ts and name == "issue_ts")]
         problems = []
         if missing:
             columns = "column" if len(missing) == 1 else "columns"
@@ -364,6 +370,11 @@ class Staging:
             problems.append(
                 f"{where}the {columns} {listed(unknown)} {verb} unknown:"
                 f" {self.ticker.code}'s columns are {listed(self.names)}"
+            )
+        if stray_issue_ts:
+            problems.append(
+                f"{where}the column issue_ts is unknown: {self.ticker.code} is a single-axis"
+                " ticker, so its points have no issue_ts"
             )
         return problems
 
@@ -408,8 +419,10 @@ def _columns(ticker: Ticker, time_zone: str) -> list[_Column]:
         else:
             staged = [sa.Column(f"d{position}", sa.Text)]
             columns.append(_Column(dimension.name, staged, ["text"], _text))
-    columns.append(
-        _Column("ref_ts", [sa.Column("ref_ts", TIMESTAMP())], ["timestamptz"], _instant(time_zone))
+    instants = ["ref_ts", "issue_ts"] if ticker.time_axis_mode == "double" else ["ref_ts"]
+    columns.extend(
+        _Column(name, [sa.Column(name, TIMESTAMP())], ["timestamptz"], _instant(time_zone))
+        for name in instants
     )
     value_type = ticker.value_type
     columns.append(

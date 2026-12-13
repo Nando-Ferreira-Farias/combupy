@@ -53,3 +53,29 @@ class Machine(Facility):
     class Meta:
         code = "machine"
         name = "Machine"
+
+
+class GeoAdmin(models.Hierarchy):
+    class Meta:
+        code = "geo_admin"
+        name = "Administrative divisions"
+        rules = ((None, Country), (Country, Region), (Region, Province), (Province, Commune))
+
+
+class SiteComposition(models.Hierarchy):
+    """Sites are roots or sit within larger sites, and machines sit in sites."""
+
+    class Meta:
+        code = "site_composition"
+        name = "Site composition"
+        rules = ((None, Site), (Site, Site), (Site, Machine))
+
+
+class FacilitiesInCommunes(models.HierarchyRules):
+    """Facilities sit in communes: a rule for the administrative divisions, as a facilities part
+    of a catalog would declare it. It names the abstract type, so it holds for sites and
+    machines."""
+
+    class Meta:
+        hierarchy = GeoAdmin
+        rules = ((Commune, Facility),)

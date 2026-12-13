@@ -69,26 +69,44 @@ from combupy.timeseries.definitions import (
     ValueType,
 )
 from combupy.timeseries.points import PointError, write_points
-from combupy.timeseries.query_model import Filter, Query, QueryError
+from combupy.timeseries.query_model import (
+    AGGREGATIONS,
+    Aggregation,
+    Filter,
+    Keep,
+    Operation,
+    Pivot,
+    Query,
+    QueryError,
+    Reduce,
+    Values,
+)
 from combupy.timeseries.reads import QueryResult, read_points
 
 __all__ = [
+    "AGGREGATIONS",
     "TIME_AXIS_MODES",
     "VALUE_TYPES",
+    "Aggregation",
     "Dimension",
     "EntityDimension",
     "Filter",
+    "Keep",
+    "Operation",
+    "Pivot",
     "PointError",
     "Query",
     "QueryBuilder",
     "QueryError",
     "QueryResult",
+    "Reduce",
     "SeriesError",
     "Ticker",
     "TickerError",
     "TimeAxisMode",
     "ValueDimension",
     "ValueType",
+    "Values",
     "add_dimension",
     "create_ticker",
     "delete_points",

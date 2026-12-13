@@ -9,9 +9,11 @@ evaluates it, a method per stage:
 2. `range`: the `ref_ts` range;
 3. `issue_mode`: on a double axis, which issue of each point is read;
 4. `under`: the entities under a hierarchy node that entity dimensions select;
-5. `dimension_operations`: each dimension's operation (filter);
+5. `dimension_operations`: each dimension's operation (filter, keep, reduce), and the values
+   a pivot applies to;
 6. `resample`: buckets of `ref_ts`;
-7. `output`: the long format, ordered by the dimensions' columns, then `ref_ts`.
+7. `output`: the long format, ordered by the dimensions' columns, then `ref_ts`; or the wide
+   format, with the pivoted dimensions' values as arrays that `reads` turns into columns.
 
 Each stage takes a `Frame` and returns one. A frame is points in the making: where they come
 from, the conditions they meet so far, and their columns. Stages that only select points add
@@ -19,22 +21,33 @@ conditions to the frame. A stage that groups points makes a statement of the fra
 (`Frame.select`, grouped), and returns a frame over that statement as a subquery, whose columns
 the stages after it work on.
 
-An entity dimension's column holds the entity's key. Filters on it match its id or its key.
+An entity dimension's column holds the entity's key. The values that operations give for it
+(a filter's, an include, an exclude) match its id or its key.
 """
 
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 from combupy.periods import instant
 from combupy.registry import Registry
 from combupy.timeseries.definitions import EntityDimension, Ticker
-from combupy.timeseries.query_model import Filter, Query
+from combupy.timeseries.query_model import (
+    Aggregation,
+    DimensionValue,
+    Filter,
+    Keep,
+    Pivot,
+    Query,
+    Reduce,
+    Values,
+)
 from combupy.timeseries.tables import data_table
 
 type Column = sa.ColumnElement[Any]
@@ -42,10 +55,16 @@ type Column = sa.ColumnElement[Any]
 
 @dataclass(frozen=True)
 class Compiled:
-    """A compiled query: its statement, and the names of the columns that it returns."""
+    """A compiled query: its statement, and what its columns hold."""
 
     statement: sa.Select[Any]
     names: tuple[str, ...]
+    """The names of the columns the statement returns, or in the wide format, of those before
+    the arrays."""
+    pivoted: tuple[str, ...] = ()
+    """The pivoted dimensions, in the ticker's order. If there are any, the result is in the
+    wide format: after the columns `names`, the statement returns an array of each pivoted
+    dimension's values, then one of the points' values."""
 
 
 def compile_query(query: Query, ticker: Ticker, registry: Registry, time_zone: str) -> Compiled:
@@ -82,6 +101,46 @@ class Frame:
     def select(self) -> sa.Select[Any]:
         """The points, as a statement that returns `columns()`."""
         return sa.select(*self.columns()).select_from(self.source).where(*self.conditions)
+
+    def reduced(self, name: str, aggregation: Aggregation) -> Frame:
+        """The points with the dimension `name` aggregated away: one point for each value of
+        the other columns, whose value aggregates theirs with `aggregation`."""
+        points = self.select().subquery()
+        keys = [column for column in points.c if column.name not in (name, "value")]
+        grouped = sa.select(*keys, aggregate(aggregation, points.c.value).label("value"))
+        return self.over(grouped.group_by(*keys).subquery())
+
+    def over(self, statement: sa.Subquery) -> Frame:
+        """A frame of the points that `statement` returns: its columns named as `columns()`
+        names them, for the dimensions the statement still has."""
+        return Frame(
+            statement,
+            {name: statement.c[name] for name in self.dimensions if name in statement.c},
+            statement.c.ref_ts,
+            statement.c.value,
+        )
+
+
+def aggregate(aggregation: Aggregation, value: Column) -> Column:
+    """`value` aggregated with `aggregation`. NULL values are ignored, and only NULL values give
+    NULL, even when counted. The sum, minimum and maximum of a type are of that type, a count is
+    an integer, and the mean of integers a float."""
+    integer = isinstance(value.type, sa.Integer)
+    match aggregation:
+        case "sum":
+            total = sa.func.sum(value, type_=value.type)
+            # PostgreSQL sums integers as numeric.
+            return sa.cast(total, sa.BigInteger) if integer else total
+        case "mean":
+            if integer:
+                value = sa.cast(value, sa.Double)
+            return sa.func.avg(value, type_=value.type)
+        case "min":
+            return sa.func.min(value, type_=value.type)
+        case "max":
+            return sa.func.max(value, type_=value.type)
+        case "count":
+            return sa.func.nullif(sa.func.count(value), 0, type_=sa.BigInteger)
 
 
 class Compiler:
@@ -154,22 +213,42 @@ class Compiler:
         return frame
 
     def dimension_operations(self, frame: Frame) -> Frame:
-        """Each dimension's operation applied to the points, in the order of the dimensions."""
+        """Each dimension's operation applied to the points. First, the points of the values
+        each operation applies to, while every dimension is a column of the points; then each
+        reduction, in the order of the dimensions."""
         for dimension in self.ticker.dimensions:
             operation = self.query.dimensions[dimension.name]
             match operation:
                 case Filter():
-                    frame = self.filter(frame, dimension.name, operation)
+                    frame = frame.where(self.matching(frame, dimension.name, operation.filter))
+                case Keep(keep=values) | Pivot(pivot=values):
+                    frame = self.values(frame, dimension.name, values)
+                case Reduce():
+                    frame = self.values(frame, dimension.name, operation)
+        for dimension in self.ticker.dimensions:
+            operation = self.query.dimensions[dimension.name]
+            match operation:
+                case Reduce():
+                    frame = frame.reduced(dimension.name, operation.reduce)
         return frame
 
-    def filter(self, frame: Frame, name: str, operation: Filter) -> Frame:
-        """The points whose value of the dimension `name` is one of `operation`'s."""
+    def values(self, frame: Frame, name: str, values: Values) -> Frame:
+        """The points whose value of the dimension `name` is one of the values `values` gives."""
+        if values.include is not None:
+            frame = frame.where(self.matching(frame, name, values.include))
+        if values.exclude is not None:
+            frame = frame.where(sa.not_(self.matching(frame, name, values.exclude)))
+        return frame
+
+    def matching(self, frame: Frame, name: str, values: Sequence[DimensionValue]) -> Column:
+        """Whether a point's value of the dimension `name` is one of `values`. An entity
+        dimension's values match an entity's id or its key."""
         entity = self.entities.get(name)
         if entity is None:
-            return frame.where(frame.dimensions[name].in_(operation.filter))
-        ids = [value for value in operation.filter if isinstance(value, int)]
-        keys = [value for value in operation.filter if isinstance(value, str)]
-        return frame.where(sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys)))
+            return frame.dimensions[name].in_(values)
+        ids = [value for value in values if isinstance(value, int)]
+        keys = [value for value in values if isinstance(value, str)]
+        return sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
 
     def resample(self, frame: Frame) -> Frame:
         """The points in buckets of `ref_ts`. A query without resampling keeps them as they
@@ -177,8 +256,28 @@ class Compiler:
         return frame
 
     def output(self, frame: Frame) -> Compiled:
-        """The points in the long format: a column per dimension left, then `ref_ts` and `value`,
-        ordered by the dimensions' columns, then `ref_ts`."""
-        order = [sa.collate(column, "C") for column in frame.dimensions.values()]
-        statement = frame.select().order_by(*order, frame.ref_ts)
-        return Compiled(statement, (*frame.dimensions, "ref_ts", "value"))
+        """The points in the long format, or in the wide format if any dimension is pivoted.
+
+        The long format has a column per dimension left, then `ref_ts` and `value`, ordered by
+        the dimensions' columns, then `ref_ts`. The wide format has a row per value of the other
+        columns, ordered the same way, with an array of each pivoted dimension's values and one
+        of the points' values: `reads` turns them into columns."""
+        pivoted = tuple(
+            name for name in frame.dimensions if isinstance(self.query.dimensions[name], Pivot)
+        )
+        if not pivoted:
+            by_dimension = [sa.collate(column, "C") for column in frame.dimensions.values()]
+            statement = frame.select().order_by(*by_dimension, frame.ref_ts)
+            return Compiled(statement, (*frame.dimensions, "ref_ts", "value"))
+        points = frame.select().subquery()
+        keys = [column for column in points.c if column.name not in (*pivoted, "value")]
+        within = [sa.collate(points.c[name], "C") for name in pivoted]
+        arrays = [
+            sa.func.array_agg(postgresql.aggregate_order_by(points.c[name], *within))
+            for name in (*pivoted, "value")
+        ]
+        order: list[Column] = [
+            sa.collate(key, "C") if key.name in frame.dimensions else key for key in keys
+        ]
+        statement = sa.select(*keys, *arrays).group_by(*keys).order_by(*order)
+        return Compiled(statement, tuple(key.name for key in keys), pivoted)

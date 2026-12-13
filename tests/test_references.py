@@ -9,7 +9,17 @@ from __future__ import annotations
 
 import pytest
 
-from combupy.sync import AttributeVersion, Claim, Dataset, DesiredState, RuleViolationError, sync
+from combupy.sync import (
+    AttributeVersion,
+    Claim,
+    Close,
+    Dataset,
+    DesiredState,
+    Insert,
+    RuleViolationError,
+    Writer,
+    sync,
+)
 from tests.testproject.models import Commune, Machine, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
@@ -147,5 +157,28 @@ def test_a_code_that_its_code_table_lacks_is_a_violation() -> None:
     desired = DesiredState(SAMPLE, claims=[M1], attributes=[machine(technology="nuclear")])
 
     assert violations(desired) == [
+        "test.sample: cl.machine.m1: technology: the code table technology has no code nuclear"
+    ]
+
+
+def test_setting_a_code_and_a_reference_from_an_instant_twice_changes_them_once() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S, M1], attributes=[machine(technology="solar")]))
+    writer = Writer(SAMPLE)
+
+    changed = writer.set("cl.machine.m1", "2020-01-01", technology="wind", backs_up="cl.site.s")
+    again = writer.set("cl.machine.m1", "2020-01-01", technology="wind", backs_up="cl.site.s")
+
+    assert [type(entry) for entry in changed.entries] == [Close, Insert]
+    assert again.entries == ()
+
+    def m1_as_of(instant: str) -> tuple[str | None, str | None]:
+        [m1] = Machine.objects.as_of(instant)
+        return m1.technology, m1.backs_up
+
+    assert m1_as_of("2019-01-01") == ("solar", None)
+    assert m1_as_of("2021-01-01") == ("wind", "cl.site.s")
+    with pytest.raises(RuleViolationError) as error:
+        writer.set("cl.machine.m1", "2022-01-01", technology="nuclear")
+    assert [str(violation) for violation in error.value.violations] == [
         "test.sample: cl.machine.m1: technology: the code table technology has no code nuclear"
     ]

@@ -3,7 +3,9 @@
 `check` takes the registry's state as a write would leave it (every dataset's facts) and returns
 every violation, never stopping at the first one, so that a curator fixes their data in one pass.
 Sync checks the state its plan would produce, before writing anything. The database keeps only one
-rule itself: versions of a fact don't overlap (ADR-0002).
+rule itself: versions of a fact don't overlap (ADR-0002). `check_offline` checks datasets without
+the registry, as `combupy validate` does a folder: a key that none of them claims may be another
+dataset's, so a reference to it is reported apart, not as a violation.
 
 To add a rule, write a function that takes a `RuleContext` and yields violations, and add it to
 `RULES`. A rule about facts that reference entities checks each reference with `EntityReferences`,
@@ -52,6 +54,22 @@ class RuleContext:
     catalog: Catalog
     before: RegistryState = field(default_factory=RegistryState)
     """The registry's state before the write (empty when there is no registry, as offline)."""
+    unclaimed: set[UnclaimedReference] | None = None
+    """None when the state holds every dataset of the registry. Otherwise (offline, see
+    `check_offline`) a dataset outside the state may claim a key that no dataset in it claims:
+    a reference to such a key breaks no rule, and `EntityReferences` adds it here instead."""
+
+
+@dataclass(frozen=True, order=True)
+class UnclaimedReference:
+    """Offline, a dataset references the entity `key`, which no dataset being checked claims.
+
+    Another dataset must claim it. Nothing else about the reference can be checked offline:
+    neither the entity's type nor its lifetime.
+    """
+
+    dataset: str
+    key: str
 
 
 @dataclass(frozen=True)
@@ -97,13 +115,21 @@ class EntityReferences:
         self.entities = context.state.entities()
         self._claims = _claimed_lifetimes(context.state)
         self._claims_before = _claimed_lifetimes(context.before)
+        self._unclaimed = context.unclaimed
 
     def check(
         self, dataset: Dataset, key: str, period: Period, expected: str | None = None
     ) -> BrokenReference | None:
         """What is wrong with `dataset`'s reference to the entity `key` throughout `period`, or
-        None. `expected` is the entity type the reference needs, None for any."""
+        None. `expected` is the entity type the reference needs, None for any.
+
+        Offline, a reference to a key that no dataset claims is recorded in the context's
+        `unclaimed`, and is not wrong.
+        """
         entity = self.entities.get(key)
+        if entity is None and self._unclaimed is not None:
+            self._unclaimed.add(UnclaimedReference(dataset.key, key))
+            return None
         if entity is None:
             return Unclaimed(self.now_that(dataset, key))
         if expected is not None and entity.type not in self.catalog.subtypes(expected):
@@ -525,3 +551,20 @@ def check(
     """Every violation of the rules in `state`, which a write would make of `before`."""
     context = RuleContext(state, catalog, before or RegistryState())
     return [violation for rule in RULES for violation in rule(context)]
+
+
+def check_offline(
+    state: RegistryState, catalog: Catalog
+) -> tuple[list[Violation], list[UnclaimedReference]]:
+    """Every violation of the rules in `state`, which holds some datasets without the registry
+    (as `combupy validate` checks a folder), and the keys its datasets reference but none of
+    them claims, sorted.
+
+    A dataset outside `state` may claim such a key, so a reference to it is no violation. Every
+    other rule holds as it does online, with the lifetimes and types that the claims in `state`
+    give the entities.
+    """
+    unclaimed: set[UnclaimedReference] = set()
+    context = RuleContext(state, catalog, unclaimed=unclaimed)
+    violations = [violation for rule in RULES for violation in rule(context)]
+    return violations, sorted(unclaimed)

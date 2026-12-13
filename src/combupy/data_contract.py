@@ -73,6 +73,7 @@ from combupy.registry import current
 from combupy.rules import Violation
 from combupy.schema.tables import DATASET_KINDS
 from combupy.state import RegistryState
+from combupy.text import listed
 
 
 @dataclass(frozen=True)
@@ -244,7 +245,7 @@ def _fields(path: Path, problems: list[Problem]) -> dict[str, str]:
     for row in rows:
         field = row.text("field")
         if field and field not in _FIELDS:
-            row.problem("field", f"unknown field; the fields are {_join(_FIELDS)}")
+            row.problem("field", f"unknown field; the fields are {listed(_FIELDS)}")
         elif field in stated:
             row.problem("field", f"the field {field} appears more than once")
         elif field:
@@ -266,7 +267,7 @@ def _fields(path: Path, problems: list[Problem]) -> dict[str, str]:
 def _field_problem(field: str, value: str) -> str | None:
     """What is wrong with `value` as the value of `field`, if anything."""
     if field == "kind" and value and value not in DATASET_KINDS:
-        return f"the kind must be {_join(DATASET_KINDS, 'or')}, not {value!r}"
+        return f"the kind must be {listed(DATASET_KINDS, 'or')}, not {value!r}"
     if field == "priority" and value:
         try:
             int(value)
@@ -404,7 +405,7 @@ def _attributes(catalog: Catalog, entity_type: str) -> _Layout:
             for code in reversed(catalog.lineage(entity_type))
             if catalog.entity_types[code].attributes
         ]
-        where = f"; its attributes are in {_join(files)}" if files else ""
+        where = f"; its attributes are in {listed(files)}" if files else ""
         raise LookupError(f"the entity type {entity_type} declares no attributes of its own{where}")
 
     def read(row: _Row) -> Fact:
@@ -483,12 +484,8 @@ _FILES = {
 """What each folder of a dataset folder holds."""
 
 
-def _join(items: Sequence[str], conjunction: str = "and") -> str:
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} {conjunction} {items[-1]}"
-
-
 _DATASET_FOLDER = (
-    f"a dataset folder holds only _dataset.tsv and the folders {_join(sorted(_LAYOUTS))}"
+    f"a dataset folder holds only _dataset.tsv and the folders {listed(sorted(_LAYOUTS))}"
 )
 
 

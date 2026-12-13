@@ -45,15 +45,12 @@ class RelationTable(FactTable[RelationVersion]):
     def version(self, fact: RelationVersion, ids: Ids) -> sa.ColumnElement[bool]:
         table = self.table_of(fact)
         entities = self.tables.catalog.relations[fact.relation_code].entities
-        start = fact.period.start
         return sa.and_(
             *[
                 table.c[entities[name].column] == ids.entities[key]
                 for name, key in fact.entities.items()
             ],
-            sa.func.lower_inf(table.c.valid)
-            if start is None
-            else sa.func.lower(table.c.valid) == start,
+            self.same_start(fact),
         )
 
     def columns(self, fact: RelationVersion, ids: Ids) -> dict[str, object]:

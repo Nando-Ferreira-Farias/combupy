@@ -27,7 +27,7 @@ import sqlalchemy as sa
 
 from combupy.facts import Dataset
 from combupy.periods import InstantLike, Period
-from combupy.query import _as_of, _dataset_columns, _rank
+from combupy.query import current_instant
 from combupy.registry import Registry, current
 
 if TYPE_CHECKING:
@@ -58,11 +58,11 @@ class RelationQuerySet[R: Relation]:
         names = [*info.entities, *info.columns]
         entities = [t.relation_value(code, name) for name in info.entities]
         query = (
-            sa.select(*_dataset_columns(registry), table.c.valid)
+            sa.select(*t.dataset_columns(), table.c.valid)
             .add_columns(*entities, *[t.relation_value(code, name) for name in info.columns])
             .join_from(table, t.dataset)
             .where(table.c.valid.contains(registry.instant(self.instant)))
-            .order_by(*[key.collate("C") for key in entities], *_rank(registry))
+            .order_by(*[key.collate("C") for key in entities], *t.dataset_rank())
         )
         with registry.engine.connect() as connection:
             rows = connection.execute(query).all()
@@ -86,7 +86,7 @@ class RelationManager[R: Relation]:
     def all(self) -> RelationQuerySet[R]:
         """Every dataset's versions in force at the as-of instant of the innermost
         `combupy.as_of`, or now."""
-        return RelationQuerySet(self.relation, _as_of.get())
+        return RelationQuerySet(self.relation, current_instant())
 
     def as_of(self, instant: InstantLike) -> RelationQuerySet[R]:
         """Every dataset's versions in force at `instant`."""

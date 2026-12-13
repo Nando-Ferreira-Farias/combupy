@@ -258,6 +258,16 @@ class RegistryTables:
             return column
         return value.scalar_subquery().label(name)
 
+    def dataset_columns(self) -> list[sa.Column[Any]]:
+        """The dataset table's columns, in the order of `combupy.facts.Dataset`'s fields."""
+        names = ("key", "kind", "priority", "timezone", "description")
+        return [self.dataset.c[name] for name in names]
+
+    def dataset_rank(self) -> list[sa.ColumnElement[Any]]:
+        """What orders datasets as they win: by priority, then by key, as Python sorts keys (by
+        code point)."""
+        return [self.dataset.c.priority, self.dataset.c.key.collate("C")]
+
     def code_id(self, table: str, code: str) -> sa.ScalarSelect[Any]:
         """The id of `code`'s row in the code table `table`."""
         codes = self.codes[table]

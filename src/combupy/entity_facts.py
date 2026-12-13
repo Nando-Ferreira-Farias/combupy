@@ -28,8 +28,9 @@ so declared: as JSON objects of the fact's fields, and as text through
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import sqlalchemy as sa
@@ -37,9 +38,11 @@ import sqlalchemy as sa
 from combupy.facts import Alias, AttributeVersion, Claim, Dataset, Edge, Fact, facts_of
 from combupy.models import EntityType
 from combupy.periods import InstantLike, Period
-from combupy.query import _as_of, _dataset_columns, _rank
-from combupy.registry import Registry, current
+from combupy.query import current_instant
+from combupy.registry import current
 from combupy.state import rank
+from combupy.sync.aliases import AliasTable
+from combupy.sync.edges import EdgeTable
 
 
 @dataclass(frozen=True)
@@ -90,7 +93,7 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
     Raises `LookupError` for a key that names no entity.
     """
     registry = current()
-    at = registry.instant(instant if instant is not None else _as_of.get())
+    at = registry.instant(current_instant(instant))
     t = registry.tables
     query = (
         sa.select(
@@ -111,9 +114,15 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
         entity = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
             id=row.id, key=row.key, name=row.name, lifetime=lifetime
         )
-        edges = _edges_of(registry, connection, entity)
-        aliases = _aliases_of(registry, connection, entity)
-    exists = _holds(lifetime, at)
+        datasets = {
+            dataset.key: dataset
+            for dataset in (
+                Dataset(*columns) for columns in connection.execute(sa.select(*t.dataset_columns()))
+            )
+        }
+        edges = _ordered(EdgeTable(connection, t).load(about=key), datasets)
+        aliases = _ordered(AliasTable(connection, t).load(about=key), datasets)
+    exists = at in lifetime
     claims = tuple(
         DatasetVersion(dataset, claim, seen=exists and place == 0)
         for place, (dataset, claim) in enumerate(entity.claims())
@@ -132,59 +141,23 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
     )
 
 
-def _edges_of(
-    registry: Registry, connection: sa.Connection, entity: EntityType
-) -> list[tuple[Dataset, Edge]]:
-    """Every dataset's edges of `entity` as a child, each with its dataset."""
-    t = registry.tables
-    edge = t.hierarchy_edge
-    parent = t.entity.alias("parent")
-    query = (
-        sa.select(*_dataset_columns(registry), t.hierarchy.c.code, parent.c.key, edge.c.valid)
-        .select_from(edge)
-        .join(t.dataset, t.dataset.c.id == edge.c.dataset_id)
-        .join(t.hierarchy, t.hierarchy.c.id == edge.c.hierarchy_id)
-        .outerjoin(parent, parent.c.id == edge.c.parent_id)
-        .where(edge.c.child_id == entity.id)
-        .order_by(
-            t.hierarchy.c.code.collate("C"),
-            sa.func.lower(edge.c.valid).nulls_first(),
-            *_rank(registry),
-        )
-    )
-    edges = []
-    for *dataset, hierarchy, parent_key, valid in connection.execute(query):
-        period = Period.from_range(valid)
-        edges.append(
-            (Dataset(*dataset), Edge(hierarchy, entity.key, parent_key, period.start, period.end))
-        )
-    return edges
+_EARLIEST = datetime.min.replace(tzinfo=UTC)
 
 
-def _aliases_of(
-    registry: Registry, connection: sa.Connection, entity: EntityType
-) -> list[tuple[Dataset, Alias]]:
-    """Every dataset's aliases of `entity`, each with its dataset."""
-    t = registry.tables
-    alias = t.entity_alias
-    query = (
-        sa.select(*_dataset_columns(registry), alias.c.scheme, alias.c.code, alias.c.valid)
-        .join_from(alias, t.dataset)
-        .where(alias.c.entity_id == entity.id)
-        .order_by(
-            alias.c.scheme.collate("C"),
-            alias.c.code.collate("C"),
-            sa.func.lower(alias.c.valid).nulls_first(),
-            *_rank(registry),
-        )
+def _ordered[F: Fact](
+    versions: Iterable[tuple[str, F]], datasets: Mapping[str, Dataset]
+) -> list[tuple[Dataset, F]]:
+    """Each version with its dataset (`versions` name it by key): fact by fact, then by start (an
+    open start first), then in the order datasets win."""
+    return sorted(
+        ((datasets[key], fact) for key, fact in versions),
+        key=lambda pair: (
+            tuple(str(part) for part in pair[1].identity),
+            pair[1].period.start is not None,
+            pair[1].period.start or _EARLIEST,
+            rank(pair[0]),
+        ),
     )
-    aliases = []
-    for *dataset, scheme, code, valid in connection.execute(query):
-        period = Period.from_range(valid)
-        aliases.append(
-            (Dataset(*dataset), Alias(entity.key, scheme, code, period.start, period.end))
-        )
-    return aliases
 
 
 def _marked[F: Fact](
@@ -195,14 +168,9 @@ def _marked[F: Fact](
     winners: dict[tuple[object, ...], int] = {}
     for index, (dataset, fact) in enumerate(versions):
         best = winners.get(fact.identity)
-        if _holds(fact.period, at) and (best is None or rank(dataset) < rank(versions[best][0])):
+        if at in fact.period and (best is None or rank(dataset) < rank(versions[best][0])):
             winners[fact.identity] = index
     return tuple(
         DatasetVersion(dataset, fact, seen=exists and winners.get(fact.identity) == index)
         for index, (dataset, fact) in enumerate(versions)
     )
-
-
-def _holds(period: Period, at: datetime) -> bool:
-    """Whether the instant `at` lies within `period`."""
-    return (period.start is None or period.start <= at) and (period.end is None or at < period.end)

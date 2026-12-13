@@ -16,14 +16,15 @@ from __future__ import annotations
 
 import itertools
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from combupy.catalog import Catalog
-from combupy.facts import Alias, AttributeVersion, Dataset, Edge, RelationVersion
+from combupy.facts import Alias, AttributeVersion, Dataset, Edge, Fact, RelationVersion
 from combupy.models import Reference
 from combupy.periods import Period
 from combupy.state import RegistryState
+from combupy.text import listed
 
 
 @dataclass(frozen=True)
@@ -150,7 +151,7 @@ class EntityReferences:
                 changes.append(f"{other} changes its claim of {key}")
             else:
                 changes.append(f"{other} no longer claims {key}")
-        return f", now that {_join(changes)}" if changes else ""
+        return f", now that {listed(changes)}" if changes else ""
 
 
 def _claimed_lifetimes(state: RegistryState) -> dict[str, dict[str, list[Period]]]:
@@ -264,22 +265,31 @@ def edges_follow_hierarchy_rules(context: RuleContext) -> Iterable[Violation]:
         )
 
 
+def overlapping_versions[F: Fact](
+    context: RuleContext, kind: type[F]
+) -> Iterator[tuple[Dataset, F, F]]:
+    """Each pair of one dataset's versions of the same fact, of the class `kind`, whose validity
+    periods overlap, with the dataset."""
+    for desired in context.state.datasets.values():
+        versions: dict[tuple[object, ...], list[F]] = {}
+        for fact in desired.facts():
+            if isinstance(fact, kind):
+                versions.setdefault(fact.identity, []).append(fact)
+        for same_fact in versions.values():
+            for first, second in itertools.combinations(same_fact, 2):
+                if first.period.overlaps(second.period):
+                    yield desired.dataset, first, second
+
+
 def one_parent_at_a_time(context: RuleContext) -> Iterable[Violation]:
     """A dataset places a child under one parent at a time in a hierarchy: its edges of the child
     there never overlap."""
-    for desired in context.state.datasets.values():
-        versions: dict[tuple[str, ...], list[Edge]] = {}
-        for edge in desired.edges:
-            versions.setdefault(edge.identity, []).append(edge)
-        for edges in versions.values():
-            for first, second in itertools.combinations(edges, 2):
-                if first.period.overlaps(second.period):
-                    yield Violation(
-                        desired.dataset.key,
-                        f"{first.child}: it has two parents at once in {first.hierarchy_code}:"
-                        f" {_parent(first)} in {first.period} and {_parent(second)} in"
-                        f" {second.period}",
-                    )
+    for dataset, first, second in overlapping_versions(context, Edge):
+        yield Violation(
+            dataset.key,
+            f"{first.child}: it has two parents at once in {first.hierarchy_code}:"
+            f" {_parent(first)} in {first.period} and {_parent(second)} in {second.period}",
+        )
 
 
 def no_cycles(context: RuleContext) -> Iterable[Violation]:
@@ -310,7 +320,7 @@ def no_cycles(context: RuleContext) -> Iterable[Violation]:
         yield Violation(
             writer.key,
             f"{closing.child}: placing it under {closing.parent} in {closing.hierarchy_code} in"
-            f" {closing.period} makes a cycle, as {_join(rest)}",
+            f" {closing.period} makes a cycle, as {listed(rest)}",
         )
 
 
@@ -344,10 +354,6 @@ def _cycle(
             came_from[parent, still_shared] = (step, up)
             queue.append((parent, still_shared))
     return None
-
-
-def _join(items: Sequence[str]) -> str:
-    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
 def _parent(edge: Edge) -> str:
@@ -424,18 +430,12 @@ def attribute_versions_of_entities(context: RuleContext) -> Iterable[Violation]:
 
 def one_attribute_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
     """A dataset's versions of an entity's attributes of one entity type never overlap."""
-    for desired in context.state.datasets.values():
-        facts: dict[tuple[str, ...], list[AttributeVersion]] = {}
-        for version in desired.attributes:
-            facts.setdefault(version.identity, []).append(version)
-        for versions in facts.values():
-            for first, second in itertools.combinations(versions, 2):
-                if first.period.overlaps(second.period):
-                    yield Violation(
-                        desired.dataset.key,
-                        f"{first.key}: its {first.type_code} versions in {first.period} and"
-                        f" {second.period} overlap",
-                    )
+    for dataset, first, second in overlapping_versions(context, AttributeVersion):
+        yield Violation(
+            dataset.key,
+            f"{first.key}: its {first.type_code} versions in {first.period} and {second.period}"
+            " overlap",
+        )
 
 
 def entity_reference_problem(
@@ -512,18 +512,11 @@ def relation_references(context: RuleContext) -> Iterable[Violation]:
 
 def one_relation_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
     """A dataset's versions of a relation between the same entities never overlap."""
-    for desired in context.state.datasets.values():
-        facts: dict[tuple[object, ...], list[RelationVersion]] = {}
-        for version in desired.relations:
-            facts.setdefault(version.identity, []).append(version)
-        for versions in facts.values():
-            for first, second in itertools.combinations(versions, 2):
-                if first.period.overlaps(second.period):
-                    yield Violation(
-                        desired.dataset.key,
-                        f"{first.subject}: its versions in {first.period} and {second.period}"
-                        " overlap",
-                    )
+    for dataset, first, second in overlapping_versions(context, RelationVersion):
+        yield Violation(
+            dataset.key,
+            f"{first.subject}: its versions in {first.period} and {second.period} overlap",
+        )
 
 
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [

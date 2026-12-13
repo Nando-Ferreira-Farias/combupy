@@ -43,13 +43,7 @@ class AttributeTable(FactTable[AttributeVersion]):
 
     def version(self, fact: AttributeVersion, ids: Ids) -> sa.ColumnElement[bool]:
         table = self.table_of(fact)
-        start = fact.period.start
-        return sa.and_(
-            table.c.entity_id == ids.entities[fact.key],
-            sa.func.lower_inf(table.c.valid)
-            if start is None
-            else sa.func.lower(table.c.valid) == start,
-        )
+        return sa.and_(table.c.entity_id == ids.entities[fact.key], self.same_start(fact))
 
     def columns(self, fact: AttributeVersion, ids: Ids) -> dict[str, object]:
         declared = self.tables.catalog.entity_types[fact.type_code].attributes

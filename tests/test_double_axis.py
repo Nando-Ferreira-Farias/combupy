@@ -445,3 +445,65 @@ def test_a_forecast_written_from_a_frame_reads_back_every_issue_as_a_frame() -> 
             }
         ),
     )
+
+
+@pytest.fixture
+def two_plants_two_runs(forecasts: Registry) -> None:
+    """Sites S and T's forecasts for January 2 at 00:00 and 12:00, issued in runs 1 and 2."""
+    write_points(
+        "FSOLARFC",
+        [
+            forecast(at(2, 0), RUN_1, 100.0),
+            forecast(at(2, 12), RUN_1, 110.0),
+            forecast(at(2, 12), RUN_2, 111.0),
+            forecast(at(2, 0), RUN_1, 30.0) | {"power_plant": "cl.site.t"},
+            forecast(at(2, 12), RUN_1, 40.0) | {"power_plant": "cl.site.t"},
+            forecast(at(2, 12), RUN_2, 42.0) | {"power_plant": "cl.site.t"},
+        ],
+    )
+
+
+@pytest.mark.usefixtures("two_plants_two_runs")
+def test_every_issue_reduced_over_plants_is_summed_issue_by_issue() -> None:
+    rows = query("FSOLARFC").all_issues().reduce("sum", "power_plant").rows()
+
+    assert rows == [
+        {"ref_ts": at(2, 0), "issue_ts": RUN_1, "value": 130.0},
+        {"ref_ts": at(2, 12), "issue_ts": RUN_1, "value": 150.0},
+        {"ref_ts": at(2, 12), "issue_ts": RUN_2, "value": 153.0},
+    ]
+
+
+@pytest.mark.usefixtures("two_plants_two_runs")
+def test_the_forecast_known_at_an_instant_reduced_over_plants_sums_the_current_issues() -> None:
+    assert query("FSOLARFC").known_at(RUN_2).reduce("sum", "power_plant").rows() == [
+        {"ref_ts": at(2, 0), "value": 130.0},
+        {"ref_ts": at(2, 12), "value": 153.0},
+    ]
+
+
+@pytest.mark.usefixtures("two_plants_two_runs")
+def test_every_issue_pivoted_by_plant_reads_a_row_per_ref_ts_and_issue_ts() -> None:
+    result = query("FSOLARFC").all_issues().pivot("power_plant").read()
+
+    assert result.rows() == [
+        {"ref_ts": at(2, 0), "issue_ts": RUN_1, "cl.site.s": 100.0, "cl.site.t": 30.0},
+        {"ref_ts": at(2, 12), "issue_ts": RUN_1, "cl.site.s": 110.0, "cl.site.t": 40.0},
+        {"ref_ts": at(2, 12), "issue_ts": RUN_2, "cl.site.s": 111.0, "cl.site.t": 42.0},
+    ]
+    assert result.columns == {
+        "cl.site.s": {"power_plant": "cl.site.s"},
+        "cl.site.t": {"power_plant": "cl.site.t"},
+    }
+
+
+@pytest.mark.usefixtures("two_plants_two_runs")
+def test_the_forecast_known_at_an_instant_keeps_each_plant_as_its_own_rows() -> None:
+    rows = query("FSOLARFC").known_at(RUN_1).keep("power_plant").rows()
+
+    assert [(row["power_plant"], row["ref_ts"], row["value"]) for row in rows] == [
+        ("cl.site.s", at(2, 0), 100.0),
+        ("cl.site.s", at(2, 12), 110.0),
+        ("cl.site.t", at(2, 0), 30.0),
+        ("cl.site.t", at(2, 12), 40.0),
+    ]

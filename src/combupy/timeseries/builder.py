@@ -8,6 +8,13 @@
         .filter(power_plant=site, fuel=["diesel", "fuel_oil"], scenario="avg")
         .rows()
     )
+    liquid_fuels = (
+        query("FPOWERGEN")
+        .filter(power_plant=site)
+        .reduce("sum", "fuel", include=["diesel", "fuel_oil"])
+        .pivot("scenario")
+        .read()                 # wide: a column per scenario, and `columns`
+    )
 
 Each method returns a new builder, and checks the query it builds at once, so that a mistake
 raises `pydantic.ValidationError` where it is made. `model` is the query as the query model holds
@@ -23,7 +30,7 @@ from typing import Any
 
 from combupy.models import EntityType
 from combupy.periods import InstantLike
-from combupy.timeseries.query_model import Query
+from combupy.timeseries.query_model import Aggregation, Query
 from combupy.timeseries.reads import QueryResult, read_points
 
 
@@ -81,6 +88,30 @@ class QueryBuilder:
         the one it had."""
         return self._with_operations({name: _filter_value(value) for name, value in values.items()})
 
+    def keep(self, *names: str, include: Any = None, exclude: Any = None) -> QueryBuilder:
+        """Keep each named dimension: each of its values stays as its own rows. `include` keeps
+        only the values it gives, and `exclude` all but those: a value, or a list of them. A
+        dimension's operation replaces the one it had."""
+        keep = {"keep": _values(include, exclude)}
+        return self._with_operations(dict.fromkeys(names, keep))
+
+    def reduce(
+        self, aggregation: Aggregation, *names: str, include: Any = None, exclude: Any = None
+    ) -> QueryBuilder:
+        """Reduce each named dimension with `aggregation` (sum, mean, min, max or count): points
+        that differ only by its value become one. `include` aggregates only the values it gives,
+        and `exclude` all but those: a value, or a list of them. A dimension's operation
+        replaces the one it had."""
+        reduce = {"reduce": aggregation, **_values(include, exclude)}
+        return self._with_operations(dict.fromkeys(names, reduce))
+
+    def pivot(self, *names: str, include: Any = None, exclude: Any = None) -> QueryBuilder:
+        """Pivot each named dimension: each of its values becomes a column. `include` pivots
+        only the values it gives, and `exclude` all but those: a value, or a list of them. A
+        dimension's operation replaces the one it had."""
+        pivot = {"pivot": _values(include, exclude)}
+        return self._with_operations(dict.fromkeys(names, pivot))
+
     def rows(self) -> list[dict[str, Any]]:
         """Read the query, and return its rows: see `QueryResult.rows`."""
         return self.read().rows()
@@ -111,6 +142,12 @@ def _filter_value(value: Any) -> Any:
     if isinstance(value, list | tuple):
         return [_dimension_value(item) for item in value]
     return _dimension_value(value)
+
+
+def _values(include: Any, exclude: Any) -> dict[str, Any]:
+    """`include` and `exclude` as the query model writes an operation's values."""
+    values = {"include": include, "exclude": exclude}
+    return {key: _filter_value(value) for key, value in values.items() if value is not None}
 
 
 def _dimension_value(value: Any) -> Any:

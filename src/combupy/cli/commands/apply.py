@@ -25,7 +25,7 @@ from combupy.cli.output import (
     values_text,
 )
 from combupy.conf import Settings
-from combupy.data_contract import dataset_folders, read_folder
+from combupy.data_contract import FolderReading, dataset_folders, read_folder
 from combupy.facts import Claim, DesiredState, RelationVersion
 from combupy.periods import Period
 from combupy.sync import (
@@ -74,7 +74,16 @@ class Command(BaseCommand):
                 "there is no dataset folder (a folder with a _dataset.tsv) in"
                 f" {shown_path(settings.DATA_DIR)}: give the folders to apply, or set DATA_DIR"
             )
-        states = [read_folder(folder).desired_state() for folder in folders]
+        readings = [read_folder(folder) for folder in folders]
+        if problems := [problem for reading in readings for problem in reading.problems]:
+            count = "a problem" if len(problems) == 1 else f"{len(problems)} problems"
+            lines = "".join(f"\n  {problem}" for problem in problems)
+            raise CommandError(
+                f"the folders have {count}, so nothing has changed:{lines}", DATA_ERROR
+            )
+        states = [reading.desired_state() for reading in readings]
+        if repeated := repeated_datasets(readings):
+            raise CommandError(f"{'; '.join(repeated)}, so nothing has changed", DATA_ERROR)
         try:
             plans = sync_all(states, dry_run=not args.execute, no_delete=args.no_delete)
             violations: Sequence[Violation] = plans[0].violations if plans else ()
@@ -99,6 +108,20 @@ class Command(BaseCommand):
         else:
             print("Nothing has changed: run apply with --execute to carry out the plan.")
         return 0
+
+
+def repeated_datasets(readings: Sequence[FolderReading]) -> list[str]:
+    """What says that several folders are the same dataset, one for each such dataset."""
+    folders: dict[str, list[str]] = {}
+    for reading in readings:
+        assert reading.state is not None
+        folders.setdefault(reading.state.dataset.key, []).append(str(reading.folder))
+    return [
+        f"{', '.join(paths[:-1])} and {paths[-1]} are {'both' if len(paths) == 2 else 'all'}"
+        f" the dataset {key}"
+        for key, paths in folders.items()
+        if len(paths) > 1
+    ]
 
 
 def as_json(

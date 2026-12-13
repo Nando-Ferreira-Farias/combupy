@@ -260,3 +260,34 @@ def test_apply_with_no_dataset_folder_in_the_data_folder_is_a_usage_error(
         "combupy: error: there is no dataset folder (a folder with a _dataset.tsv) in data:"
         " give the folders to apply, or set DATA_DIR\n"
     )
+
+
+def test_folders_with_problems_exit_1_with_every_problem_and_change_nothing(
+    data: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sites = data / "test.sample" / "attribute" / "site.tsv"
+    sites.write_text(sites.read_text().replace("\t20\t", "\ttwenty\t"))
+
+    exit_code, out, err = run(["apply", "data/test.sample", "data/nowhere", "--execute"], capsys)
+
+    assert (exit_code, out) == (1, "")
+    first, *problems = err.splitlines()
+    assert first == "combupy: error: the folders have 2 problems, so nothing has changed:"
+    assert [problem.split(": ")[0] for problem in problems] == [
+        "  data/test.sample/attribute/site.tsv:4",
+        "  data/nowhere",
+    ]
+    assert problems[1] == "  data/nowhere: there is no such folder"
+    assert not entity_exists("cl.site.s", capsys)
+
+
+def test_two_folders_of_one_dataset_exit_1(data: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    shutil.copytree(data / "test.sample", data / "copy")
+
+    exit_code, out, err = run(["apply"], capsys)
+
+    assert (exit_code, out) == (1, "")
+    assert err == (
+        "combupy: error: data/copy and data/test.sample are both the dataset test.sample, so"
+        " nothing has changed\n"
+    )

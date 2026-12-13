@@ -35,6 +35,13 @@ for checking them further (with `combupy.rules`); `FolderReading.desired_state()
 folder with any problem. Reading checks what one file says on its own; the rules check facts
 against each other (overlaps, lifetimes, hierarchy rules, the types of references).
 
+`validate_folder` (`combupy validate`) reads a folder and checks its facts with the rules,
+offline: against each other and the lifetimes and types that the folder's own claims give, never
+against the registry. A key that the folder references without claiming it is no error, but a
+warning (`FolderValidation.unclaimed`): another dataset must claim it, and nothing else about it
+can be checked offline. `dataset_folders` finds the dataset folders in a folder, such as
+DATA_DIR.
+
 Reading needs the project's catalog and settings (see `combupy.setup`), never its database.
 """
 
@@ -47,7 +54,7 @@ from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any, cast
 
-from combupy import conf
+from combupy import conf, rules
 from combupy.catalog import Catalog, EntityTypeInfo
 from combupy.facts import (
     Alias,
@@ -63,7 +70,9 @@ from combupy.facts import (
 from combupy.models import Attribute, Code
 from combupy.periods import PeriodError, instant
 from combupy.registry import current
+from combupy.rules import Violation
 from combupy.schema.tables import DATASET_KINDS
+from combupy.state import RegistryState
 
 
 @dataclass(frozen=True)
@@ -151,6 +160,44 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
                 problems += row.problems
     state = None if dataset is None else DesiredState(dataset).with_facts(facts)
     return FolderReading(root, state, tuple(problems))
+
+
+def dataset_folders(root: Path) -> list[Path]:
+    """Every dataset folder under `root`, `root` included: each folder that holds a
+    `_dataset.tsv`, at any depth, sorted. Hidden folders are left out."""
+    return sorted(
+        file.parent
+        for file in root.rglob("_dataset.tsv")
+        if file.is_file()
+        and not any(part.startswith(".") for part in file.parent.relative_to(root).parts)
+    )
+
+
+@dataclass(frozen=True)
+class FolderValidation:
+    """What validating a dataset folder offline found."""
+
+    reading: FolderReading
+    violations: tuple[Violation, ...]
+    """The rules that the folder's facts break among themselves."""
+    unclaimed: tuple[str, ...]
+    """The keys that the folder references but doesn't claim, sorted: another dataset must
+    claim each of them."""
+
+    @property
+    def errors(self) -> int:
+        """How many problems and violations the folder has."""
+        return len(self.reading.problems) + len(self.violations)
+
+
+def validate_folder(folder: str | os.PathLike[str]) -> FolderValidation:
+    """Read the dataset folder `folder` and check its facts with the rules, offline."""
+    reading = read_folder(folder)
+    if reading.state is None:
+        return FolderValidation(reading, (), ())
+    state = RegistryState().replace(reading.state)
+    violations, unclaimed = rules.check_offline(state, current().catalog)
+    return FolderValidation(reading, tuple(violations), tuple(u.key for u in unclaimed))
 
 
 def header(file: str) -> tuple[str, ...]:

@@ -256,6 +256,22 @@ def test_reducing_every_dimension_aggregates_every_point_at_each_ref_ts() -> Non
     assert rows == [{"ref_ts": at(1, 0), "value": 119.0}, {"ref_ts": at(1, 1), "value": 226.0}]
 
 
+@pytest.mark.parametrize(
+    ("aggregation", "values"),
+    [("mean", [29.0, 74.0]), ("count", [4, 3])],
+)
+def test_dimensions_reduced_with_one_aggregation_aggregate_all_their_points_at_once(
+    aggregation: Aggregation, values: list[object]
+) -> None:
+    rows = query("FPOWERGEN").filter(scenario="avg").reduce(aggregation, "power_plant", "fuel")
+
+    # At 00:00, the points 1, 10, 100 and 5, and at 01:00, 2, 20 and 200: NULL points are skipped.
+    assert rows.rows() == [
+        {"scenario": "avg", "ref_ts": at(1, hour), "value": value}
+        for hour, value in enumerate(values)
+    ]
+
+
 def test_dimensions_reduced_with_different_aggregations_are_reduced_in_the_tickers_order() -> None:
     rows = (
         query("FPOWERGEN")
@@ -533,9 +549,7 @@ def test_a_query_that_reduces_and_pivots_reads_in_one_sql_statement(plants: Regi
         query("FPOWERGEN").reduce("sum", "power_plant").reduce("max", "scenario").pivot("fuel")
     )
 
-    assert len(statements_of(plants, reduced_and_pivoted.rows)) == len(
-        statements_of(plants, filtered.rows)
-    )
+    assert statements_of(plants, reduced_and_pivoted.rows) == statements_of(plants, filtered.rows)
 
 
 def test_a_pivoted_result_converts_to_a_pandas_or_a_polars_frame_with_its_columns() -> None:

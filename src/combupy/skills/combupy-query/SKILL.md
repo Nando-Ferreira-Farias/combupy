@@ -29,15 +29,15 @@ folder, so that combupy finds the project's settings.
    meant to sit side by side share their boundary.
 5. On a double-axis ticker, pick the **issue mode**: left out, the query reads **known at** now; see
    [query-model.md](query-model.md) for `known_at`, `at` and `all`. A single-axis ticker takes
-   none. Done when the mode reads the issue the task means: the forecast current at an instant, one
+   none, not even `"known_at"`. Done when the mode reads the issue the task means: the forecast current at an instant, one
    run, or every run side by side.
 6. **Resample** when the task asks for coarser time than the points, such as daily totals:
    `{"every": "1 day", "agg": "sum"}`. Done when the bucket length and aggregation are the task's,
    and only a ticker of numbers is resampled.
 7. Read it, and check the result's columns, `names`. Done when they are the columns the task needs,
    in the long or the wide format, and the result holds rows. A query that reads no rows matched
-   nothing: check its range, filter values and selectors, as an unknown entity or hierarchy in
-   `under` is reported only then.
+   nothing: check its range, filter values and selectors, as an unknown entity in `under` is
+   reported only then.
 
 ## The operations
 
@@ -54,8 +54,9 @@ folder, so that combupy finds the project's settings.
   ones `exclude` gives: one value or a list, never both.
 - reduce aggregates with `sum`, `mean`, `min`, `max` or `count`, and needs a value type of numbers
   (`float`, `int`, `numeric`). NULL points are skipped, and a group of only NULL points gives NULL,
-  `count` too. Several reduced dimensions reduce one at a time, in the ticker's dimension order: two
-  means give a mean of means.
+  `count` too. Reduced dimensions that share an aggregation reduce in one step over all their
+  points (a mean of the points, not of means); with different aggregations, one at a time, in the
+  ticker's dimension order.
 - The words `keep` and `pivot` name operations, so a filter by the value `keep` is `["keep"]`.
 
 A query applies its parts in this order: range, issue mode, under, filter, keep and reduce,

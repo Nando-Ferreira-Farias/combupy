@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import importlib
 import os
-import re
 import sys
 import tomllib
 from collections.abc import Callable, Mapping
@@ -24,6 +23,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from combupy.periods import length_parts
 
 ENV_PREFIX = "COMBUPY_"
 SETTINGS_MODULE = "SETTINGS_MODULE"
@@ -71,22 +72,16 @@ def boolean(value: Any) -> bool:
     return value
 
 
-_INTERVAL_PART = r"(\d+)\s*(week|day|hour|minute)s?"
-_INTERVAL = re.compile(rf"\s*{_INTERVAL_PART}(?:\s+{_INTERVAL_PART})*\s*")
+_INTERVAL_UNITS = ("week", "day", "hour", "minute")
 
 
 def interval(value: Any) -> timedelta:
     """A length of time: a `datetime.timedelta`, or a text such as `7 days`, `12 hours` or
     `1 day 12 hours`, in weeks, days, hours and minutes."""
     length = value
-    if isinstance(value, str) and _INTERVAL.fullmatch(value):
-        length = sum(
-            (
-                timedelta(**{f"{unit}s": int(number)})
-                for number, unit in re.findall(_INTERVAL_PART, value)
-            ),
-            timedelta(0),
-        )
+    parts = length_parts(value, _INTERVAL_UNITS) if isinstance(value, str) else None
+    if parts is not None:
+        length = sum((timedelta(**{f"{unit}s": number}) for number, unit in parts), timedelta(0))
     if not isinstance(length, timedelta) or length <= timedelta(0):
         raise ValueError(f"{value!r} is not a length of time")
     return length

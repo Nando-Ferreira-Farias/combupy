@@ -9,7 +9,7 @@
   or types that the content leaves out, is a warning.
 - `{combupy-query-short-forms}` writes a table of the short forms of an operation that its
   content lists, one JSON value per line, each with the object form the query model reads it as.
-  The JSON Schema describes only the object forms. A short form the model refuses is a warning.
+  A short form the model refuses is a warning.
 - `{combupy-query-schema}` writes the JSON Schema itself.
 
 Docstrings are read as MyST Markdown, as the pages are.

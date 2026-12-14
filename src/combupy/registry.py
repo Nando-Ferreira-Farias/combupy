@@ -54,7 +54,7 @@ class Registry:
 
     @cached_property
     def timeseries_tables(self) -> TimeseriesTables:
-        """The time-series catalog's tables, in TIMESERIES_SCHEMA."""
+        """The tables of tickers and series, in TIMESERIES_SCHEMA."""
         from combupy.timeseries.tables import TimeseriesTables  # It imports this module.
 
         return TimeseriesTables(self.settings.TIMESERIES_SCHEMA, self.tables)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -35,8 +36,8 @@ from combupy.timeseries import (
     update_ticker,
     write_points,
 )
-from combupy.timeseries.catalog import TickerCatalog, TickerCounts
 from combupy.timeseries.points import PointWriter
+from combupy.timeseries.store import TickerCounts, TickerStore
 from tests.test_points import (
     GENERATION,
     NEW_YEARS_EVE_23H,
@@ -46,7 +47,7 @@ from tests.test_points import (
     point,
     series_of,
 )
-from tests.test_tickers import MARGINAL_COST, SPOT_PRICE, hypertable, in_another_session
+from tests.test_tickers import MARGINAL_COST, SPOT_PRICE, in_another_session, stored_data_table
 from tests.testproject.models import Country, Machine, Site
 
 pytestmark = pytest.mark.usefixtures("plants")
@@ -63,6 +64,15 @@ FROZEN_CHANGES = [
 ]
 """A change of each frozen field. A ticker whose points change kind needs a data table of that
 kind."""
+
+
+def update(code: str, changes: dict[str, str]) -> Ticker:
+    """`update_ticker` of the ticker `code`, with `changes` by the names of `Ticker`'s fields, the
+    new code as `code`."""
+    keywords: dict[str, Any] = {
+        "new_code" if field == "code" else field: value for field, value in changes.items()
+    }
+    return update_ticker(code, **keywords)
 
 
 @pytest.mark.parametrize(
@@ -100,13 +110,13 @@ def test_a_change_to_a_frozen_field_of_a_ticker_with_series_is_refused(
     write_points("FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 10.0)])
 
     with pytest.raises(TickerError) as refused:
-        update_ticker("FPOWERGEN", **changes)  # type: ignore[arg-type]
+        update("FPOWERGEN", changes)
 
     assert refused.value.problems == problems
     assert get_ticker("FPOWERGEN") == GENERATION.normalized()
     assert diesel_of_site_s() == [point("cl.site.s", "diesel", at(1, 0), 10.0)]
     if "data_table" in changes:
-        assert hypertable(registry, changes["data_table"]) is None
+        assert stored_data_table(registry, changes["data_table"]) is None
 
 
 @pytest.mark.parametrize("changes", FROZEN_CHANGES)
@@ -115,10 +125,10 @@ def test_the_same_change_before_the_tickers_first_series_is_accepted(
 ) -> None:
     expected = dataclasses.replace(GENERATION.normalized(), **changes)  # type: ignore[arg-type]
 
-    assert update_ticker("FPOWERGEN", **changes) == expected  # type: ignore[arg-type]
+    assert update("FPOWERGEN", changes) == expected
 
     assert tickers() == [expected]
-    table = hypertable(registry, expected.data_table)
+    table = stored_data_table(registry, expected.data_table)
     assert table is not None
     assert ("issue_ts" in table.columns) == (expected.time_axis_mode == "double")
     assert (
@@ -141,7 +151,7 @@ def test_a_new_code_that_another_ticker_has_is_refused() -> None:
     create_ticker(dataclasses.replace(GENERATION, code="FGEN"))
 
     with pytest.raises(TickerError) as refused:
-        update_ticker("FPOWERGEN", code="FGEN")
+        update_ticker("FPOWERGEN", new_code="FGEN")
 
     assert refused.value.problems == ["there is a ticker with the code FGEN already"]
 
@@ -385,7 +395,7 @@ def test_a_ticker_without_series_is_deleted_without_the_cascade(registry: Regist
     delete_ticker("FPOWERGEN")
 
     assert tickers() == []
-    assert hypertable(registry, "generation") is not None
+    assert stored_data_table(registry, "generation") is not None
     with pytest.raises(LookupError, match="there is no ticker FPOWERGEN"):
         delete_ticker("FPOWERGEN")
 
@@ -529,7 +539,7 @@ def test_a_deletion_waits_for_a_write_of_the_tickers_points_and_deletes_them_too
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        PointWriter(TickerCatalog(connection, registry)).write(
+        PointWriter(TickerStore(connection, registry)).write(
             "FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 10.0)]
         )
         deletion = in_another_session(registry, lambda: delete_ticker("FPOWERGEN", cascade=True))
@@ -544,19 +554,19 @@ def test_one_transaction_counts_a_tickers_series_and_points_and_changes_it_sever
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        catalog = TickerCatalog(connection, registry)
-        assert catalog.counts("FPOWERGEN") == TickerCounts(series=2, points=10)
+        store = TickerStore(connection, registry)
+        assert store.counts("FPOWERGEN") == TickerCounts(series=2, points=10)
 
-        catalog.add_dimension("FPOWERGEN", SOURCE, default="cen")
-        PointWriter(catalog).write(
+        store.add_dimension("FPOWERGEN", SOURCE, default="cen")
+        PointWriter(store).write(
             "FPOWERGEN", [point("cl.site.t", "diesel", at(1, 0), 1.0) | {"source": "own"}]
         )
-        catalog.delete_points("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"}, until="2026-01-02")
-        assert catalog.counts("FPOWERGEN") == TickerCounts(series=3, points=8)
+        store.delete_points("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"}, until="2026-01-02")
+        assert store.counts("FPOWERGEN") == TickerCounts(series=3, points=8)
 
-        catalog.delete_series("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"})
-        catalog.update("FPOWERGEN", unit="GWh")
-        assert catalog.counts("FPOWERGEN") == TickerCounts(series=2, points=6)
+        store.delete_series("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"})
+        store.update("FPOWERGEN", {"unit": "GWh"})
+        assert store.counts("FPOWERGEN") == TickerCounts(series=2, points=6)
 
     assert get_ticker("FPOWERGEN").unit == "GWh"
     assert points_in(registry, "generation") == 6
@@ -564,7 +574,7 @@ def test_one_transaction_counts_a_tickers_series_and_points_and_changes_it_sever
 
 def test_a_ticker_without_series_counts_none(registry: Registry) -> None:
     with registry.engine.begin() as connection:
-        assert TickerCatalog(connection, registry).counts("FPOWERGEN") == TickerCounts(0, 0)
+        assert TickerStore(connection, registry).counts("FPOWERGEN") == TickerCounts(0, 0)
 
 
 def test_deleting_a_double_axis_series_points_over_a_range_deletes_every_issue_of_them() -> None:

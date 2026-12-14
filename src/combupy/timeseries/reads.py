@@ -2,12 +2,14 @@
 `QueryResult`.
 
 It reads the ticker's definition, checks the query against it (`QueryError`), compiles it
-(`combupy.timeseries.compiler`) and runs the statement. The result's timestamps are in the
-query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars DataFrame.
+(`combupy.timeseries.compiler`) and runs the statement. The result's `ref_ts` and `issue_ts` are in
+the query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars
+DataFrame.
 
-An `under` selector that names an entity or a hierarchy the registry doesn't have selects
-nothing. So only a statement that reads no rows is followed by a look for them, which raises
-`QueryError` if it finds any: a query that reads rows stays one statement.
+An `under` selector's hierarchy is checked with the query's definition, against the catalog. One
+that names an entity the registry doesn't have selects nothing, so only a statement that reads no
+rows is followed by a look for the entities, which raises `QueryError` if one is missing: a query
+that reads rows stays one statement.
 """
 
 from __future__ import annotations
@@ -18,14 +20,12 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-import sqlalchemy as sa
-
 from combupy.text import listed
 from combupy.timeseries import frames
-from combupy.timeseries.catalog import TickerCatalog, transaction
 from combupy.timeseries.compiler import compile_query
-from combupy.timeseries.definitions import Ticker
+from combupy.timeseries.definitions import Ticker, ValueType
 from combupy.timeseries.query_model import Query, QueryError
+from combupy.timeseries.store import TickerStore, transaction
 
 if TYPE_CHECKING:
     import pandas
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
     from combupy.timeseries.builder import QueryBuilder
 
-TIMESTAMP_COLUMNS = ("ref_ts", "issue_ts")
+INSTANT_COLUMNS = ("ref_ts", "issue_ts")
 """The result's columns that hold instants."""
 
 
@@ -42,13 +42,16 @@ class QueryResult:
     """What a query reads: records of values in the columns `names`, in the long format, or in
     the wide format if the query pivots dimensions.
 
-    Timestamps are in `time_zone`.
+    Its `ref_ts` and `issue_ts` are in `time_zone`.
     """
 
     ticker: Ticker
     """The definition of the ticker that was read."""
     time_zone: str
     """The query's time zone."""
+    value_type: ValueType
+    """The type of the points' values: the ticker's, or what the query's last aggregation gives:
+    an int for `count`, and for `mean` a float, or a decimal on a `numeric` ticker."""
     names: tuple[str, ...]
     """The names of the columns. In the long format: one per dimension left, then `ref_ts`,
     `issue_ts` when every issue of a double-axis ticker is read, and `value`. In the wide format:
@@ -71,8 +74,8 @@ class QueryResult:
         `ModuleNotFoundError` if pandas is not installed.
 
         Each column's dtype follows its values: float64, Int64, object (of Decimals), boolean,
-        str, and datetime64[us, `time_zone`] for timestamps. Missing values are NaN, NA or NaT.
-        A column with no values (none read, or only NULLs) is typed as the ticker's values, or
+        str, and datetime64[us, `time_zone`] for `ref_ts` and `issue_ts`. Missing values are NaN,
+        NA or NaT. A column with no values (none read, or only NULLs) is typed as `value_type`, or
         as text for a dimension."""
         return frames.pandas_frame(self._columns(), self.time_zone)
 
@@ -81,24 +84,24 @@ class QueryResult:
         `ModuleNotFoundError` if polars is not installed.
 
         Each column's type follows its values: Float64, Int64, Decimal, Boolean, String, and
-        Datetime("us", `time_zone`) for timestamps. Missing values are null. A column with no
-        values (none read, or only NULLs) is typed as the ticker's values, or as text for a
+        Datetime("us", `time_zone`) for `ref_ts` and `issue_ts`. Missing values are null. A column
+        with no values (none read, or only NULLs) is typed as `value_type`, or as text for a
         dimension."""
         return frames.polars_frame(self._columns(), self.time_zone)
 
     def _columns(self) -> list[frames.Column]:
         """The result's columns, each with the type of its values. The type depends only on the
-        column's name and values (and the ticker, for a column without values), so that a wide
+        column's name and values (and `value_type`, for a column without values), so that a wide
         result converts as a long one does."""
         dimensions = {dimension.name for dimension in self.ticker.dimensions}
         by_column = list(zip(*self.records, strict=True)) or [() for _ in self.names]
         columns = []
         for name, values in zip(self.names, by_column, strict=True):
-            if name in TIMESTAMP_COLUMNS:
+            if name in INSTANT_COLUMNS:
                 column_type: frames.ColumnType = "instant"
             else:
                 given = frames.column_type(values)
-                fallback = "text" if name in dimensions else self.ticker.value_type
+                fallback = "text" if name in dimensions else self.value_type
                 column_type = given or fallback
             columns.append(frames.Column(name, column_type, values))
         return columns
@@ -108,30 +111,30 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
     """Read `query`, built with `combupy.timeseries.query` or as a `Query` model.
 
     Raises `LookupError` if there is no ticker by its code, and `QueryError` if the query doesn't
-    fit the ticker's definition, or if an `under` selector names an entity or a hierarchy that
+    fit the ticker's definition, or if an `under` selector names a hierarchy or an entity that
     the registry doesn't have.
     """
     model = query if isinstance(query, Query) else query.model
-    with transaction() as catalog:
-        ticker = catalog.get(model.ticker)
-        model.check(ticker)
-        time_zone = model.time_zone or catalog.registry.settings.TIME_ZONE
-        compiled = compile_query(model, ticker, catalog.registry, time_zone)
-        rows = catalog.connection.execute(compiled.statement).all()
-        if not rows and (unknown := _unknown_under(model, ticker, catalog)):
+    with transaction() as store:
+        ticker = store.get(model.ticker)
+        model.check(ticker, store.registry.catalog)
+        time_zone = model.time_zone or store.registry.settings.TIME_ZONE
+        compiled = compile_query(model, ticker, store.registry, time_zone)
+        rows = store.connection.execute(compiled.statement).all()
+        if not rows and (unknown := _unknown_under(model, ticker, store)):
             raise QueryError(ticker.code, unknown)
     zone = ZoneInfo(time_zone)
-    instants = [i for i, name in enumerate(compiled.names) if name in TIMESTAMP_COLUMNS]
+    instants = [i for i, name in enumerate(compiled.names) if name in INSTANT_COLUMNS]
     records = [_local(tuple(row), instants, zone) for row in rows]
     if compiled.pivoted:
         wide = _wide(ticker.code, compiled.names, records, compiled.pivoted)
-        return QueryResult(ticker, time_zone, *wide)
-    return QueryResult(ticker, time_zone, compiled.names, records)
+        return QueryResult(ticker, time_zone, compiled.value_type, *wide)
+    return QueryResult(ticker, time_zone, compiled.value_type, compiled.names, records)
 
 
-def _unknown_under(query: Query, ticker: Ticker, catalog: TickerCatalog) -> list[str]:
-    """What the `under` selectors of `query` name that the registry doesn't have, in the order
-    of `ticker`'s dimensions: an entity (by id or key), or a hierarchy."""
+def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str]:
+    """The entities (by id or key) that the `under` selectors of `query` name and the registry
+    doesn't have, in the order of `ticker`'s dimensions."""
     selectors = [
         (dimension.name, under)
         for dimension in ticker.dimensions
@@ -139,17 +142,7 @@ def _unknown_under(query: Query, ticker: Ticker, catalog: TickerCatalog) -> list
     ]
     if not selectors:
         return []
-    registry = catalog.registry
-    entity = registry.tables.entity
-    given = [under.entity for _, under in selectors]
-    ids = [value for value in given if isinstance(value, int)]
-    keys = [value for value in given if isinstance(value, str)]
-    found = catalog.connection.execute(
-        sa.select(entity.c.id, entity.c.key).where(
-            sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
-        )
-    )
-    known = {value for row in found for value in row}
+    known = store.known_entities([under.entity for _, under in selectors])
     problems = []
     for name, under in selectors:
         if under.entity not in known:
@@ -157,16 +150,11 @@ def _unknown_under(query: Query, ticker: Ticker, catalog: TickerCatalog) -> list
                 f"the dimension {name} can't select the entities under {under.entity}, since"
                 " there is no such entity"
             )
-        if under.hierarchy not in registry.catalog.hierarchies:
-            problems.append(
-                f"the dimension {name} can't select the entities in the hierarchy"
-                f" {under.hierarchy}, since there is no such hierarchy"
-            )
     return problems
 
 
 def _wide(
-    ticker: str, names: Sequence[str], records: Sequence[tuple[Any, ...]], pivoted: Sequence[str]
+    code: str, names: Sequence[str], records: Sequence[tuple[Any, ...]], pivoted: Sequence[str]
 ) -> tuple[tuple[str, ...], list[tuple[Any, ...]], dict[str, dict[str, Any]]]:
     """The names, records and `columns` map of a wide result, from records that hold the
     columns `names`, then an array of each of the `pivoted` dimensions' values and one of the
@@ -190,7 +178,7 @@ def _wide(
             row[column] = value
         cells.append(row)
     if clashes := [*(name for name in names if name in combinations), *joined_alike]:
-        raise QueryError(ticker, [f"pivoting gives more than one column {listed(clashes)}"])
+        raise QueryError(code, [f"pivoting gives more than one column {listed(clashes)}"])
     columns = sorted(combinations, key=combinations.__getitem__)
     return (
         (*names, *columns),

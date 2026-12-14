@@ -37,7 +37,7 @@ from typing import Any
 
 from combupy.models import EntityType, Hierarchy
 from combupy.periods import InstantLike
-from combupy.timeseries.query_model import Aggregation, Query
+from combupy.timeseries.query_model import KNOWN_AT_NOW, Aggregation, Query
 from combupy.timeseries.reads import QueryResult, read_points
 
 
@@ -74,9 +74,9 @@ class QueryBuilder:
     def known_at(self, instant: InstantLike | None = None) -> QueryBuilder:
         """Read a double-axis ticker as known at `instant`: for each series and `ref_ts`, the
         point with the latest `issue_ts` at or before it. Without `instant`, the query reads
-        known at now, as it does when it states no issue mode. It replaces the issue mode the
-        query had."""
-        issue = None if instant is None else {"known_at": _instant(instant)}
+        known at now (`"known_at"`), as it does when it states no issue mode. It replaces the
+        issue mode the query had."""
+        issue = KNOWN_AT_NOW if instant is None else {"known_at": _instant(instant)}
         return self._with({"issue": issue})
 
     def issued_at(self, instant: InstantLike) -> QueryBuilder:

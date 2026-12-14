@@ -9,7 +9,7 @@ folders, it applies only those, and leaves the tickers alone. It reads every fol
 every problem listed, if any of them has a problem or two folders are the same dataset. Then it
 syncs their desired states as one write (`combupy.sync.sync_all`): the rules check the registry as
 all the folders leave it, so folders may reference each other's entities, in any order. Then, in
-the same transaction, it makes the time-series catalog match the ticker files
+the same transaction, it makes the tickers match the ticker files
 (`combupy.timeseries.ticker_plan`), so that an entity dimension's default may name a key that a
 folder claims. Without `--execute` nothing changes; `--no-delete` keeps the versions the folders
 leave out, but for those a folder replaces with a version of the same fact that overlaps them,
@@ -68,7 +68,7 @@ from combupy.sync import (
 
 if TYPE_CHECKING:
     from combupy.timeseries.ticker_files import DesiredTickers, TickerFilesReading
-    from combupy.timeseries.ticker_plan import TickerPlan, TickerViolation
+    from combupy.timeseries.ticker_plan import TickerPlan, TickerViolation, TickerViolationError
 
 DATA_ERROR = 1
 
@@ -140,7 +140,7 @@ class Command(BaseCommand):
             return DATA_ERROR if violations else 0
         print_text(plans, settings.TIME_ZONE)
         if ticker_plan is not None:
-            ticker_output.print_plan(ticker_plan)
+            ticker_output.print_ticker_plan(ticker_plan)
         if violations:
             count = "a rule" if len(violations) == 1 else f"{len(violations)} rules"
             lines = "".join(f"\n  {violation}" for violation in violations)
@@ -169,36 +169,41 @@ def apply(
     execute: bool,
     no_delete: bool,
 ) -> tuple[list[Plan], TickerPlan | None, list[Violation | TickerViolation]]:
-    """Sync the datasets' desired `states`, then make the time-series catalog match `tickers`
-    (unless None), in one transaction that changes nothing unless `execute`. Returns the datasets'
+    """Sync the datasets' desired `states`, then make the tickers match `tickers` (unless
+    None), in one transaction that changes nothing unless `execute`. Returns the datasets'
     plans, the ticker plan, and every violation, which leaves everything unchanged."""
+    refusals: tuple[type[RuleViolationError | TickerViolationError], ...]
     if tickers is None:
-        try:
-            plans = sync_all(states, dry_run=not execute, no_delete=no_delete)
-            return plans, None, list(plans[0].violations if plans else ())
-        except RuleViolationError as error:
-            # Nothing changed: plan again, to show what the violations refuse.
-            plans = sync_all(states, dry_run=True, no_delete=no_delete)
-            return plans, None, list(error.violations)
+        refusals = (RuleViolationError,)
 
-    from combupy.timeseries.ticker_plan import (  # Needs Pydantic.
-        TickerViolationError,
-        sync_with_tickers,
-    )
+        def write(dry_run: bool) -> tuple[list[Plan], TickerPlan | None]:
+            return sync_all(states, dry_run=dry_run, no_delete=no_delete), None
 
-    violations: list[Violation | TickerViolation]
-    try:
-        plans, ticker_plan = sync_with_tickers(
-            states, tickers, dry_run=not execute, no_delete=no_delete
+    else:
+        from combupy.timeseries.ticker_plan import (  # Needs Pydantic.
+            TickerViolationError,
+            sync_with_tickers,
         )
-        violations = [*(plans[0].violations if plans else ()), *ticker_plan.violations]
-    except RuleViolationError as error:
-        plans, ticker_plan = sync_with_tickers(states, tickers, dry_run=True, no_delete=no_delete)
-        violations = [*error.violations, *ticker_plan.violations]
-    except TickerViolationError as error:
-        plans, ticker_plan = sync_with_tickers(states, tickers, dry_run=True, no_delete=no_delete)
-        violations = [*(plans[0].violations if plans else ()), *error.violations]
-    return plans, ticker_plan, violations
+
+        refusals = (RuleViolationError, TickerViolationError)
+
+        def write(dry_run: bool) -> tuple[list[Plan], TickerPlan | None]:
+            return sync_with_tickers(states, tickers, dry_run=dry_run, no_delete=no_delete)
+
+    try:
+        plans, ticker_plan = write(dry_run=not execute)
+        refused = None
+    except refusals as error:
+        # Nothing changed: plan again, to show what the violations refuse.
+        plans, ticker_plan = write(dry_run=True)
+        refused = error
+    dataset_violations: Sequence[Violation] = plans[0].violations if plans else ()
+    ticker_violations: Sequence[TickerViolation] = ticker_plan.violations if ticker_plan else ()
+    if isinstance(refused, RuleViolationError):
+        dataset_violations = refused.violations
+    elif refused is not None:
+        ticker_violations = refused.violations
+    return plans, ticker_plan, [*dataset_violations, *ticker_violations]
 
 
 def repeated_datasets(readings: Sequence[FolderReading]) -> list[str]:
@@ -226,7 +231,7 @@ def as_json(
     return {
         "executed": executed,
         "plans": [plan_json(plan, time_zone) for plan in plans],
-        "tickers": None if ticker_plan is None else ticker_output.plan_json(ticker_plan),
+        "tickers": None if ticker_plan is None else ticker_output.ticker_plan_json(ticker_plan),
         "violations": [violation_json(violation) for violation in violations],
     }
 

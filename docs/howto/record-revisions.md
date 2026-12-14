@@ -5,7 +5,7 @@ description: How to record revisions - keep every published value of a series on
 # How to record revisions
 
 Measured data gets revised: the grid operator publishes each plant's generation the next morning,
-then corrects some hours days later, once the meter readings are checked. Writing a correction
+then revises some hours days later, once the meter readings are checked. Writing a revision
 over a single-axis ticker's point replaces its value, so the value first published is lost, and
 with it what every report built on it said. A double-axis ticker keeps both: each revision is a
 point of its own, at the instant it was published, its `issue_ts`.
@@ -68,7 +68,7 @@ project's root:
 
 ## Write a revision
 
-Four days later, the operator corrects two hours of Chillán Solar. Write only the revised points,
+Four days later, the operator revises two hours of Chillán Solar. Write only the revised points,
 at the revision's publication time. The other points keep their first publication, which stays as
 it is:
 

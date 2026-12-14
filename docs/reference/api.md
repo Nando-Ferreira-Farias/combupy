@@ -96,14 +96,14 @@ or with the ticker files.
 
 ```{eval-rst}
 .. automodule:: combupy.timeseries.definitions
-   :members: problems, code_problem, value_type_problem, time_axis_mode_problem, data_table_problem, dimension_name_problem, FROZEN_FIELDS, frozen_problems, dimension_changes, DIMENSION_KINDS, POINT_COLUMNS, CATALOG_TABLES
+   :members: RefusedError, PointKind, Storage, RefusedValue, entity_value, text_value, required, problems, code_problem, value_type_problem, time_axis_mode_problem, data_table_problem, dimension_name_problem, FROZEN_FIELDS, frozen_problems, dimension_changes, change_problems, entity_problem, dimensions_named, DIMENSION_KINDS, POINT_COLUMNS, TICKER_TABLES
 ```
 
-### The tickers in the database: `combupy.timeseries.catalog`
+### The tickers in the database: `combupy.timeseries.store`
 
 ```{eval-rst}
-.. automodule:: combupy.timeseries.catalog
-   :members: transaction, TickerCatalog, TickerCounts
+.. automodule:: combupy.timeseries.store
+   :members: transaction, TickerStore, TickerCounts
 ```
 
 ### Data tables: `combupy.timeseries.data_tables` and `combupy.timeseries.tables`
@@ -120,7 +120,7 @@ or with the ticker files.
 
 ```{eval-rst}
 .. automodule:: combupy.timeseries.points
-   :members: PointWriter, entity_value, entity_problems
+   :members: PointWriter
 ```
 
 ### DataFrames: `combupy.timeseries.frames`
@@ -136,7 +136,7 @@ The {doc}`query model reference <query-model>` describes its JSON shape.
 
 ```{eval-rst}
 .. automodule:: combupy.timeseries.query_model
-   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, ISSUE_MODES
+   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, KNOWN_AT_NOW, ISSUE_WORDS, ISSUE_MODES
 ```
 
 ### Building, compiling and reading queries
@@ -148,7 +148,7 @@ The {doc}`query model reference <query-model>` describes its JSON shape.
    :members: compile_query, Compiled
 
 .. automodule:: combupy.timeseries.reads
-   :members: TIMESTAMP_COLUMNS
+   :members: INSTANT_COLUMNS
 ```
 
 ### The ticker files: `combupy.timeseries.ticker_files`

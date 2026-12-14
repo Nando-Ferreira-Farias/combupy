@@ -34,7 +34,7 @@ from combupy.timeseries import (
     tickers,
     update_ticker,
 )
-from combupy.timeseries.catalog import TickerCatalog
+from combupy.timeseries.store import TickerStore
 from tests.testproject.models import Site
 
 pytestmark = pytest.mark.usefixtures("timeseries", "registry")
@@ -57,7 +57,7 @@ GENERATION = Ticker(
 
 
 @dataclass(frozen=True)
-class Hypertable:
+class StoredDataTable:
     """A data table as the database holds it."""
 
     columns: dict[str, str]
@@ -68,8 +68,9 @@ class Hypertable:
     """How many background jobs (compression, retention...) TimescaleDB runs on it."""
 
 
-def hypertable(registry: Registry, name: str) -> Hypertable | None:
-    """The hypertable `name` in the time-series schema, or None if there is none."""
+def stored_data_table(registry: Registry, name: str) -> StoredDataTable | None:
+    """The data table `name` in the time-series schema, as the database holds it (a hypertable),
+    or None if there is none."""
     schema = registry.settings.TIMESERIES_SCHEMA
     where = {"schema": schema, "name": name}
     with registry.engine.connect() as connection:
@@ -96,7 +97,7 @@ def hypertable(registry: Registry, name: str) -> Hypertable | None:
             "SELECT job_id FROM timescaledb_information.jobs"
             " WHERE hypertable_schema = :schema AND hypertable_name = :name"
         )
-        return Hypertable(
+        return StoredDataTable(
             columns={name: data_type for name, data_type in columns},
             primary_key=primary_key["constrained_columns"],
             chunk_interval=intervals[0],
@@ -173,11 +174,11 @@ def test_the_first_ticker_naming_a_data_table_creates_it_as_a_hypertable_with_th
 ) -> None:
     monkeypatch.setenv("COMBUPY_TIMESERIES_CHUNK_INTERVAL", "1 day 12 hours")
     registry = combupy.setup()
-    assert hypertable(registry, "generation") is None
+    assert stored_data_table(registry, "generation") is None
 
     create_ticker(GENERATION)
 
-    assert hypertable(registry, "generation") == Hypertable(
+    assert stored_data_table(registry, "generation") == StoredDataTable(
         columns={
             "series_id": "bigint",
             "ref_ts": "timestamp with time zone",
@@ -204,7 +205,7 @@ def test_a_double_axis_data_table_has_issue_ts_in_its_primary_key(
 ) -> None:
     create_ticker(Ticker("FORECAST", "A forecast", value_type, "double", "forecasts"))
 
-    assert hypertable(registry, "forecasts") == Hypertable(
+    assert stored_data_table(registry, "forecasts") == StoredDataTable(
         columns={
             "series_id": "bigint",
             "ref_ts": "timestamp with time zone",
@@ -241,12 +242,12 @@ def test_a_second_ticker_of_the_same_kind_of_point_shares_the_data_table(
     registry: Registry,
 ) -> None:
     create_ticker(SPOT_PRICE)
-    before = hypertable(registry, "hourly_prices")
+    before = stored_data_table(registry, "hourly_prices")
 
     create_ticker(MARGINAL_COST)
 
     assert tickers() == [MARGINAL_COST, SPOT_PRICE]
-    assert hypertable(registry, "hourly_prices") == before
+    assert stored_data_table(registry, "hourly_prices") == before
 
 
 @pytest.mark.parametrize(
@@ -303,7 +304,7 @@ def test_an_entity_dimension_naming_an_entity_type_the_catalog_lacks_is_refused(
         "the dimension power_plant: there is no entity type power_plant"
     ]
     assert tickers() == []
-    assert hypertable(registry, "generation") is None
+    assert stored_data_table(registry, "generation") is None
 
 
 @pytest.mark.parametrize(
@@ -401,7 +402,7 @@ def test_a_second_ticker_with_the_same_code_is_refused(registry: Registry) -> No
 
     assert refused.value.problems == ["there is a ticker with this code already"]
     assert [ticker.name for ticker in tickers()] == ["Power generation"]
-    assert hypertable(registry, "gen") is None
+    assert stored_data_table(registry, "gen") is None
 
 
 def test_edits_to_a_tickers_name_description_and_unit_show_in_its_definition() -> None:
@@ -467,7 +468,7 @@ def test_a_ticker_created_while_another_session_creates_it_is_refused_once_that_
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        TickerCatalog(connection, registry).create(GENERATION)
+        TickerStore(connection, registry).create(GENERATION)
         second = in_another_session(
             registry, lambda: create_ticker(dataclasses.replace(GENERATION, data_table="gen"))
         )
@@ -481,7 +482,7 @@ def test_a_data_table_created_while_another_session_creates_it_is_checked_once_t
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        TickerCatalog(connection, registry).create(SPOT_PRICE)
+        TickerStore(connection, registry).create(SPOT_PRICE)
         other = dataclasses.replace(MARGINAL_COST, value_type="float")
         second = in_another_session(registry, lambda: create_ticker(other))
 
@@ -496,12 +497,12 @@ def test_an_edit_waits_for_another_sessions_change_to_the_ticker(registry: Regis
     create_ticker(GENERATION)
 
     with registry.engine.begin() as connection:
-        catalog = TickerCatalog(connection, registry)
-        catalog.update("FPOWERGEN", unit="GWh")
+        store = TickerStore(connection, registry)
+        store.update("FPOWERGEN", {"unit": "GWh"})
         second = in_another_session(
             registry, lambda: update_ticker("FPOWERGEN", description="Gross")
         )
-        catalog.update("FPOWERGEN", name="Gross generation")
+        store.update("FPOWERGEN", {"name": "Gross generation"})
 
     assert second.result(timeout=10) == dataclasses.replace(
         GENERATION.normalized(), name="Gross generation", description="Gross", unit="GWh"

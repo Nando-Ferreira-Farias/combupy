@@ -12,7 +12,7 @@ dimensions `power_plant`, `fuel` and `scenario`) and FSOLARFC (double axis, dime
 | `from` | the first `ref_ts` read, included | no lower bound | `.range(from_, until)` |
 | `until` | the `ref_ts` read until, excluded | no upper bound | `.range(from_, until)` |
 | `until_inclusive` | `true` reads `until` too | `false` | `.range(..., until_inclusive=True)` |
-| `time_zone` | the IANA time zone of the query's plain dates and naive timestamps, and of the result's timestamps | TIME_ZONE | `query(..., time_zone="America/Santiago")` |
+| `time_zone` | the IANA time zone of the query's plain dates and naive timestamps, and of the result's `ref_ts` and `issue_ts` | TIME_ZONE | `query(..., time_zone="America/Santiago")` |
 | `dimensions` | one operation per dimension, by its name | every dimension needs one | `.filter`, `.keep`, `.reduce`, `.pivot`, `.under` |
 | `issue` | the issue mode, on a double-axis ticker | known at now | `.known_at`, `.issued_at`, `.all_issues` |
 | `resample` | the buckets of `ref_ts` | each `ref_ts` its own | `.resample(every, aggregation)` |
@@ -65,7 +65,8 @@ refuses every issue mode.
 
 | `issue` | Python | Reads |
 | --- | --- | --- |
-| left out, or `{"known_at": "2026-01-01T12:00"}` | `.known_at("2026-01-01T12:00")` | for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant (now, by the database's clock, when left out): the forecast current then |
+| `{"known_at": "2026-01-01T12:00"}` | `.known_at("2026-01-01T12:00")` | for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant: the forecast current then |
+| left out, or `"known_at"` | `.known_at()` | the same at now, by the database's clock: the latest forecast |
 | `{"at": "2026-01-02T06:00"}` | `.issued_at("2026-01-02T06:00")` | only the points issued at that instant: one forecast run |
 | `"all"` | `.all_issues()` | every issue, with `issue_ts` as a column |
 
@@ -95,8 +96,8 @@ the bucket's start, with the aggregations reduce takes.
 ## Results
 
 `read_points(query)` and `built.read()` give a `QueryResult`: its column names `names`, its
-`records`, `.rows()` (a dict per row), `.to_pandas()` and `.to_polars()`. Timestamps are in the
-query's time zone.
+`records`, `.rows()` (a dict per row), `.to_pandas()` and `.to_polars()`. Its `ref_ts` and
+`issue_ts` are in the query's time zone.
 
 - Long format, when no dimension is pivoted: a column per filtered or kept dimension, in the
   ticker's order, then `ref_ts`, `issue_ts` (with `all`) and `value`. An entity dimension's column
@@ -106,7 +107,9 @@ query's time zone.
   with `|` in the ticker's dimension order, such as `diesel|avg`. A cell with no point is None.
   `result.columns` maps each column to its values, by dimension:
   `result.columns["diesel|avg"] == {"fuel": "diesel", "scenario": "avg"}`.
-- On an `int` ticker, sum, min, max and count stay whole numbers and mean is a float.
+- On an `int` ticker, sum, min, max and count stay whole numbers and mean is a float. A count is
+  always whole: `result.value_type` is the values' type, which types a DataFrame's column even
+  when it has no values.
 - In Python, a local `ref_ts` in the hour repeated when the clocks go back compares unequal to the
   same instant in another zone: compare such values in UTC.
 

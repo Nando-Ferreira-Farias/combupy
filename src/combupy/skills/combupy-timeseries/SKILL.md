@@ -18,7 +18,7 @@ that combupy finds the project's settings.
 1. Turn time series on, once per project. Install `combupy[timeseries]`, set `TIMESERIES = True` in
    the settings module (TIMESERIES_SCHEMA and TIMESERIES_CHUNK_INTERVAL sit beside it), and run
    `combupy migrate` on a database with TimescaleDB. Done when TIMESERIES is on and
-   `combupy migrate` prints `Applied timeseries_0001: the time-series catalog`, or
+   `combupy migrate` prints `Applied timeseries_0001: the ticker and series tables`, or
    `No migrations to apply.` once it has.
 2. Design each ticker (see Designing a ticker below). Done when each series the task loads is named
    by one value per dimension, and the code, value type, time axis mode and data table are ones to

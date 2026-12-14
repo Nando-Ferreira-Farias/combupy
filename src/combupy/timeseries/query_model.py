@@ -12,13 +12,14 @@ A query states:
 - `ticker`, the code of the ticker it reads;
 - the `ref_ts` range: `from` (included) and `until` (excluded unless `until_inclusive`), either
   of them open when left out;
-- `time_zone`, for plain dates and naive timestamps in the query, and for the result's
-  timestamps (default: TIME_ZONE);
+- `time_zone`, for plain dates and naive timestamps in the query, and for the result's `ref_ts`
+  and `issue_ts` (default: TIME_ZONE);
 - one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`;
 - on a double-axis ticker, `issue`, the issue mode: `{"known_at": <instant>}` reads, for each
-  series and `ref_ts`, the point with the latest `issue_ts` at or before the instant (left out,
-  the query reads known at now); `{"at": <instant>}` reads one `issue_ts`; `"all"` reads every
-  issue, with `issue_ts` as a column;
+  series and `ref_ts`, the point with the latest `issue_ts` at or before the instant, and
+  `"known_at"` the same at now, by the database's clock, as a query that leaves `issue` out does;
+  `{"at": <instant>}` reads one `issue_ts`; `"all"` reads every issue, with `issue_ts` as a
+  column. A query of a single-axis ticker states no issue mode at all;
 - optionally, `resample`: buckets of `ref_ts` that the points are aggregated into, after the
   dimension operations and before pivot (`{"every": "1 day", "agg": "sum"}`).
 
@@ -49,9 +50,8 @@ Reading a query raises `QueryError` with those problems.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -70,9 +70,19 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from combupy.conf import time_zone as known_time_zone
-from combupy.periods import PeriodError, instant
+from combupy.periods import PeriodError, instant, length_parts, length_pattern
 from combupy.text import listed
-from combupy.timeseries.definitions import Dimension, EntityDimension, Ticker, ValueType
+from combupy.timeseries.definitions import (
+    Dimension,
+    EntityDimension,
+    RefusedError,
+    Ticker,
+    ValueType,
+    dimensions_named,
+)
+
+if TYPE_CHECKING:
+    from combupy.catalog import Catalog
 
 
 def _dimension_value(value: Any) -> Any:
@@ -89,6 +99,14 @@ type DimensionValue = Annotated[StrictInt | StrictStr, BeforeValidator(_dimensio
 """A dimension's value in a query: text for a value dimension; for an entity dimension, an
 entity's id (an integer) or its key (a string)."""
 
+type DimensionValueList = Annotated[list[DimensionValue], Field(min_length=1)]
+"""A list of at least one dimension value."""
+
+
+def _listed(value: Any) -> Any:
+    """`value`, a list of dimension values or one, as a list."""
+    return value if isinstance(value, list | tuple) else [value]
+
 
 def _readable_instant(value: str) -> str:
     try:
@@ -103,15 +121,10 @@ type Instant = Annotated[StrictStr, AfterValidator(_readable_instant)]
 read in the query's time zone."""
 
 
-class QueryError(ValueError):
+class QueryError(RefusedError):
     """A query is refused for the ticker it reads. `problems` lists every reason."""
 
-    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
-        self.ticker = ticker
-        self.problems = list(problems)
-        super().__init__(
-            f"the query of {ticker} is refused:" + "".join(f"\n  {p}" for p in problems)
-        )
+    refused = "the query of {ticker} is"
 
 
 class _Strict(BaseModel):
@@ -139,15 +152,17 @@ class Filter(_Strict):
     """The filter operation: only the series whose value of the dimension is one of `filter`.
     The dimension stays as a column."""
 
-    filter: tuple[DimensionValue, ...] = Field(json_schema_extra={"minItems": 1})
+    filter: tuple[DimensionValue, ...]
     """The values to keep: one value, or a list of them."""
     under: Under | None = None
     """The entities the operation applies to, on an entity dimension, or None for all."""
 
-    @field_validator("filter", mode="before")
+    @field_validator(
+        "filter", mode="before", json_schema_input_type=DimensionValue | DimensionValueList
+    )
     @classmethod
     def _one_or_more(cls, value: Any) -> Any:
-        return value if isinstance(value, list | tuple) else [value]
+        return _listed(value)
 
     @field_validator("filter")
     @classmethod
@@ -168,17 +183,28 @@ class Values(_Strict):
     """Which of a dimension's values an operation applies to: all of them, only those `include`
     lists, or all but those `exclude` lists."""
 
-    include: tuple[DimensionValue, ...] | None = Field(
-        default=None, json_schema_extra={"minItems": 1}
-    )
+    include: tuple[DimensionValue, ...] | None = None
     """The only values to apply the operation to: one value, or a list of them."""
     exclude: tuple[DimensionValue, ...] | None = None
     """The values not to apply the operation to: one value, or a list of them."""
 
-    @field_validator("include", "exclude", mode="before")
+    @field_validator(
+        "include",
+        mode="before",
+        json_schema_input_type=DimensionValue | DimensionValueList | None,
+    )
+    @classmethod
+    def _one_or_some(cls, value: Any) -> Any:
+        return value if value is None else _listed(value)
+
+    @field_validator(
+        "exclude",
+        mode="before",
+        json_schema_input_type=DimensionValue | list[DimensionValue] | None,
+    )
     @classmethod
     def _one_or_more(cls, value: Any) -> Any:
-        return value if value is None or isinstance(value, list | tuple) else [value]
+        return value if value is None else _listed(value)
 
     @field_validator("include")
     @classmethod
@@ -232,7 +258,8 @@ class Reduce(Values):
     dimension's value become one point, whose value aggregates theirs with `reduce`.
 
     `include` and `exclude` say which of the dimension's values are aggregated, as `Values`
-    does."""
+    does. Dimensions reduced with one aggregation are reduced in one step, over all their points;
+    with different ones, one at a time, in the ticker's dimension order."""
 
     reduce: Aggregation
     """How the points' values are aggregated."""
@@ -266,6 +293,10 @@ class Pivot(_Strict):
 
 type Operation = Filter | Keep | Reduce | Pivot
 """A dimension operation, in its object form."""
+
+type WrittenOperation = DimensionValue | DimensionValueList | Literal["keep", "pivot"] | Operation
+"""A dimension operation as a query may write it: a value or a list of values to filter by, the
+word `keep` or `pivot` for the operation over every value, or an operation's object."""
 
 OPERATION_FORMS: dict[str, type[Operation]] = {
     "filter": Filter,
@@ -312,9 +343,9 @@ def _operation(value: Any) -> Any:
 
 
 class KnownAt(_Strict):
-    """The known-at issue mode: for each series and `ref_ts`, the point with the latest
-    `issue_ts` at or before `known_at`. A query without an issue mode reads a double-axis ticker
-    known at now."""
+    """The known-at issue mode at an instant: for each series and `ref_ts`, the point with the
+    latest `issue_ts` at or before `known_at`. `KNOWN_AT_NOW` is the same at now, as a query of a
+    double-axis ticker without an issue mode reads it."""
 
     known_at: Instant
     """The instant the points were known at."""
@@ -330,6 +361,12 @@ class IssuedAt(_Strict):
 ALL_ISSUES = "all"
 """The all issue mode: every point, with `issue_ts` as a column."""
 
+KNOWN_AT_NOW = "known_at"
+"""The known-at issue mode at now, by the database's clock: what a query of a double-axis ticker
+that states no issue mode reads."""
+
+ISSUE_WORDS = (KNOWN_AT_NOW, ALL_ISSUES)
+"""The issue modes that a word stands for."""
 
 ISSUE_MODES = ("known_at", "at")
 """The keys that name an issue mode in its object form."""
@@ -341,8 +378,8 @@ def _issue_mode(value: Any) -> str | None:
         return "known_at"
     if isinstance(value, IssuedAt):
         return "at"
-    if value == ALL_ISSUES:
-        return ALL_ISSUES
+    if isinstance(value, str) and value in ISSUE_WORDS:
+        return f"word {value}"
     if isinstance(value, dict):
         named = [key for key in ISSUE_MODES if key in value]
         return named[0] if len(named) == 1 else None
@@ -352,21 +389,21 @@ def _issue_mode(value: Any) -> str | None:
 type IssueMode = Annotated[
     Annotated[KnownAt, Tag("known_at")]
     | Annotated[IssuedAt, Tag("at")]
-    | Annotated[Literal["all"], Tag(ALL_ISSUES)],
+    | Annotated[Literal["known_at"], Tag(f"word {KNOWN_AT_NOW}")]
+    | Annotated[Literal["all"], Tag(f"word {ALL_ISSUES}")],
     Discriminator(
         _issue_mode,
         custom_error_type="issue_mode",
         custom_error_message=(
-            'an issue mode is "all", or an object that names one of known_at or at'
+            'an issue mode is "known_at" or "all", or an object that names one of known_at or at'
         ),
     ),
 ]
-"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`,
-`{"at": <instant>}` or `"all"`."""
+"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`, `"known_at"`
+(known at now), `{"at": <instant>}` or `"all"`."""
 
 
-_EVERY_PART = r"(\d+)\s*(minute|hour|day|week|month|year)s?"
-_EVERY = re.compile(rf"\s*{_EVERY_PART}(?:\s+{_EVERY_PART})*\s*")
+_EVERY_UNITS = ("minute", "hour", "day", "week", "month", "year")
 _CALENDAR_UNITS = {"month", "year"}
 """The units of a bucket's length that `time_bucket` can't mix with the others."""
 
@@ -379,7 +416,7 @@ class Resample(_Strict):
     Buckets follow the local calendar of the query's time zone: a day's bucket starts at local
     midnight and lasts 23 or 25 hours across a DST change."""
 
-    every: StrictStr = Field(json_schema_extra={"pattern": f"^{_EVERY.pattern}$"})
+    every: StrictStr = Field(json_schema_extra={"pattern": f"^{length_pattern(_EVERY_UNITS)}$"})
     """How long each bucket is: a number of minutes, hours, days, weeks, months or years, such
     as `1 day`, `15 minutes` or `1 hour 30 minutes`. Months and years don't mix with the other
     units. Weeks start on Mondays."""
@@ -389,7 +426,7 @@ class Resample(_Strict):
     @field_validator("every")
     @classmethod
     def _length_of_time(cls, value: str) -> str:
-        parts = re.findall(_EVERY_PART, value) if _EVERY.fullmatch(value) else []
+        parts = length_parts(value, _EVERY_UNITS)
         if not parts:
             raise PydanticCustomError(
                 "every",
@@ -397,7 +434,7 @@ class Resample(_Strict):
                 " such as 1 day",
                 {"every": repr(value)},
             )
-        if not any(int(number) for number, _ in parts):
+        if not any(number for number, _ in parts):
             raise PydanticCustomError(
                 "every", "buckets need a length above 0, not {every}", {"every": repr(value)}
             )
@@ -446,12 +483,14 @@ class Query(_Strict):
     time_zone: StrictStr | None = None
     """The IANA time zone of plain dates and naive timestamps, and of the result's timestamps,
     or None for TIME_ZONE."""
-    dimensions: dict[str, Annotated[Operation, BeforeValidator(_operation)]] = Field(
-        default_factory=dict
-    )
+    dimensions: dict[
+        str,
+        Annotated[Operation, BeforeValidator(_operation, json_schema_input_type=WrittenOperation)],
+    ] = Field(default_factory=dict)
     """The operation of each dimension, by the dimension's name."""
     issue: IssueMode | None = None
-    """How a double-axis ticker's issues are read, or None for known at now."""
+    """How a double-axis ticker's issues are read, or None for known at now, as `"known_at"`
+    reads them. A single-axis ticker takes none."""
     resample: Resample | None = None
     """The buckets of `ref_ts` the points are resampled into, after the dimension operations
     and before pivot, or None to keep each `ref_ts`."""
@@ -471,22 +510,24 @@ class Query(_Strict):
                 raise PydanticCustomError("time_zone", str(error)) from None
         return value
 
-    def problems(self, ticker: Ticker) -> list[str]:
-        """What makes the query unfit for `ticker`'s definition, if anything."""
+    def problems(self, ticker: Ticker, catalog: Catalog) -> list[str]:
+        """What makes the query unfit for `ticker`'s definition, if anything, with the `under`
+        selectors that name a hierarchy the entity `catalog` lacks. An entity an `under` selector
+        names is only looked for in the database: see `read_points`."""
         found = []
         names = [dimension.name for dimension in ticker.dimensions]
         missing = [name for name in names if name not in self.dimensions]
         unknown = [name for name in self.dimensions if name not in names]
         if missing:
             verb = "has" if len(missing) == 1 else "have"
-            found.append(
-                f"every dimension needs an operation, and the {_dimensions(missing)} {verb} none"
-            )
+            named = dimensions_named(missing)
+            found.append(f"every dimension needs an operation, and the {named} {verb} none")
         if unknown:
-            found.append(f"{ticker.code} has no {_dimensions(unknown)}")
+            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))
+                found.extend(_unknown_hierarchy(dimension, operation.under, catalog))
         if self.issue is not None and ticker.time_axis_mode == "single":
             found.append(
                 f"{ticker.code} is a single-axis ticker, so a query of it takes no issue mode"
@@ -495,9 +536,10 @@ class Query(_Strict):
             found.extend(self.resample.problems(ticker))
         return found
 
-    def check(self, ticker: Ticker) -> None:
-        """Raise `QueryError` unless the query fits `ticker`'s definition."""
-        if found := self.problems(ticker):
+    def check(self, ticker: Ticker, catalog: Catalog) -> None:
+        """Raise `QueryError` unless the query fits `ticker`'s definition and the entity
+        `catalog`'s hierarchies (see `problems`)."""
+        if found := self.problems(ticker, catalog):
             raise QueryError(self.ticker, found)
 
 
@@ -524,6 +566,16 @@ def _not_selectable(dimension: Dimension, under: Under | None) -> list[str]:
     ]
 
 
-def _dimensions(names: Sequence[str]) -> str:
-    """`dimension a`, or `dimensions a and b`."""
-    return f"dimension{'s' if len(names) > 1 else ''} {listed(names)}"
+def _unknown_hierarchy(dimension: Dimension, under: Under | None, catalog: Catalog) -> list[str]:
+    """A problem if an entity dimension's `under` selector names a hierarchy that the entity
+    `catalog` lacks."""
+    if (
+        under is None
+        or not isinstance(dimension, EntityDimension)
+        or under.hierarchy in catalog.hierarchies
+    ):
+        return []
+    return [
+        f"the dimension {dimension.name} can't select the entities in the hierarchy"
+        f" {under.hierarchy}, since there is no such hierarchy"
+    ]

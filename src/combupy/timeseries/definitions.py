@@ -1,24 +1,29 @@
 """What a ticker is: its code and labels, value type, time axis mode, dimensions and data table.
 
-A `Ticker` is both what a data engineer asks for and what the time-series catalog gives back. An
-entity dimension's entity type may be written as its class or its code. A definition read from
-the catalog holds codes, and its dimensions as a tuple, so that it compares equal to one written
+A `Ticker` is both what a data engineer asks for and what the database gives back. An entity
+dimension's entity type may be written as its class or its code. A definition read from the
+database holds codes, and its dimensions as a tuple, so that it compares equal to one written
 with codes.
 
+`entity_value` and `text_value` read a value of an entity dimension and of a value dimension, as
+the point writer and the store take them.
+
 `problems` checks a definition against the entity catalog without the database: everything about
-a ticker except how it fits the tickers and data tables that already exist. `frozen_problems` and
-`dimension_changes` compare a ticker's definition with a change to it.
+a ticker except how it fits the tickers and data tables that already exist. `change_problems`
+compares a ticker's definition with a change to it, as `update_ticker` and the ticker plan both
+do, and `entity_problem` says why an entity can't be a value of an entity dimension.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 
 from combupy.catalog import Catalog
-from combupy.models import EntityTypeMeta
+from combupy.models import EntityType, EntityTypeMeta
 from combupy.text import listed
 
 type ValueType = Literal["float", "int", "numeric", "bool", "text"]
@@ -38,7 +43,7 @@ DIMENSION_KINDS: tuple[DimensionKind, ...] = ("entity", "value")
 POINT_COLUMNS = ("series_id", "ref_ts", "issue_ts", "value")
 """The columns of a data table, which no dimension may be named after."""
 
-CATALOG_TABLES = ("ticker", "ticker_dimension", "series", "series_entity", "alembic_version")
+TICKER_TABLES = ("ticker", "ticker_dimension", "series", "series_entity", "alembic_version")
 """The tables of the time-series schema that are not data tables."""
 
 _NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -46,13 +51,26 @@ _MAX_NAME_LENGTH = 63
 """PostgreSQL's limit on the length of a name."""
 
 
-class TickerError(ValueError):
-    """A ticker is refused. `problems` lists every reason."""
+class RefusedError(ValueError):
+    """Something asked of the ticker `ticker` (its code) is refused. `problems` lists every
+    reason.
 
-    def __init__(self, code: str, problems: Sequence[str]) -> None:
-        self.code = code
+    Each subclass names what it refuses in `refused`, a format of `ticker`."""
+
+    refused: ClassVar[str]
+
+    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
+        self.ticker = ticker
         self.problems = list(problems)
-        super().__init__(f"the ticker {code} is refused:" + "".join(f"\n  {p}" for p in problems))
+        super().__init__(
+            f"{self.refused.format(ticker=ticker)} refused:" + "".join(f"\n  {p}" for p in problems)
+        )
+
+
+class TickerError(RefusedError):
+    """A ticker, or a change to it, is refused. `problems` lists every reason."""
+
+    refused = "the ticker {ticker} is"
 
 
 @dataclass(frozen=True)
@@ -85,6 +103,40 @@ type Dimension = EntityDimension | ValueDimension
 
 
 @dataclass(frozen=True)
+class PointKind:
+    """The kind of point a ticker has, and a data table holds: a value type, on a time axis."""
+
+    value_type: ValueType
+    time_axis_mode: TimeAxisMode
+
+    def mismatches(self, storage: Storage) -> list[str]:
+        """Why the points that `storage` says a ticker has can't go in a data table that holds
+        this kind of point, if they can't."""
+        found = []
+        name, kind = storage.data_table, storage.kind
+        if kind.value_type != self.value_type:
+            found.append(
+                f"the data table {name} holds {self.value_type} points, not {kind.value_type}"
+                " points"
+            )
+        if kind.time_axis_mode != self.time_axis_mode:
+            found.append(
+                f"the data table {name} holds {self.time_axis_mode}-axis points,"
+                f" not {kind.time_axis_mode}-axis points"
+            )
+        return found
+
+
+@dataclass(frozen=True)
+class Storage:
+    """Where a ticker's points are stored, and what they are: the name of its data table, and
+    its kind of point."""
+
+    data_table: str
+    kind: PointKind
+
+
+@dataclass(frozen=True)
 class Ticker:
     """A kind of time series: its code, labels, value type, time axis mode, data table, and the
     dimensions that tell its series apart, in order."""
@@ -103,24 +155,58 @@ class Ticker:
     def __post_init__(self) -> None:
         object.__setattr__(self, "dimensions", tuple(self.dimensions))
 
+    @property
+    def storage(self) -> Storage:
+        """Where the ticker's points are stored, and what they are."""
+        return Storage(self.data_table, PointKind(self.value_type, self.time_axis_mode))
+
     def normalized(self) -> Ticker:
         """The same ticker, with entity types as codes."""
-        return Ticker(
-            self.code,
-            self.name,
-            self.value_type,
-            self.time_axis_mode,
-            self.data_table,
-            [_normalized(dimension) for dimension in self.dimensions],
-            self.description,
-            self.unit,
+        return dataclasses.replace(
+            self, dimensions=[_normalized(dimension) for dimension in self.dimensions]
         )
+
+
+def dimensions_named(names: Sequence[str]) -> str:
+    """`dimension a`, or `dimensions a and b`."""
+    return f"dimension{'s' if len(names) > 1 else ''} {listed(names)}"
 
 
 def _normalized(dimension: Dimension) -> Dimension:
     if isinstance(dimension, EntityDimension):
         return EntityDimension(dimension.name, dimension.entity_type_code)
     return dimension
+
+
+class RefusedValue(ValueError):
+    """A value can't be a dimension's, or a point's. Its message says why."""
+
+
+def entity_value(value: object) -> tuple[int | None, str | None]:
+    """An entity dimension's value, given as an entity, an id or a key: the id, or else the key.
+    Raises `RefusedValue` if it is none of them."""
+    if isinstance(value, EntityType):
+        return value.id, None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value, None
+    required(value)
+    if isinstance(value, str):
+        return None, value
+    raise RefusedValue(f"an entity is given as an entity, an id or a key, not {value!r}")
+
+
+def text_value(value: object) -> str:
+    """A value dimension's value, some text. Raises `RefusedValue` if it is anything else."""
+    required(value)
+    if not isinstance(value, str):
+        raise RefusedValue(f"the value must be text, not {value!r}")
+    return value
+
+
+def required(value: object) -> None:
+    """Raise `RefusedValue` if `value` is missing: None, or empty text."""
+    if value is None or value == "":
+        raise RefusedValue("a value is required")
 
 
 def problems(ticker: Ticker, catalog: Catalog) -> list[str]:
@@ -173,7 +259,7 @@ def time_axis_mode_problem(time_axis_mode: str) -> str | None:
 
 def data_table_problem(name: str) -> str | None:
     """What is wrong with `name` as the name of a data table, if anything."""
-    return _name_problem("the data table", name, CATALOG_TABLES)
+    return _name_problem("the data table", name, TICKER_TABLES)
 
 
 def dimension_name_problem(name: str) -> str | None:
@@ -198,6 +284,39 @@ def frozen_problems(stored: Ticker, changed: Ticker) -> list[str]:
                 f"the ticker has series, so its {label} can't change from {before} to {after}"
             )
     return found
+
+
+def change_problems(
+    stored: Ticker, changed: Ticker, defaults: Collection[str], *, has_series: bool
+) -> tuple[list[Dimension], list[str]]:
+    """The dimensions that `changed` appends to `stored`, and why the change from `stored` to
+    `changed` (both `Ticker.normalized`) is refused, if it is, whatever the database holds: a
+    frozen field of a ticker with series; a dimension removed, renamed, reordered or changed; a
+    dimension appended to a ticker with series that `defaults`, the names of the dimensions given
+    a default, leaves out."""
+    found = frozen_problems(stored, changed) if has_series else []
+    added, refused = dimension_changes(stored.dimensions, changed.dimensions)
+    found += refused
+    if has_series:
+        found += [
+            f"the ticker has series, so the new dimension {dimension.name} needs a default"
+            for dimension in added
+            if dimension.name not in defaults
+        ]
+    return added, found
+
+
+def entity_problem(
+    dimension: EntityDimension, entity: str, entity_type: str | None, catalog: Catalog
+) -> str | None:
+    """Why `entity` (a key, or `with the id <id>`) can't be a value of `dimension`, if it can't:
+    there is no such entity (`entity_type` is None), or its entity type, `entity_type`, is neither
+    the dimension's nor a subtype of it."""
+    if entity_type is None:
+        return f"there is no entity {entity}"
+    if entity_type not in catalog.subtypes(dimension.entity_type_code):
+        return f"{entity} is a {entity_type}, not a {dimension.entity_type_code}"
+    return None
 
 
 def dimension_changes(

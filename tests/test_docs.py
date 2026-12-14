@@ -208,7 +208,9 @@ def test_the_query_model_reference_has_an_entry_for_every_object_and_field_of_th
         for field in definition.get("properties", {}):
             assert f"{field} (" in entry, (name, field)
     assert "from (string or null, default null)" in sections["query-model-query"]
-    assert "filter (array of DimensionValue, required)" in sections["query-model-filter"]
+    assert (
+        "filter (DimensionValue or DimensionValueList, required)" in sections["query-model-filter"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -224,8 +226,8 @@ def test_the_query_model_reference_has_an_entry_for_every_object_and_field_of_th
 def test_the_query_model_reference_shows_the_object_form_of_each_short_form(
     dev_build: Path, written: str, read_as: str
 ) -> None:
-    """The JSON Schema describes only the object forms: the reference shows what the query model
-    reads each short form as."""
+    """The model holds only the object forms: the reference shows what the query model reads
+    each short form as."""
     sections = query_model_sections(dev_build)
 
     assert f"{written} {read_as}" in sections["short-forms"]

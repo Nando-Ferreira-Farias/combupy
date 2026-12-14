@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+import combupy.registry
 import combupy.skills
 import combupy.timeseries
 from combupy.cli import main
@@ -291,12 +292,15 @@ def test_the_time_series_skills_examples_run_in_a_project_built_from_the_skills(
     capsys.readouterr()
 
     assert main(["migrate"]) == 0
-    assert "Applied timeseries_0001: the time-series catalog\n" in capsys.readouterr().out
+    assert "Applied timeseries_0001: the ticker and series tables\n" in capsys.readouterr().out
     assert main(["apply", "--execute"]) == 0
     applied = capsys.readouterr().out
     for shown in ("tickers: 2 creates\n", "The plan is carried out.\n"):
         assert shown in applied
-    for quoted in ("Applied timeseries_0001: the time-series catalog", "The plan is carried out."):
+    for quoted in (
+        "Applied timeseries_0001: the ticker and series tables",
+        "The plan is carried out.",
+    ):
         assert f"`{quoted}`" in steps
     loader: dict[str, object] = {}
     for block in python_blocks(skills["combupy-timeseries/points.md"]):
@@ -329,9 +333,10 @@ def test_every_json_query_the_skills_show_is_one_the_query_model_reads_for_its_t
         "combupy-query/SKILL.md",
         "combupy-query/query-model.md",
     }
+    catalog = combupy.registry.current().catalog
     for path, block in blocks:
         query = Query.model_validate_json(block)
-        assert query.problems(tickers[query.ticker]) == [], f"{path}: {block}"
+        assert query.problems(tickers[query.ticker], catalog) == [], f"{path}: {block}"
 
 
 def test_every_json_object_the_skills_show_is_a_part_of_a_query(skills: dict[str, str]) -> None:

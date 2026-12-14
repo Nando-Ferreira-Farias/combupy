@@ -32,13 +32,14 @@ from combupy.timeseries import (
     ValueDimension,
     ValueType,
     create_ticker,
+    get_ticker,
     query,
     read_points,
     update_ticker,
     write_points,
 )
-from combupy.timeseries.catalog import TickerCatalog
 from combupy.timeseries.points import PointWriter
+from combupy.timeseries.store import TickerStore
 from tests.test_tickers import in_another_session
 from tests.testproject.models import Machine, Site, SolarPark
 
@@ -124,9 +125,9 @@ def test_points_written_from_rows_read_back_through_a_filter_query() -> None:
 
 
 def series_of(registry: Registry, code: str) -> list[list[str]]:
-    """The dimension values of the ticker `code`'s series, as the time-series catalog holds them.
+    """The dimension values of the ticker `code`'s series, as the series table holds them.
 
-    No public read lists series yet, so this reads the catalog's tables."""
+    No public read lists series yet, so this reads the series table."""
     tables = registry.timeseries_tables
     series, ticker = tables.series, tables.ticker
     with registry.engine.connect() as connection:
@@ -224,6 +225,49 @@ def test_every_plant_that_is_no_site_is_listed() -> None:
         "power_plant: cl.machine.m1 is a machine, not a site",
         "power_plant: there is no entity cl.site.x",
         "power_plant: there is no entity cl.site.y",
+    ]
+
+
+def test_an_entity_is_checked_when_its_series_is_registered_not_when_it_is_written_again() -> None:
+    """Solar park P becomes a site: its series of a ticker of solar parks stays writable, while a
+    new series of a site is refused."""
+    create_ticker(
+        Ticker(
+            "FSOLAR",
+            "Solar generation",
+            "float",
+            "single",
+            "solar",
+            [EntityDimension("park", SolarPark)],
+        )
+    )
+    write_points("FSOLAR", [{"park": "cl.solar_park.p", "ref_ts": at(1, 0), "value": 1.0}])
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[
+                Claim("cl.site.s", Site, "Site S"),
+                Claim("cl.site.t", Site, "Site T", start="2018-01-01"),
+                Claim("cl.solar_park.p", Site, "Solar park P, now a site"),
+                Claim("cl.machine.m1", Machine, "Site S machine 1"),
+            ],
+        )
+    )
+
+    write_points("FSOLAR", [{"park": "cl.solar_park.p", "ref_ts": at(1, 1), "value": 2.0}])
+    with pytest.raises(PointError) as refused:
+        write_points(
+            "FSOLAR",
+            [
+                {"park": "cl.solar_park.p", "ref_ts": at(1, 2), "value": 3.0},
+                {"park": "cl.site.s", "ref_ts": at(1, 2), "value": 3.0},
+            ],
+        )
+
+    assert refused.value.problems == ["park: cl.site.s is a site, not a solar_park"]
+    assert query("FSOLAR").filter(park="cl.solar_park.p").rows() == [
+        {"park": "cl.solar_park.p", "ref_ts": at(1, 0), "value": 1.0},
+        {"park": "cl.solar_park.p", "ref_ts": at(1, 1), "value": 2.0},
     ]
 
 
@@ -384,8 +428,10 @@ def test_a_ticker_of_each_value_type_reads_back_its_points_values(
 @pytest.mark.parametrize(
     ("value_type", "wrong", "problem"),
     [
-        ("int", 1.5, "FDEMAND holds int values, and 1.5 is not a whole number"),
-        ("int", True, "FDEMAND holds int values, and True is not a whole number"),
+        ("int", 1.5, "FDEMAND holds int values, and 1.5 is a float, not an int"),
+        ("int", 3.0, "FDEMAND holds int values, and 3.0 is a float, not an int"),
+        ("int", True, "FDEMAND holds int values, and True is a bool, not an int"),
+        ("int", "3", "FDEMAND holds int values, and '3' is text, not an int"),
         ("int", 2**63, f"{2**63} is too large for an int value"),
         ("numeric", "0.1", "FDEMAND holds numeric values, and '0.1' is not a number"),
         ("bool", 1, "FDEMAND holds bool values, and 1 is not true or false"),
@@ -496,7 +542,7 @@ def test_naive_timestamps_plain_dates_and_iso_strings_are_written_in_time_zone()
 
 
 @pytest.mark.usefixtures("around_new_year")
-def test_timestamps_read_are_in_the_querys_time_zone_or_else_in_time_zone() -> None:
+def test_ref_ts_read_is_in_the_querys_time_zone_or_else_in_time_zone() -> None:
     def written(built: QueryBuilder) -> list[str]:
         return [str(ref_ts) for ref_ts in ref_ts_read(built.range(at(1, 0), at(2, 0)))]
 
@@ -696,23 +742,24 @@ def test_the_builder_refuses_a_mistake_where_it_is_made() -> None:
         query("FPOWERGEN", time_zone="Santiago")
 
 
-def statements_of(registry: Registry, read: Callable[[], object]) -> list[str]:
-    """The SQL statements that `read` runs."""
-    statements: list[str] = []
+def statements_of(registry: Registry, read: Callable[[], object]) -> int:
+    """How many SQL statements `read` runs, whatever they say."""
+    statements = 0
 
-    def record(*args: Any) -> None:
-        statements.append(args[2])
+    def count(*args: Any) -> None:
+        nonlocal statements
+        statements += 1
 
-    sa.event.listen(registry.engine, "before_cursor_execute", record)
+    sa.event.listen(registry.engine, "before_cursor_execute", count)
     try:
         read()
     finally:
-        sa.event.remove(registry.engine, "before_cursor_execute", record)
+        sa.event.remove(registry.engine, "before_cursor_execute", count)
     return statements
 
 
 def test_a_query_reads_its_points_in_one_sql_statement_however_many_series_it_reads(
-    plants: Registry, timeseries: str
+    plants: Registry,
 ) -> None:
     plant_keys = ["cl.site.s", "cl.site.t", "cl.solar_park.p"]
     fuels = ["diesel", "coal", "gas"]
@@ -733,18 +780,16 @@ def test_a_query_reads_its_points_in_one_sql_statement_however_many_series_it_re
         .filter(power_plant=plant_keys, fuel=fuels, scenario="avg")
     )
 
-    one = statements_of(plants, one_series.rows)
-    nine = statements_of(plants, nine_series.rows)
+    definition = statements_of(plants, lambda: get_ticker("FPOWERGEN"))
 
-    data_table = f"{timeseries}.generation"
-    assert len([statement for statement in nine if data_table in statement]) == 1
-    assert len(nine) == len(one)
+    assert statements_of(plants, one_series.rows) == definition + 1
+    assert statements_of(plants, nine_series.rows) == definition + 1
     assert len(nine_series.rows()) == 9 * 24
 
 
 def test_a_change_to_a_ticker_waits_for_a_write_of_its_points(plants: Registry) -> None:
     with plants.engine.begin() as connection:
-        PointWriter(TickerCatalog(connection, plants)).write(
+        PointWriter(TickerStore(connection, plants)).write(
             "FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 1.0)]
         )
         change = in_another_session(plants, lambda: update_ticker("FPOWERGEN", unit="GWh"))
@@ -758,7 +803,7 @@ def test_one_transaction_may_write_points_several_times_even_after_a_refused_wri
     plants: Registry,
 ) -> None:
     with plants.engine.begin() as connection:
-        writer = PointWriter(TickerCatalog(connection, plants))
+        writer = PointWriter(TickerStore(connection, plants))
         writer.write("FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 1.0)])
         with pytest.raises(PointError):
             writer.write("FPOWERGEN", [point("cl.site.x", "diesel", at(1, 1), 2.0)])

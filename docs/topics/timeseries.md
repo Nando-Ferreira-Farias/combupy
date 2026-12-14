@@ -19,11 +19,11 @@ Time series are off until a project turns them on:
    them, `timeseries` by default, and `TIMESERIES_CHUNK_INTERVAL` the length of each chunk of a
    data table, 7 days by default (see {doc}`settings`).
 3. Run `combupy migrate` on a database whose server has TimescaleDB. It creates the `timescaledb`
-   extension, then applies combupy's time-series migration, which makes the time-series catalog:
+   extension, then applies combupy's time-series migration, which makes the ticker and series tables:
 
    ```console
    $ combupy migrate
-   Applied timeseries_0001: the time-series catalog
+   Applied timeseries_0001: the ticker and series tables
    ```
 
 With time series on, combupy stops if Pydantic is missing, naming `combupy[timeseries]`, and
@@ -65,8 +65,8 @@ create_ticker(
 
 Dimensions and data tables are named in lower-case letters, digits and underscores, starting with a
 letter, in at most 63 characters. A dimension can't be named `series_id`, `ref_ts`, `issue_ts` or
-`value`, the columns of a ticker's points, and a data table can't take the name of a table of the
-time-series catalog: `ticker`, `ticker_dimension`, `series`, `series_entity` or
+`value`, the columns of a ticker's points, and a data table can't take the name of a ticker or series
+table: `ticker`, `ticker_dimension`, `series`, `series_entity` or
 `alembic_version`.
 
 Tickers are data, not catalog: they are created at runtime, and need no migration. A project
@@ -121,8 +121,8 @@ A data table stays when its last ticker is deleted, empty, and a later ticker ma
 
 ## Changing a ticker
 
-`update_ticker(ticker, ...)` changes the fields of the ticker whose code is `ticker` that it is
-given. `code=` gives a new code:
+`update_ticker(code, ...)` changes the fields of the ticker `code` that it is given.
+`new_code=` gives a new code:
 
 ```python
 from combupy.timeseries import update_ticker
@@ -143,7 +143,7 @@ combupy.timeseries.definitions.TickerError: the ticker POWERGEN is refused:
 A ticker's dimensions are only ever appended. Removing, renaming or reordering one is refused, even
 before the first series, as is changing a dimension's kind or entity type: a query names every
 dimension, so a dimension that changed would change what the queries already written mean.
-`add_dimension(ticker, dimension, *, default=None)` appends one, as `update_ticker`'s
+`add_dimension(code, dimension, *, default=None)` appends one, as `update_ticker`'s
 `dimensions` and `defaults` do:
 
 ```python
@@ -159,7 +159,7 @@ type or a subtype. Queries of the ticker then state an operation for the new dim
 query written before it is refused until it does. {doc}`/howto/add-a-dimension` shows it from the
 ticker files.
 
-`delete_ticker(ticker, *, cascade=False)` deletes a ticker. One that has series is deleted only
+`delete_ticker(code, *, cascade=False)` deletes a ticker. One that has series is deleted only
 with `cascade=True`, which deletes its series and their points too, and refused otherwise:
 
 ```text
@@ -169,7 +169,7 @@ combupy.timeseries.definitions.TickerError: the ticker POWERGEN is refused:
 
 ## Writing points
 
-`write_points(ticker, rows)` writes a ticker's points, given in long format: a row per point, with
+`write_points(code, rows)` writes a ticker's points, given in long format: a row per point, with
 a column per dimension, then `ref_ts`, `issue_ts` on a double-axis ticker, and `value`.
 
 ```python
@@ -185,7 +185,8 @@ write_points(
 ```
 
 - An entity dimension's value is an entity, its id or its key. It is checked when its series is
-  first written: the entity exists, of the dimension's entity type or a subtype.
+  first written: the entity exists, of the dimension's entity type or a subtype. A series whose
+  entity later changes type stays writable.
 - A value dimension's value is text, and can't be empty.
 - `ref_ts` and `issue_ts` are datetimes, or text in ISO 8601, such as `2026-01-15T10:00`; a plain
   date is midnight. One without a time zone is local to `TIME_ZONE`.
@@ -216,8 +217,8 @@ index is ignored, so a column that pandas keeps in the index, after a `set_index
 imports neither library until a call needs it.
 
 pandas stores an integer column that has gaps as float64, whose values an int ticker refuses
-("row 1: value: UNITS holds int values, and 3.0 is not a whole number", for a ticker `UNITS`). Give such a column the
-nullable `Int64` dtype:
+("row 1: value: UNITS holds int values, and 3.0 is a float, not an int", for a ticker `UNITS`).
+Give such a column the nullable `Int64` dtype:
 
 ```python
 frame["value"] = frame["value"].astype("Int64")
@@ -225,7 +226,7 @@ frame["value"] = frame["value"].astype("Int64")
 
 ## Deleting series and points
 
-`delete_series(ticker, series)` deletes a series, with its points. `series` gives its value of each
+`delete_series(code, series)` deletes a series, with its points. `series` gives its value of each
 of the ticker's dimensions, by name:
 
 ```python
@@ -235,7 +236,7 @@ delete_series("POWERGEN", {"power_plant": "cl.plant.chillan_solar"})
 delete_points("POWERGEN", {"power_plant": "cl.plant.antuco_hydro"}, "2026-01-15", "2026-01-16")
 ```
 
-`delete_points(ticker, series, from_=None, until=None)` deletes a series' points whose `ref_ts` is
+`delete_points(code, series, from_=None, until=None)` deletes a series' points whose `ref_ts` is
 from `from_`, included, until `until`, excluded; None leaves that side open. On a double-axis
 ticker, it deletes every issue of those `ref_ts`. The series stays, even with no points left.
 
@@ -243,7 +244,7 @@ A series named wrongly, by a dimension missing or unknown, raises `SeriesError`,
 doesn't exist `LookupError`:
 
 ```text
-combupy.timeseries.catalog.SeriesError: the series of POWERGEN is refused:
+combupy.timeseries.store.SeriesError: the series of POWERGEN is refused:
   the dimension power_plant is missing
   POWERGEN has no dimension plant
 ```
@@ -261,13 +262,13 @@ combupy: error: the plan breaks a rule, so nothing has changed:
 
 Delete those series, or their tickers, then apply the dataset again. A ticker that the same
 `combupy apply` deletes doesn't free the entity, since the datasets are synced before the ticker
-files. With time series on, a sync that removes entities reads the time-series catalog to find the
-series that use them, so `combupy migrate` must have made it first. A point outside an entity's
+files. With time series on, a sync that removes entities reads the series tables to find the
+series that use them, so `combupy migrate` must have made them first. A point outside an entity's
 lifetime is not refused: only the entity's removal is.
 
 ## Locks and transactions
 
-Each function of `combupy.timeseries` runs in a transaction of its own. `TickerCatalog` does the
+Each function of `combupy.timeseries` runs in a transaction of its own. `TickerStore` does the
 same on a connection that the caller's transaction owns, so that one transaction changes several
 tickers, or changes tickers and writes points.
 
@@ -280,7 +281,7 @@ their codes, before it changes any. Queries take no lock.
 
 Time series live in one PostgreSQL schema, `TIMESERIES_SCHEMA`:
 
-- the time-series catalog, which combupy's time-series migration creates: `ticker`,
+- the ticker and series tables, which combupy's time-series migration creates: `ticker`,
   `ticker_dimension`, `series` and `series_entity`, which links each series to the entities it
   uses, with foreign keys to the registry's `entity`, and the migration chain's own
   `alembic_version`;

@@ -31,7 +31,7 @@ A query states:
 - a range of `ref_ts`: `from`, included, and `until`, excluded, either left open. With
   `until_inclusive`, `until` is included too;
 - its time zone, `time_zone`, `TIME_ZONE` by default: a plain date or a timestamp without a time
-  zone is local to it, a plain date being midnight, and the result's timestamps are in it;
+  zone is local to it, a plain date being midnight, and the result's `ref_ts` and `issue_ts` are in it;
 - exactly one operation for every dimension of the ticker;
 - optionally, an issue mode, on a double-axis ticker, and a resampling.
 
@@ -171,10 +171,11 @@ liquid_fuels = (
 - NULL points are skipped. A group of only NULL points gives NULL, `count` included.
 - `sum`, `min` and `max` keep the ticker's value type, `mean` gives a float, or a decimal on a
   `numeric` ticker, and `count` an integer.
-- Several reduced dimensions are reduced one at a time, in the ticker's dimension order, each with
-  its own aggregation. So two means give a mean of means: `.reduce("mean", "power_plant", "fuel")`
-  averages the plants for each fuel, then those averages, which differs from the average of all
-  the points when the groups differ in size.
+- Several reduced dimensions that share an aggregation are reduced in one step, over all their
+  points: `.reduce("mean", "power_plant", "fuel")` averages every plant's points of every fuel, and
+  `count` counts the points. Dimensions reduced with different aggregations are reduced one at a
+  time, in the ticker's dimension order: `.reduce("max", "power_plant").reduce("sum", "fuel")`
+  takes the largest plant of each fuel, then sums those.
 
 ### pivot
 
@@ -268,9 +269,12 @@ biobio_2018 = (
   `"keep"` and `"pivot"` can't hold `under`: write `{"keep": {}, "under": ...}`.
 - `under` on a value dimension is refused: "the dimension fuel holds text, so it can't select the
   entities under cl.region.nuble".
-- An entity or a hierarchy that the registry doesn't have selects nothing. When a query reads no
-  rows, it looks for them, and then refuses the query: "the dimension power_plant can't select the
-  entities under cl.region.nope, since there is no such entity".
+- A hierarchy that the catalog doesn't have is refused with the query's other problems, before it
+  runs: "the dimension power_plant can't select the entities in the hierarchy geo_admn, since there
+  is no such hierarchy".
+- An entity that the registry doesn't have selects nothing. When a query reads no rows, it looks
+  for the entities its selectors name, and then refuses the query: "the dimension power_plant can't
+  select the entities under cl.region.nope, since there is no such entity".
 
 ## Issue modes
 
@@ -280,10 +284,11 @@ which it reads:
 | Issue mode | Reads | Python | JSON `issue` |
 | --- | --- | --- | --- |
 | known at an instant | for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant | `.known_at("2026-01-01T12:00")` | `{"known_at": "2026-01-01T12:00"}` |
+| known at now | the same at now, by the database's clock: the latest figures | `.known_at()` | `"known_at"` |
 | at an instant | only the points issued at exactly that instant, such as one forecast run | `.issued_at("2026-01-01T20:00")` | `{"at": "2026-01-01T20:00"}` |
 | all | every point, with `issue_ts` as a column | `.all_issues()` | `"all"` |
 
-A query that states none reads known at now, by the database's clock: the latest figures. So
+A query of a double-axis ticker that states none reads known at now. So
 `GENFUEL_FC` reads Antuco's gas at midnight as 90.0, from the evening run, and as 100.0 known at
 noon on 1 January, before that run. With `all`, the result has an `issue_ts` column between
 `ref_ts` and the values, in both formats, and its rows are ordered by `issue_ts` within each
@@ -296,10 +301,9 @@ noon on 1 January, before that run. With `all`, the result has an `issue_ts` col
 | cl.plant.antuco_thermal | gas | avg | 2026-01-02 01:00 | 2026-01-01 08:00 | 110.0 |
 | cl.plant.antuco_thermal | gas | avg | 2026-01-02 01:00 | 2026-01-01 20:00 | 95.0 |
 
-A single-axis ticker has one point per `ref_ts`, and a query of it that states an issue mode is
-refused: "POWERGEN is a single-axis ticker, so a query of it takes no issue mode". The builder's
-`.known_at()` with no instant states none, and so works on any ticker. Each of the three methods
-replaces the issue mode the query had. {doc}`/howto/load-forecasts` and
+A single-axis ticker has one point per `ref_ts`, and a query of it that states an issue mode, known
+at now included, is refused: "POWERGEN is a single-axis ticker, so a query of it takes no issue
+mode". Each of the three methods replaces the issue mode the query had. {doc}`/howto/load-forecasts` and
 {doc}`/howto/record-revisions` show the modes at work.
 
 ## Resampling
@@ -351,8 +355,8 @@ A query applies its parts in this order, whatever order the builder's methods we
 1. the range of `ref_ts`;
 2. the issue mode;
 3. the `under` selectors;
-4. filter, keep and reduce, the reductions one dimension at a time, in the ticker's dimension
-   order;
+4. filter, keep and reduce: the reductions in one step when they share an aggregation, and
+   otherwise one dimension at a time, in the ticker's dimension order;
 5. resampling;
 6. pivoting.
 
@@ -361,7 +365,9 @@ A query applies its parts in this order, whatever order the builder's methods we
 `read_points` returns a `QueryResult`:
 
 - `ticker`: the ticker's definition;
-- `time_zone`: the query's time zone, which every timestamp of the result is in;
+- `time_zone`: the query's time zone, which every `ref_ts` and `issue_ts` of the result is in;
+- `value_type`: the type of the values: the ticker's, or what the query's last aggregation gives,
+  an int for `count`, and for `mean` a float, or a decimal on a `numeric` ticker;
 - `names`: the columns. In the long format, a column per dimension left, in the ticker's order,
   then `ref_ts`, then `issue_ts` when the query reads every issue, then `value`. In the wide
   format, the columns that aren't pivoted in that order, then a column per combination of pivoted
@@ -384,14 +390,15 @@ DataFrame, and need pandas or polars, which you install yourself: without it, th
 | `ref_ts` and `issue_ts` | `datetime64[us, <time zone>]` | `Datetime("us", <time zone>)` |
 
 Missing values are NaN, NA or NaT in pandas, and null in polars. A column with no values, none
-read or only NULLs, is typed as the ticker's values, or as text for a dimension.
+read or only NULLs, is typed as `value_type`, or as text for a dimension: a count is an integer
+column even when no point was counted.
 
 ## Errors
 
 - `pydantic.ValidationError`: the query is malformed, whether read from JSON or built in Python,
   where the builder raises it at the method that made the mistake: an operation's object that names
   no operation or two, `include` with `exclude`, an empty list, an unknown time zone, a timestamp
-  it can't read, an `every` it can't read, an issue mode other than the three.
+  it can't read, an `every` it can't read, an issue mode other than the four.
 - `QueryError`: the query doesn't fit its ticker. Its `problems` list every reason: dimensions
   missing or unknown, a number for a value dimension, `under` on a value dimension, a reduction or a
   resampling of a ticker that doesn't hold numbers, an issue mode on a single-axis ticker, an

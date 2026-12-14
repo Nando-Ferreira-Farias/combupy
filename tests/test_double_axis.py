@@ -284,10 +284,11 @@ def test_a_point_with_an_issue_ts_refuses_the_whole_write_on_a_single_axis() -> 
     "issue_mode",
     [
         lambda built: built.known_at(RUN_1),
+        lambda built: built.known_at(),
         lambda built: built.issued_at(RUN_1),
         lambda built: built.all_issues(),
     ],
-    ids=["known_at", "at", "all"],
+    ids=["known_at", "known_at_now", "at", "all"],
 )
 def test_an_issue_mode_on_a_single_axis_ticker_is_refused(
     issue_mode: Callable[[QueryBuilder], QueryBuilder],
@@ -315,7 +316,7 @@ def test_an_issue_mode_on_a_single_axis_ticker_is_refused(
         ),
         (
             lambda built: built.issued_at(RUN_1).known_at(),
-            None,
+            "known_at",
             [100.0, 111.0, 121.0, 132.0, 142.0],
         ),
         (
@@ -350,7 +351,9 @@ def test_an_issue_mode_built_in_python_and_parsed_from_json_is_one_model_with_on
     assert [row["value"] for row in built.rows()] == values
 
 
-ISSUE_MODE_SHAPE = 'an issue mode is "all", or an object that names one of known_at or at'
+ISSUE_MODE_SHAPE = (
+    'an issue mode is "known_at" or "all", or an object that names one of known_at or at'
+)
 
 
 @pytest.mark.parametrize(

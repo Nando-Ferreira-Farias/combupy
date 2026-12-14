@@ -25,12 +25,13 @@ Reading needs the project's catalog (see `combupy.setup`), never its database.
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from combupy.data_contract import DataContractError, Problem, _Row, _table
+from combupy.data_contract import TICKER_FILES, DataContractError, Problem, Row, read_table
 from combupy.facts import DesiredState
 from combupy.registry import current
 from combupy.state import RegistryState
@@ -46,6 +47,7 @@ from combupy.timeseries.definitions import (
     code_problem,
     data_table_problem,
     dimension_name_problem,
+    entity_problem,
     time_axis_mode_problem,
     value_type_problem,
 )
@@ -63,6 +65,8 @@ TICKER_COLUMNS = (
 
 DIMENSION_COLUMNS = ("ticker", "name", "kind", "entity_type", "default")
 """The columns of `ticker_dimensions.tsv`, in the order a file writes them."""
+
+TICKERS_FILE, DIMENSIONS_FILE = TICKER_FILES
 
 _TICKER_REQUIRED = ("code", "name", "value_type", "time_axis_mode", "data_table")
 _DIMENSION_REQUIRED = ("ticker", "name", "kind")
@@ -115,9 +119,9 @@ def read_ticker_files(folder: str | os.PathLike[str]) -> TickerFilesReading:
     problems: list[Problem] = []
     stated: set[str] = set()
     tickers: dict[str, Ticker] = {}
-    path = root / "tickers.tsv"
+    path = root / TICKERS_FILE
     if path.is_file():
-        rows, header_problems = _table(path, TICKER_COLUMNS, _TICKER_REQUIRED, "")
+        rows, header_problems = read_table(path, TICKER_COLUMNS, _TICKER_REQUIRED, "")
         problems += header_problems
         for row in rows:
             ticker = _ticker(row, stated)
@@ -127,9 +131,9 @@ def read_ticker_files(folder: str | os.PathLike[str]) -> TickerFilesReading:
     dimensions: dict[str, list[Dimension]] = {code: [] for code in tickers}
     defaults: dict[str, dict[str, str]] = {}
     entity_defaults: list[EntityDefault] = []
-    path = root / "ticker_dimensions.tsv"
+    path = root / DIMENSIONS_FILE
     if path.is_file():
-        rows, header_problems = _table(path, DIMENSION_COLUMNS, _DIMENSION_REQUIRED, "")
+        rows, header_problems = read_table(path, DIMENSION_COLUMNS, _DIMENSION_REQUIRED, "")
         problems += header_problems
         named: dict[str, set[str]] = {}
         for row in rows:
@@ -143,16 +147,7 @@ def read_ticker_files(folder: str | os.PathLike[str]) -> TickerFilesReading:
             problems += row.problems
     state = DesiredTickers(
         tuple(
-            Ticker(
-                ticker.code,
-                ticker.name,
-                ticker.value_type,
-                ticker.time_axis_mode,
-                ticker.data_table,
-                dimensions[code],
-                ticker.description,
-                ticker.unit,
-            )
+            dataclasses.replace(ticker, dimensions=dimensions[code])
             for code, ticker in sorted(tickers.items())
         ),
         defaults,
@@ -160,7 +155,7 @@ def read_ticker_files(folder: str | os.PathLike[str]) -> TickerFilesReading:
     return TickerFilesReading(root, state, tuple(problems), tuple(entity_defaults))
 
 
-def _ticker(row: _Row, stated: set[str]) -> Ticker | None:
+def _ticker(row: Row, stated: set[str]) -> Ticker | None:
     """The ticker a row of `tickers.tsv` declares, adding its code to `stated`, the codes of the
     rows before it."""
     code = row.text("code")
@@ -197,7 +192,7 @@ def _ticker(row: _Row, stated: set[str]) -> Ticker | None:
 
 
 def _dimension(
-    row: _Row, stated: set[str], named: dict[str, set[str]]
+    row: Row, stated: set[str], named: dict[str, set[str]]
 ) -> tuple[str, Dimension | None]:
     """The ticker code a row of `ticker_dimensions.tsv` names, and the dimension it declares.
     `stated` holds the codes of `tickers.tsv`, and `named` each ticker's dimensions so far."""
@@ -260,13 +255,15 @@ def validate_ticker_files(
     wrong, unclaimed = [], []
     for default in reading.entity_defaults:
         entity = entities.get(default.key)
-        expected = default.dimension.entity_type_code
         if entity is None:
-            message = (
-                f"{default.key}: no dataset folder claims it, so another dataset must claim it"
+            unclaimed.append(
+                Problem(
+                    default.file,
+                    default.line,
+                    "default",
+                    f"{default.key}: no dataset folder claims it, so another dataset must claim it",
+                )
             )
-            unclaimed.append(Problem(default.file, default.line, "default", message))
-        elif entity.type not in catalog.subtypes(expected):
-            message = f"{default.key} is a {entity.type}, not a {expected}"
-            wrong.append(Problem(default.file, default.line, "default", message))
+        elif problem := entity_problem(default.dimension, default.key, entity.type, catalog):
+            wrong.append(Problem(default.file, default.line, "default", problem))
     return TickerFilesValidation(reading, tuple(wrong), tuple(unclaimed))

@@ -1,19 +1,21 @@
-"""The ticker plan: what makes the time-series catalog match the ticker files, shown before it is
-carried out, as a sync's plan is (`combupy apply`).
+"""The ticker plan: what makes the tickers match the ticker files, shown before it is carried out,
+as a sync's plan is (`combupy apply`).
 
-`plan_tickers` compares the tickers the files declare (`DesiredTickers`) with the catalog's, ticker
-by ticker, in the order of their codes:
+`plan_tickers` compares the tickers the files declare (`DesiredTickers`) with the database's,
+ticker by ticker, in the order of their codes:
 
 - a ticker only the files declare: a create;
 - a ticker both hold: an update of the fields that differ, and an added dimension for each
   dimension the files append, with its default;
-- a ticker only the catalog holds: a delete, with how many series and points go with it (none
+- a ticker only the database holds: a delete, with how many series and points go with it (none
   with `no_delete`).
 
 A change that `update_ticker` refuses is a violation, and every one is reported: a frozen field
 of a ticker with series, a dimension removed, renamed, reordered or changed, a dimension added to
-a ticker with series without a default, a default that isn't an entity of the dimension's type, or
-a data table that holds another kind of point.
+a ticker with series without a default, or a data table that holds another kind of point. So is
+an entity dimension's default that isn't an entity of the dimension's type, wherever the files
+give it, as `validate` checks it: even one that sets no value, of a dimension the ticker already
+has or of a ticker the plan creates.
 
 `sync_with_tickers` syncs datasets and then carries out the ticker plan in the same transaction,
 so that an entity dimension's default may name a key that one of the datasets claims, as `apply`
@@ -25,7 +27,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 import sqlalchemy as sa
 
@@ -33,20 +35,20 @@ from combupy.facts import DesiredState
 from combupy.registry import Registry, current
 from combupy.state import ResolvedEntity
 from combupy.sync import Plan, sync_all
-from combupy.timeseries.catalog import TickerCatalog, TickerCounts
-from combupy.timeseries.data_tables import PointKind
 from combupy.timeseries.definitions import (
     FROZEN_FIELDS,
     Dimension,
     EntityDimension,
+    PointKind,
     Ticker,
     TickerError,
-    dimension_changes,
-    frozen_problems,
+    change_problems,
+    entity_problem,
 )
+from combupy.timeseries.store import TickerCounts, TickerStore
 from combupy.timeseries.ticker_files import DesiredTickers
 
-FIELDS = ("name", "description", "unit", "value_type", "time_axis_mode", "data_table")
+UPDATABLE_FIELDS = ("name", "description", "unit", "value_type", "time_axis_mode", "data_table")
 """The fields of a ticker that an update may change: its labels, and, until it has series, the
 frozen ones but its code."""
 
@@ -123,7 +125,7 @@ class TickerViolationError(Exception):
 
 @dataclass(frozen=True)
 class TickerPlan:
-    """What making the time-series catalog match the ticker files does, or would do."""
+    """What making the tickers match the ticker files does, or would do."""
 
     entries: tuple[TickerPlanEntry, ...] = ()
     """By ticker code: each ticker's update before the dimensions added to it."""
@@ -141,8 +143,8 @@ def sync_with_tickers(
     no_delete: bool = False,
 ) -> tuple[list[Plan], TickerPlan]:
     """Sync the datasets' `desired` states as one write (`combupy.sync.sync_all`), then make the
-    time-series catalog match `tickers`, in the same transaction, and return the datasets' plans
-    and the ticker plan.
+    tickers match `tickers`, in the same transaction, and return the datasets' plans and the
+    ticker plan.
 
     An entity dimension's default may name a key that one of the datasets claims. With
     `no_delete`, the tickers that `tickers` leaves out stay, as do the versions the datasets leave
@@ -153,10 +155,10 @@ def sync_with_tickers(
     registry = current()
     planned: list[TickerPlan] = []
 
-    def then(connection: sa.Connection, entities: Mapping[str, ResolvedEntity]) -> None:
+    def carry_out(connection: sa.Connection, entities: Mapping[str, ResolvedEntity]) -> None:
         planned.append(
             _carry_out(
-                TickerCatalog(connection, registry),
+                TickerStore(connection, registry),
                 tickers,
                 entities,
                 dry_run=dry_run,
@@ -164,29 +166,29 @@ def sync_with_tickers(
             )
         )
 
-    plans = sync_all(desired, dry_run=dry_run, no_delete=no_delete, then=then)
+    plans = sync_all(desired, dry_run=dry_run, no_delete=no_delete, after_write=carry_out)
     return plans, planned[0]
 
 
 def _carry_out(
-    catalog: TickerCatalog,
+    store: TickerStore,
     tickers: DesiredTickers,
     entities: Mapping[str, ResolvedEntity],
     *,
     dry_run: bool,
     no_delete: bool,
 ) -> TickerPlan:
-    """Plan making `catalog` match `tickers`, and carry the plan out unless `dry_run`.
+    """Plan making `store` match `tickers`, and carry the plan out unless `dry_run`.
 
     Every ticker the plan may change is locked first, in the order of the codes, before anything
     is created."""
     if not dry_run:
         codes = {ticker.code for ticker in tickers.tickers}
         if not no_delete:
-            codes |= {ticker.code for ticker in catalog.all()}
+            codes |= {ticker.code for ticker in store.all()}
         for code in sorted(codes):
-            catalog.lock(code)
-    plan = plan_tickers(catalog, tickers, entities, no_delete=no_delete)
+            store.lock(code)
+    plan = plan_tickers(store, tickers, entities, no_delete=no_delete)
     if dry_run:
         return plan
     if plan.violations:
@@ -195,120 +197,109 @@ def _carry_out(
         for entry in plan.entries:
             match entry:
                 case CreateTicker(ticker=ticker):
-                    catalog.create(ticker)
+                    store.create(ticker)
                 case UpdateTicker(code=code, changes=changes):
-                    fields: dict[str, Any] = {name: new for name, (_, new) in changes.items()}
-                    catalog.update(code, **fields)
+                    store.update(code, {name: new for name, (_, new) in changes.items()})
                 case AddDimension(code=code, dimension=dimension, default=default):
-                    catalog.add_dimension(code, dimension, default=default)
+                    store.add_dimension(code, dimension, default=default)
                 case DeleteTicker(ticker=ticker):
-                    catalog.delete(ticker.code, cascade=True)
+                    store.delete(ticker.code, cascade=True)
     except TickerError as error:
         raise TickerViolationError(
-            [TickerViolation(error.code, problem) for problem in error.problems]
+            [TickerViolation(error.ticker, problem) for problem in error.problems]
         ) from error
     return dataclasses.replace(plan, executed=True)
 
 
 def plan_tickers(
-    catalog: TickerCatalog,
+    store: TickerStore,
     tickers: DesiredTickers,
     entities: Mapping[str, ResolvedEntity],
     *,
     no_delete: bool = False,
 ) -> TickerPlan:
-    """The plan that makes `catalog` match `tickers`, checking the entity dimensions' defaults
+    """The plan that makes `store` match `tickers`, checking the entity dimensions' defaults
     against `entities`, the registry's entities by key, as the write leaves them."""
-    stored = {ticker.code: ticker for ticker in catalog.all()}
+    stored = {ticker.code: ticker for ticker in store.all()}
     desired = {ticker.code: ticker.normalized() for ticker in tickers.tickers}
-    tables = _DataTables(catalog)
+    tables = _PlannedDataTables(store)
     entries: list[TickerPlanEntry] = []
     violations: list[TickerViolation] = []
     for code in sorted(stored.keys() | desired.keys()):
+        defaults = tickers.defaults.get(code, {})
         if code not in stored:
             entries.append(CreateTicker(desired[code]))
-            found = tables.take(desired[code])
+            found = tables.provide(desired[code])
         elif code not in desired:
             if not no_delete:
-                entries.append(DeleteTicker(stored[code], catalog.counts(code)))
+                entries.append(DeleteTicker(stored[code], store.counts(code)))
             found = []
         else:
-            changes, found = _changes(
-                catalog,
-                stored[code],
-                desired[code],
-                tickers.defaults.get(code, {}),
-                entities,
-                tables,
-            )
+            changes, found = _changes(store, stored[code], desired[code], defaults, tables)
             entries += changes
+        if code in desired:
+            found += _default_problems(store.registry, desired[code], defaults, entities)
         violations += [TickerViolation(code, problem) for problem in found]
     return TickerPlan(tuple(entries), tuple(violations))
 
 
 def _changes(
-    catalog: TickerCatalog,
+    store: TickerStore,
     stored: Ticker,
     desired: Ticker,
     defaults: Mapping[str, str],
-    entities: Mapping[str, ResolvedEntity],
-    tables: _DataTables,
+    tables: _PlannedDataTables,
 ) -> tuple[list[TickerPlanEntry], list[str]]:
     """The entries that turn the ticker `stored` into `desired`, which `defaults` gives the
     defaults of, and the problems with them."""
     changes = {
         name: (getattr(stored, name), getattr(desired, name))
-        for name in FIELDS
+        for name in UPDATABLE_FIELDS
         if getattr(stored, name) != getattr(desired, name)
     }
-    added, refused = dimension_changes(stored.dimensions, desired.dimensions)
     frozen = any(name in FROZEN_FIELDS for name in changes)
-    has_series = (frozen or bool(added)) and catalog.has_series(stored.code)
-    found = []
-    if has_series:
-        found += frozen_problems(stored, desired)
-    elif _point_kind(stored) != _point_kind(desired):
-        found += tables.take(desired)
-    found += refused
+    has_series = (frozen or stored.dimensions != desired.dimensions) and store.has_series(
+        stored.code
+    )
+    added, found = change_problems(stored, desired, defaults, has_series=has_series)
+    if not has_series and stored.storage != desired.storage:
+        found += tables.provide(desired)
     entries: list[TickerPlanEntry] = [UpdateTicker(stored.code, changes)] if changes else []
-    for dimension in added:
-        default = defaults.get(dimension.name)
-        entries.append(AddDimension(stored.code, dimension, default))
-        if default is None and has_series:
-            found.append(
-                f"the ticker has series, so the new dimension {dimension.name} needs a default"
-            )
-        elif default is not None and isinstance(dimension, EntityDimension):
-            found += _entity_problems(catalog.registry, dimension, default, entities)
+    entries += [
+        AddDimension(stored.code, dimension, defaults.get(dimension.name)) for dimension in added
+    ]
     return entries, found
 
 
-def _entity_problems(
+def _default_problems(
     registry: Registry,
-    dimension: EntityDimension,
-    key: str,
+    ticker: Ticker,
+    defaults: Mapping[str, str],
     entities: Mapping[str, ResolvedEntity],
 ) -> list[str]:
-    """Why the entity `key` can't be a value of `dimension`, as the point writer says it, given
-    the registry's `entities` by key."""
-    entity = entities.get(key)
-    expected = dimension.entity_type_code
-    if entity is None:
-        return [f"{dimension.name}: there is no entity {key}"]
-    if entity.type not in registry.catalog.subtypes(expected):
-        return [f"{dimension.name}: {key} is a {entity.type}, not a {expected}"]
-    return []
+    """Why the defaults of `ticker`'s entity dimensions, by dimension name, can't be values of
+    them, as the point writer says it, given the registry's `entities` by key."""
+    found = []
+    for dimension in ticker.dimensions:
+        key = defaults.get(dimension.name)
+        if key is None or not isinstance(dimension, EntityDimension):
+            continue
+        entity = entities.get(key)
+        entity_type = None if entity is None else entity.type
+        if problem := entity_problem(dimension, key, entity_type, registry.catalog):
+            found.append(f"{dimension.name}: {problem}")
+    return found
 
 
-class _DataTables:
+class _PlannedDataTables:
     """The kinds of point that the data tables hold, as the plan leaves them: those that exist,
     and those that the tickers the plan creates or moves would create."""
 
-    def __init__(self, catalog: TickerCatalog) -> None:
-        self.data_tables = catalog.data_tables
+    def __init__(self, store: TickerStore) -> None:
+        self.data_tables = store.data_tables
         self.kinds: dict[str, PointKind | None] = {}
 
-    def take(self, ticker: Ticker) -> list[str]:
+    def provide(self, ticker: Ticker) -> list[str]:
         """Why `ticker`'s points can't go in the data table it names, if they can't. A data table
         that doesn't exist yet takes the kind of the first ticker naming it."""
         name = ticker.data_table
@@ -319,11 +310,6 @@ class _DataTables:
                 return [str(error)]
         kind = self.kinds[name]
         if kind is None:
-            self.kinds[name] = PointKind(ticker.value_type, ticker.time_axis_mode)
+            self.kinds[name] = ticker.storage.kind
             return []
-        return kind.mismatches(ticker)
-
-
-def _point_kind(ticker: Ticker) -> tuple[str, str, str]:
-    """Where `ticker`'s points are stored, and what they are."""
-    return ticker.data_table, ticker.value_type, ticker.time_axis_mode
+        return kind.mismatches(ticker.storage)

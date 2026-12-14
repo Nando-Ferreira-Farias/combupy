@@ -26,7 +26,7 @@ type DataFrame = pandas.DataFrame | polars.DataFrame
 """A pandas or a polars DataFrame."""
 
 type ColumnType = ValueType | Literal["instant"]
-"""The type of a column's values: a value type, or `instant` for timestamps."""
+"""The type of a column's values: a value type, or `instant` for instants, such as `ref_ts`."""
 
 
 def is_frame(value: object) -> TypeGuard[DataFrame]:

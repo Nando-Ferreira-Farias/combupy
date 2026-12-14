@@ -1,4 +1,5 @@
-"""Turning time series on: `migrate` creates TimescaleDB and the time-series catalog."""
+"""Turning time series on: `migrate` creates TimescaleDB and the ticker and series
+tables."""
 
 from __future__ import annotations
 
@@ -24,8 +25,8 @@ from combupy.timeseries import (
 from tests.support import Project, run
 
 CORE = "Applied combupy_0001: the registry's core tables\n"
-TIMESERIES = "Applied timeseries_0001: the time-series catalog\n"
-CATALOG_TABLES = {"ticker", "ticker_dimension", "series"}
+TIMESERIES = "Applied timeseries_0001: the ticker and series tables\n"
+TICKER_TABLES = {"ticker", "ticker_dimension", "series"}
 
 
 def query(url: str, sql: str) -> set[str]:
@@ -73,7 +74,7 @@ def test_migrate_with_time_series_on_creates_timescaledb_and_the_time_series_cat
     assert first == (0, CORE + TIMESERIES, "")
     assert second == (0, "No migrations to apply.\n", "")
     assert "timescaledb" in extensions(fresh_demo)
-    assert CATALOG_TABLES <= tables(fresh_demo, "series_data")
+    assert TICKER_TABLES <= tables(fresh_demo, "series_data")
 
 
 def test_migrate_with_time_series_off_creates_no_time_series_schema_and_no_timescaledb(
@@ -98,7 +99,7 @@ def test_turning_time_series_off_again_leaves_migrate_as_in_0_1(
 
     assert result == (0, "No migrations to apply.\n", "")
     assert check == (0, "No changes detected.\n", "")
-    assert CATALOG_TABLES <= tables(fresh_demo, "timeseries")
+    assert TICKER_TABLES <= tables(fresh_demo, "timeseries")
 
 
 def test_migrate_with_time_series_on_stops_on_a_database_without_timescaledb_changing_nothing(

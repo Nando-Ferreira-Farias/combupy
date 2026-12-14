@@ -1,6 +1,21 @@
 """The ticker files in `combupy validate` and `combupy apply`: whether a command covers them, and
 how `apply` shows their plan.
 
+In `apply --json`, the ticker plan is `{"creates", "updates", "added_dimensions", "deletes"}`, each
+a list in the order of the ticker codes:
+
+- a created ticker is its definition, as the ticker files write it: `code`, `name`,
+  `description`, `unit`, `value_type`, `time_axis_mode`, `data_table`, and `dimensions`, each
+  `{"name", "kind", "entity_type"}` (`entity_type` null for a value dimension);
+- an update is `{"code", "changes"}`, where `changes` gives each changed field's `{"old", "new"}`
+  by name;
+- an added dimension is `{"ticker", "name", "kind", "entity_type", "default"}` (`default` null
+  when the files give none);
+- a deleted ticker is its definition, with `series` and `points`, the counts of what goes with it.
+
+In text, the plan is a line `tickers: <counts>` (or `nothing to change`), then a line per entry:
+`+` a ticker created or a dimension added, `~` a ticker's fields updated, `-` a ticker deleted.
+
 Nothing here imports `combupy.timeseries` (which needs `combupy[timeseries]`) at import time, so
 that every command still runs without it while time series are off.
 """

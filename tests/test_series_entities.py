@@ -29,6 +29,7 @@ from combupy.timeseries import (
     create_ticker,
     delete_series,
     delete_ticker,
+    get_ticker,
     query,
     write_points,
 )
@@ -232,4 +233,23 @@ def test_apply_refuses_a_plan_that_removes_a_plant_with_series_with_the_violatio
         "combupy: error: the plan breaks a rule, so nothing has changed:\n"
         f"  test.plants: {PLANT_IN_SERIES}\n"
     )
+    assert run(["show", "cl.site.p"], capsys)[0] == 0
+
+
+def test_apply_refuses_it_even_when_the_ticker_files_delete_the_ticker_in_the_same_run(
+    plant_folder: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    plant_folder.write("entity/site.tsv", "key|name|exists_from|exists_to")
+    Folder(plant_folder.root.parent).write(
+        "tickers.tsv", "code|name|description|unit|value_type|time_axis_mode|data_table"
+    )
+
+    exit_code, out, err = run(["apply", "--execute", "--json"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    shown = json.loads(out)
+    assert shown["executed"] is False
+    assert [ticker["code"] for ticker in shown["tickers"]["deletes"]] == ["FCAPACITY"]
+    assert shown["violations"] == [{"dataset": "test.plants", "message": PLANT_IN_SERIES}]
+    assert get_ticker("FCAPACITY") == CAPACITY.normalized()
     assert run(["show", "cl.site.p"], capsys)[0] == 0

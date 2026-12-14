@@ -12,8 +12,10 @@ ticker by ticker, in the order of their codes:
 
 A change that `update_ticker` refuses is a violation, and every one is reported: a frozen field
 of a ticker with series, a dimension removed, renamed, reordered or changed, a dimension added to
-a ticker with series without a default, a default that isn't an entity of the dimension's type, or
-a data table that holds another kind of point.
+a ticker with series without a default, or a data table that holds another kind of point. So is
+an entity dimension's default that isn't an entity of the dimension's type, wherever the files
+give it, as `validate` checks it: even one that sets no value, of a dimension the ticker already
+has or of a ticker the plan creates.
 
 `sync_with_tickers` syncs datasets and then carries out the ticker plan in the same transaction,
 so that an entity dimension's default may name a key that one of the datasets claims, as `apply`
@@ -224,6 +226,7 @@ def plan_tickers(
     entries: list[TickerPlanEntry] = []
     violations: list[TickerViolation] = []
     for code in sorted(stored.keys() | desired.keys()):
+        defaults = tickers.defaults.get(code, {})
         if code not in stored:
             entries.append(CreateTicker(desired[code]))
             found = tables.provide(desired[code])
@@ -232,15 +235,10 @@ def plan_tickers(
                 entries.append(DeleteTicker(stored[code], store.counts(code)))
             found = []
         else:
-            changes, found = _changes(
-                store,
-                stored[code],
-                desired[code],
-                tickers.defaults.get(code, {}),
-                entities,
-                tables,
-            )
+            changes, found = _changes(store, stored[code], desired[code], defaults, tables)
             entries += changes
+        if code in desired:
+            found += _default_problems(store.registry, desired[code], defaults, entities)
         violations += [TickerViolation(code, problem) for problem in found]
     return TickerPlan(tuple(entries), tuple(violations))
 
@@ -250,7 +248,6 @@ def _changes(
     stored: Ticker,
     desired: Ticker,
     defaults: Mapping[str, str],
-    entities: Mapping[str, ResolvedEntity],
     tables: _PlannedDataTables,
 ) -> tuple[list[TickerPlanEntry], list[str]]:
     """The entries that turn the ticker `stored` into `desired`, which `defaults` gives the
@@ -268,26 +265,30 @@ def _changes(
     if not has_series and stored.storage != desired.storage:
         found += tables.provide(desired)
     entries: list[TickerPlanEntry] = [UpdateTicker(stored.code, changes)] if changes else []
-    for dimension in added:
-        default = defaults.get(dimension.name)
-        entries.append(AddDimension(stored.code, dimension, default))
-        if default is not None and isinstance(dimension, EntityDimension):
-            found += _entity_problems(store.registry, dimension, default, entities)
+    entries += [
+        AddDimension(stored.code, dimension, defaults.get(dimension.name)) for dimension in added
+    ]
     return entries, found
 
 
-def _entity_problems(
+def _default_problems(
     registry: Registry,
-    dimension: EntityDimension,
-    key: str,
+    ticker: Ticker,
+    defaults: Mapping[str, str],
     entities: Mapping[str, ResolvedEntity],
 ) -> list[str]:
-    """Why the entity `key` can't be a value of `dimension`, as the point writer says it, given
-    the registry's `entities` by key."""
-    entity = entities.get(key)
-    entity_type = None if entity is None else entity.type
-    problem = entity_problem(dimension, key, entity_type, registry.catalog)
-    return [] if problem is None else [f"{dimension.name}: {problem}"]
+    """Why the defaults of `ticker`'s entity dimensions, by dimension name, can't be values of
+    them, as the point writer says it, given the registry's `entities` by key."""
+    found = []
+    for dimension in ticker.dimensions:
+        key = defaults.get(dimension.name)
+        if key is None or not isinstance(dimension, EntityDimension):
+            continue
+        entity = entities.get(key)
+        entity_type = None if entity is None else entity.type
+        if problem := entity_problem(dimension, key, entity_type, registry.catalog):
+            found.append(f"{dimension.name}: {problem}")
+    return found
 
 
 class _PlannedDataTables:

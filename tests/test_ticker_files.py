@@ -623,6 +623,31 @@ def test_an_entity_default_that_is_no_entity_of_the_dimensions_type_is_refused(
     assert get_ticker("SPOT") == SPOT
 
 
+def test_every_entity_default_is_checked_as_validate_checks_it_even_one_apply_does_not_use(
+    loaded: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A default of a dimension the ticker already has, or of a ticker that apply creates, sets no
+    value, but is wrong all the same."""
+    loaded.write("tickers.tsv", *TICKERS, "FSITE|Site output||MWh|float|single|generation")
+    loaded.write(
+        "ticker_dimensions.tsv",
+        "ticker|name|kind|entity_type|default",
+        "FPOWERGEN|power_plant|entity|site|cl.machine.m1",
+        "FPOWERGEN|fuel|value||",
+        "FPOWERGEN|scenario|value||",
+        "FSITE|site|entity|site|cl.site.elsewhere",
+    )
+
+    exit_code, out, err = run(["apply", "--execute", "--json"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    assert json.loads(out)["violations"] == [
+        {"ticker": "FPOWERGEN", "message": "power_plant: cl.machine.m1 is a machine, not a site"},
+        {"ticker": "FSITE", "message": "site: there is no entity cl.site.elsewhere"},
+    ]
+    assert [ticker.code for ticker in tickers()] == ["FPOWERGEN", "SPOT"]
+
+
 def test_a_data_folder_with_only_ticker_files_applies(
     timeseries: str, demo: Project, capsys: pytest.CaptureFixture[str]
 ) -> None:

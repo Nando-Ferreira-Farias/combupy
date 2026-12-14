@@ -42,8 +42,9 @@ dimensions.
 | `entity_type` | no | an entity dimension's entity type, by its code; empty for a value dimension |
 | `default` | no | the value that the ticker's existing series take when `apply` adds the dimension: a key, for an entity dimension, as references are in dataset files, or any text, for a value dimension |
 
-A dimension added to a ticker that has series needs a default. A default is ignored for a
-dimension that the ticker already has, and for a ticker that `apply` creates.
+A dimension added to a ticker that has series needs a default. A default sets no value for a
+dimension that the ticker already has, or for a ticker that `apply` creates, but an entity default
+is checked all the same, wherever it is given.
 
 ## An example
 
@@ -143,9 +144,13 @@ refuse:
 - a change of a frozen field, the code, the value type, the time axis mode or the data table, of a
   ticker with series;
 - a dimension removed, renamed, reordered, or of another kind or entity type;
-- a dimension added to a ticker with series without a default, or with an entity default that isn't
-  an entity of the dimension's type or a subtype;
+- a dimension added to a ticker with series without a default;
 - a data table that holds another kind of point than the ticker's.
+
+It also refuses an entity default that isn't an entity of the dimension's type or a subtype, as
+the registry holds it once the datasets are synced, wherever the files give one: a default that
+`validate` reports as an error, or a key that no dataset claims, which `validate` can only warn
+about.
 
 A refusal is a violation, under the ticker's code, and every violation is listed. The plan breaks a
 rule, so nothing changes, and `apply` exits with 1, the violations going to the standard error:

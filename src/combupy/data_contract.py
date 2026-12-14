@@ -137,8 +137,9 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
     dataset = None if problems else _dataset(fields)
     time_zone = fields.get("timezone") or registry.settings.TIME_ZONE
     facts: list[Fact] = []
+    data_folder = root.resolve() == registry.settings.DATA_DIR.resolve()
     for path in _entries(root):
-        if path.name == "_dataset.tsv":
+        if path.name == "_dataset.tsv" or (data_folder and path.name in TICKER_FILES):
             continue
         if path.name not in _LAYOUTS or not path.is_dir():
             problems.append(_unknown(path, _DATASET_FOLDER))
@@ -161,6 +162,17 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
                 problems += row.problems
     state = None if dataset is None else DesiredState(dataset).with_facts(facts)
     return FolderReading(root, state, tuple(problems))
+
+
+TICKER_FILES = ("tickers.tsv", "ticker_dimensions.tsv")
+"""The files at the root of the data folder that declare the project's tickers (see
+`combupy.timeseries.ticker_files`). They belong to no dataset folder, even when the data folder is
+one."""
+
+
+def has_ticker_files(root: Path) -> bool:
+    """Whether the folder `root` holds a ticker file."""
+    return any((root / name).is_file() for name in TICKER_FILES)
 
 
 def dataset_folders(root: Path) -> list[Path]:

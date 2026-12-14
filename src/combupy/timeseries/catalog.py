@@ -589,6 +589,10 @@ class TickerCatalog:
             tickers.setdefault(key, []).append(code)
         return {key: sorted(codes) for key, codes in sorted(tickers.items())}
 
+    def has_series(self, ticker: str) -> bool:
+        """Whether the ticker `ticker` has series."""
+        return self._has_series(ticker)
+
     def _has_series(self, code: str) -> bool:
         """Whether the ticker `code` has series."""
         series = self.tables.series

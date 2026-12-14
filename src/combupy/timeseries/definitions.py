@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import ClassVar, Literal
 
 from combupy.catalog import Catalog
 from combupy.models import EntityTypeMeta
@@ -23,6 +23,7 @@ from combupy.text import listed
 
 type ValueType = Literal["float", "int", "numeric", "bool", "text"]
 type TimeAxisMode = Literal["single", "double"]
+type DimensionKind = Literal["entity", "value"]
 
 VALUE_TYPES: tuple[ValueType, ...] = ("float", "int", "numeric", "bool", "text")
 """What a ticker's values may be: floating-point or whole numbers, exact decimals, true or false,
@@ -30,6 +31,9 @@ or text."""
 
 TIME_AXIS_MODES: tuple[TimeAxisMode, ...] = ("single", "double")
 """`single`: points carry `ref_ts` only. `double`: they carry `ref_ts` and `issue_ts`."""
+
+DIMENSION_KINDS: tuple[DimensionKind, ...] = ("entity", "value")
+"""`entity`: an entity dimension. `value`: a value dimension."""
 
 POINT_COLUMNS = ("series_id", "ref_ts", "issue_ts", "value")
 """The columns of a data table, which no dimension may be named after."""
@@ -60,6 +64,7 @@ class EntityDimension:
 
     name: str
     entity_type: EntityTypeMeta | str
+    kind: ClassVar[DimensionKind] = "entity"
 
     @property
     def entity_type_code(self) -> str:
@@ -73,6 +78,7 @@ class ValueDimension:
     """A dimension whose values are plain text, such as a scenario or the source of the data."""
 
     name: str
+    kind: ClassVar[DimensionKind] = "value"
 
 
 type Dimension = EntityDimension | ValueDimension
@@ -119,26 +125,21 @@ def _normalized(dimension: Dimension) -> Dimension:
 
 def problems(ticker: Ticker, catalog: Catalog) -> list[str]:
     """What is wrong with `ticker` on its own, against the entity `catalog`."""
-    found = []
-    if not ticker.code or any(character.isspace() for character in ticker.code):
-        found.append(f"the code must be some text without spaces, not {ticker.code!r}")
-    if not ticker.name.strip():
-        found.append("the name can't be empty")
-    if ticker.value_type not in VALUE_TYPES:
-        found.append(
-            f"the value type must be {listed(VALUE_TYPES, 'or')}, not {ticker.value_type!r}"
+    found = [
+        problem
+        for problem in (
+            code_problem(ticker.code),
+            None if ticker.name.strip() else "the name can't be empty",
+            value_type_problem(ticker.value_type),
+            time_axis_mode_problem(ticker.time_axis_mode),
+            data_table_problem(ticker.data_table),
         )
-    if ticker.time_axis_mode not in TIME_AXIS_MODES:
-        found.append(
-            f"the time axis mode must be {listed(TIME_AXIS_MODES, 'or')},"
-            f" not {ticker.time_axis_mode!r}"
-        )
-    if problem := _name_problem("the data table", ticker.data_table, CATALOG_TABLES):
-        found.append(problem)
+        if problem is not None
+    ]
     names = [dimension.name for dimension in ticker.dimensions]
     for position, dimension in enumerate(ticker.dimensions):
         subject = f"the dimension {dimension.name}"
-        if problem := _name_problem(subject, dimension.name, POINT_COLUMNS):
+        if problem := dimension_name_problem(dimension.name):
             found.append(problem)
         if dimension.name in names[:position]:
             found.append(f"{subject} is given more than once")
@@ -147,6 +148,37 @@ def problems(ticker: Ticker, catalog: Catalog) -> list[str]:
             if code not in catalog.entity_types:
                 found.append(f"{subject}: there is no entity type {code}")
     return found
+
+
+def code_problem(code: str) -> str | None:
+    """What is wrong with `code` as a ticker's code, if anything."""
+    if not code or any(character.isspace() for character in code):
+        return f"the code must be some text without spaces, not {code!r}"
+    return None
+
+
+def value_type_problem(value_type: str) -> str | None:
+    """What is wrong with `value_type` as a ticker's value type, if anything."""
+    if value_type not in VALUE_TYPES:
+        return f"the value type must be {listed(VALUE_TYPES, 'or')}, not {value_type!r}"
+    return None
+
+
+def time_axis_mode_problem(time_axis_mode: str) -> str | None:
+    """What is wrong with `time_axis_mode` as a ticker's time axis mode, if anything."""
+    if time_axis_mode not in TIME_AXIS_MODES:
+        return f"the time axis mode must be {listed(TIME_AXIS_MODES, 'or')}, not {time_axis_mode!r}"
+    return None
+
+
+def data_table_problem(name: str) -> str | None:
+    """What is wrong with `name` as the name of a data table, if anything."""
+    return _name_problem("the data table", name, CATALOG_TABLES)
+
+
+def dimension_name_problem(name: str) -> str | None:
+    """What is wrong with `name` as the name of a dimension, if anything."""
+    return _name_problem(f"the dimension {name}", name, POINT_COLUMNS)
 
 
 FROZEN_FIELDS = ("code", "value_type", "time_axis_mode", "data_table")

@@ -13,14 +13,14 @@ rule in any of them changes none.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 import sqlalchemy as sa
 
 from combupy.facts import Dataset, DesiredState
 from combupy.registry import Registry, current
 from combupy.rules import RuleViolationError, Violation, check
-from combupy.state import RegistryState
+from combupy.state import RegistryState, ResolvedEntity
 from combupy.sync.normalize import normalize
 from combupy.sync.plan import Plan, PriorityChange, keep_left_out, plan_entries
 from combupy.sync.store import Store
@@ -31,6 +31,10 @@ way."""
 
 type DesiredStatesOf = Callable[[RegistryState], tuple[Sequence[DesiredState], list[Violation]]]
 """What makes the desired states of the datasets a write syncs, from the registry's state."""
+
+type Then = Callable[[sa.Connection, Mapping[str, ResolvedEntity]], None]
+"""What runs in a write's transaction after it, on its connection, given the entities as the write
+leaves them, resolved, by key."""
 
 
 def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = False) -> Plan:
@@ -46,7 +50,11 @@ def sync(desired: DesiredState, *, dry_run: bool = False, no_delete: bool = Fals
 
 
 def sync_all(
-    desired: Iterable[DesiredState], *, dry_run: bool = False, no_delete: bool = False
+    desired: Iterable[DesiredState],
+    *,
+    dry_run: bool = False,
+    no_delete: bool = False,
+    then: Then | None = None,
 ) -> list[Plan]:
     """Sync several datasets as one write, and return each one's plan, in the order given.
 
@@ -56,15 +64,20 @@ def sync_all(
     list every violation of the write. Each plan lists the entities created that its dataset
     claims, and those removed that it claimed. Otherwise as `sync`.
 
+    `then` runs in the write's transaction, inside its lock, once the plans are carried out (with
+    `dry_run`, instead), even with no desired state: so `apply` changes tickers in the same
+    transaction as datasets. Whatever it raises changes nothing. It doesn't run when the write
+    breaks a rule and isn't a dry run.
+
     Raises `ValueError` if two desired states are of the same dataset.
     """
     states = list(desired)
     keys = [state.dataset.key for state in states]
     if repeated := sorted({key for key in keys if keys.count(key) > 1}):
         raise ValueError(f"more than one desired state of {', '.join(repeated)}")
-    if not states:
+    if not states and then is None:
         return []
-    return _sync(lambda state: (states, []), dry_run=dry_run, no_delete=no_delete)
+    return _sync(lambda state: (states, []), dry_run=dry_run, no_delete=no_delete, then=then)
 
 
 def sync_with(
@@ -84,8 +97,11 @@ def sync_with(
     return plan
 
 
-def _sync(desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool) -> list[Plan]:
-    """Sync the datasets whose desired states `desired_of` makes, as one write."""
+def _sync(
+    desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool, then: Then | None = None
+) -> list[Plan]:
+    """Sync the datasets whose desired states `desired_of` makes, as one write, then run `then`
+    (see `sync_all`)."""
     registry = current()
     with registry.engine.connect() as connection, connection.begin() as transaction:
         store = Store(connection, registry.tables)
@@ -128,17 +144,20 @@ def _sync(desired_of: DesiredStatesOf, *, dry_run: bool, no_delete: bool) -> lis
         ]
         if violations and not dry_run:
             raise RuleViolationError(violations)
+        if not dry_run:
+            store.write(
+                [
+                    (normalized.dataset, plan)
+                    for (_, normalized, _), plan in zip(changes, plans, strict=True)
+                ],
+                stored,
+                resolved,
+            )
+        if then is not None:
+            then(connection, resolved)
         if dry_run:
             transaction.rollback()
             return plans
-        store.write(
-            [
-                (normalized.dataset, plan)
-                for (_, normalized, _), plan in zip(changes, plans, strict=True)
-            ],
-            stored,
-            resolved,
-        )
     return [dataclasses.replace(plan, executed=True) for plan in plans]
 
 

@@ -45,6 +45,7 @@ zone. Unknown fields are refused, in every object.
 
 ```{combupy-query-model}
 Query
+WrittenOperation
 Operation
 Filter
 Keep
@@ -57,15 +58,16 @@ KnownAt
 IssuedAt
 Resample
 DimensionValue
+DimensionValueList
 Instant
 Aggregation
 ```
 
 ## Short forms
 
-The JSON Schema describes the object form of each operation, which names the operation by its
-key. A query may also write an operation in a shorter form, and the query model reads each as its
-object form, so the query reads back the same however it was written:
+Each operation has an object form, which names the operation by its key. A query may also write
+an operation in a shorter form, which the JSON Schema describes too, and the query model reads
+each as its object form, so the query reads back the same however it was written:
 
 - a value, or a list of values, is a filter;
 - the words `keep` and `pivot` are the operation over every value of the dimension. They are

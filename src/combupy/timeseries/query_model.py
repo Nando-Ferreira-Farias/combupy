@@ -98,6 +98,14 @@ type DimensionValue = Annotated[StrictInt | StrictStr, BeforeValidator(_dimensio
 """A dimension's value in a query: text for a value dimension; for an entity dimension, an
 entity's id (an integer) or its key (a string)."""
 
+type DimensionValueList = Annotated[list[DimensionValue], Field(min_length=1)]
+"""A list of at least one dimension value."""
+
+
+def _listed(value: Any) -> Any:
+    """`value`, a list of dimension values or one, as a list."""
+    return value if isinstance(value, list | tuple) else [value]
+
 
 def _readable_instant(value: str) -> str:
     try:
@@ -143,15 +151,17 @@ class Filter(_Strict):
     """The filter operation: only the series whose value of the dimension is one of `filter`.
     The dimension stays as a column."""
 
-    filter: tuple[DimensionValue, ...] = Field(json_schema_extra={"minItems": 1})
+    filter: tuple[DimensionValue, ...]
     """The values to keep: one value, or a list of them."""
     under: Under | None = None
     """The entities the operation applies to, on an entity dimension, or None for all."""
 
-    @field_validator("filter", mode="before")
+    @field_validator(
+        "filter", mode="before", json_schema_input_type=DimensionValue | DimensionValueList
+    )
     @classmethod
     def _one_or_more(cls, value: Any) -> Any:
-        return value if isinstance(value, list | tuple) else [value]
+        return _listed(value)
 
     @field_validator("filter")
     @classmethod
@@ -172,17 +182,28 @@ class Values(_Strict):
     """Which of a dimension's values an operation applies to: all of them, only those `include`
     lists, or all but those `exclude` lists."""
 
-    include: tuple[DimensionValue, ...] | None = Field(
-        default=None, json_schema_extra={"minItems": 1}
-    )
+    include: tuple[DimensionValue, ...] | None = None
     """The only values to apply the operation to: one value, or a list of them."""
     exclude: tuple[DimensionValue, ...] | None = None
     """The values not to apply the operation to: one value, or a list of them."""
 
-    @field_validator("include", "exclude", mode="before")
+    @field_validator(
+        "include",
+        mode="before",
+        json_schema_input_type=DimensionValue | DimensionValueList | None,
+    )
+    @classmethod
+    def _one_or_some(cls, value: Any) -> Any:
+        return value if value is None else _listed(value)
+
+    @field_validator(
+        "exclude",
+        mode="before",
+        json_schema_input_type=DimensionValue | list[DimensionValue] | None,
+    )
     @classmethod
     def _one_or_more(cls, value: Any) -> Any:
-        return value if value is None or isinstance(value, list | tuple) else [value]
+        return value if value is None else _listed(value)
 
     @field_validator("include")
     @classmethod
@@ -270,6 +291,10 @@ class Pivot(_Strict):
 
 type Operation = Filter | Keep | Reduce | Pivot
 """A dimension operation, in its object form."""
+
+type WrittenOperation = DimensionValue | DimensionValueList | Literal["keep", "pivot"] | Operation
+"""A dimension operation as a query may write it: a value or a list of values to filter by, the
+word `keep` or `pivot` for the operation over every value, or an operation's object."""
 
 OPERATION_FORMS: dict[str, type[Operation]] = {
     "filter": Filter,
@@ -456,9 +481,10 @@ class Query(_Strict):
     time_zone: StrictStr | None = None
     """The IANA time zone of plain dates and naive timestamps, and of the result's timestamps,
     or None for TIME_ZONE."""
-    dimensions: dict[str, Annotated[Operation, BeforeValidator(_operation)]] = Field(
-        default_factory=dict
-    )
+    dimensions: dict[
+        str,
+        Annotated[Operation, BeforeValidator(_operation, json_schema_input_type=WrittenOperation)],
+    ] = Field(default_factory=dict)
     """The operation of each dimension, by the dimension's name."""
     issue: IssueMode | None = None
     """How a double-axis ticker's issues are read, or None for known at now, as `"known_at"`

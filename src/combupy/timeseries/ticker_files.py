@@ -25,6 +25,7 @@ Reading needs the project's catalog (see `combupy.setup`), never its database.
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -146,16 +147,7 @@ def read_ticker_files(folder: str | os.PathLike[str]) -> TickerFilesReading:
             problems += row.problems
     state = DesiredTickers(
         tuple(
-            Ticker(
-                ticker.code,
-                ticker.name,
-                ticker.value_type,
-                ticker.time_axis_mode,
-                ticker.data_table,
-                dimensions[code],
-                ticker.description,
-                ticker.unit,
-            )
+            dataclasses.replace(ticker, dimensions=dimensions[code])
             for code, ticker in sorted(tickers.items())
         ),
         defaults,

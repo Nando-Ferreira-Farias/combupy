@@ -55,7 +55,7 @@ from combupy.timeseries.query_model import (
     Under,
     Values,
 )
-from combupy.timeseries.tables import data_table
+from combupy.timeseries.tables import data_table, named_entity
 
 type Column = sa.ColumnElement[Any]
 
@@ -326,9 +326,7 @@ class Compiler:
         entity = self.entities.get(name)
         if entity is None:
             return frame.dimensions[name].in_(values)
-        ids = [value for value in values if isinstance(value, int)]
-        keys = [value for value in values if isinstance(value, str)]
-        return sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
+        return named_entity(entity, values)
 
     def resample(self, frame: Frame) -> Frame:
         """The points in buckets of `ref_ts`: one point for each bucket and value of the other

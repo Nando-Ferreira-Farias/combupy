@@ -21,7 +21,7 @@ instead, which made loading two million new points into a hypertable 60% slower.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import partial
 from typing import Any
 
@@ -30,6 +30,16 @@ from sqlalchemy.dialects import postgresql
 
 from combupy.schema.tables import NAMING_CONVENTION, RegistryTables
 from combupy.timeseries.definitions import Storage, ValueType
+
+
+def named_entity(entity: sa.FromClause, values: Iterable[int | str]) -> sa.ColumnElement[bool]:
+    """Whether a row of `entity`, the registry's entity table or an alias of it, is an entity
+    that `values` names, by its id (an integer) or its key (a string)."""
+    values = list(values)
+    ids = [value for value in values if isinstance(value, int)]
+    keys = [value for value in values if isinstance(value, str)]
+    return sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
+
 
 VALUE_COLUMN_TYPES: dict[ValueType, Callable[[], sa.types.TypeEngine[Any]]] = {
     "float": sa.Double,

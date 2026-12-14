@@ -20,8 +20,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-import sqlalchemy as sa
-
 from combupy.text import listed
 from combupy.timeseries import frames
 from combupy.timeseries.compiler import compile_query
@@ -144,16 +142,7 @@ def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str
     ]
     if not selectors:
         return []
-    entity = store.registry.tables.entity
-    given = [under.entity for _, under in selectors]
-    ids = [value for value in given if isinstance(value, int)]
-    keys = [value for value in given if isinstance(value, str)]
-    found = store.connection.execute(
-        sa.select(entity.c.id, entity.c.key).where(
-            sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
-        )
-    )
-    known = {value for row in found for value in row}
+    known = store.known_entities([under.entity for _, under in selectors])
     problems = []
     for name, under in selectors:
         if under.entity not in known:

@@ -78,6 +78,7 @@ from combupy.timeseries.definitions import (
     RefusedError,
     Ticker,
     ValueType,
+    dimensions_named,
 )
 
 if TYPE_CHECKING:
@@ -519,11 +520,10 @@ class Query(_Strict):
         unknown = [name for name in self.dimensions if name not in names]
         if missing:
             verb = "has" if len(missing) == 1 else "have"
-            found.append(
-                f"every dimension needs an operation, and the {_dimensions(missing)} {verb} none"
-            )
+            named = dimensions_named(missing)
+            found.append(f"every dimension needs an operation, and the {named} {verb} none")
         if unknown:
-            found.append(f"{ticker.code} has no {_dimensions(unknown)}")
+            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))
@@ -579,8 +579,3 @@ def _unknown_hierarchy(dimension: Dimension, under: Under | None, catalog: Catal
         f"the dimension {dimension.name} can't select the entities in the hierarchy"
         f" {under.hierarchy}, since there is no such hierarchy"
     ]
-
-
-def _dimensions(names: Sequence[str]) -> str:
-    """`dimension a`, or `dimensions a and b`."""
-    return f"dimension{'s' if len(names) > 1 else ''} {listed(names)}"

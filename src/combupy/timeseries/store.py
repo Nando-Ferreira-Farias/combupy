@@ -43,12 +43,13 @@ from combupy.timeseries.definitions import (
     ValueDimension,
     ValueType,
     change_problems,
+    dimensions_named,
     entity_problem,
     entity_value,
     problems,
     text_value,
 )
-from combupy.timeseries.tables import data_table
+from combupy.timeseries.tables import data_table, named_entity
 
 
 def create_ticker(ticker: Ticker) -> Ticker:
@@ -375,9 +376,9 @@ class TickerStore:
         found = []
         if missing := [name for name in names if name not in values]:
             verb = "is" if len(missing) == 1 else "are"
-            found.append(f"the {_dimensions(missing)} {verb} missing")
+            found.append(f"the {dimensions_named(missing)} {verb} missing")
         if unknown := [str(name) for name in values if name not in names]:
-            found.append(f"{ticker.code} has no {_dimensions(unknown)}")
+            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
         entity = self.registry.tables.entity
         elements: list[sa.ColumnElement[str]] = []
         for dimension in ticker.dimensions:
@@ -543,6 +544,14 @@ class TickerStore:
                 found.append(f"{dimension.name}: {problem}")
         return found
 
+    def known_entities(self, values: Collection[int | str]) -> set[int | str]:
+        """The ids and keys among `values` that name an entity of the registry."""
+        entity = self.registry.tables.entity
+        found = self.connection.execute(
+            sa.select(entity.c.id, entity.c.key).where(named_entity(entity, values))
+        )
+        return {value for row in found for value in row} & set(values)
+
     def counts(self, code: str) -> TickerCounts:
         """How many series the ticker `code` has, and how many points they hold: what deleting
         it with the cascade deletes. Raises `LookupError` if there is no ticker `code`."""
@@ -644,16 +653,17 @@ class TickerStore:
             "ticker_id": ticker_id,
             "position": position,
             "name": dimension.name,
+            "kind": dimension.kind,
+            "entity_type_id": None,
         }
         if isinstance(dimension, EntityDimension):
             entity_type = self.registry.tables.entity_type
-            return row | {
-                "kind": "entity",
-                "entity_type_id": sa.select(entity_type.c.id)
+            row["entity_type_id"] = (
+                sa.select(entity_type.c.id)
                 .where(entity_type.c.code == dimension.entity_type_code)
-                .scalar_subquery(),
-            }
-        return row | {"kind": "value", "entity_type_id": None}
+                .scalar_subquery()
+            )
+        return row
 
 
 _TICKER_FIELDS = (
@@ -674,11 +684,6 @@ def _entity_named(
     """Whether a row of `entity` is the entity with the id `entity_id`, or else the key `key`, as
     `entity_value` gives them."""
     return entity.c.id == entity_id if entity_id is not None else entity.c.key == key
-
-
-def _dimensions(names: Sequence[str]) -> str:
-    """`the dimension a`, or `the dimensions a and b`, without `the`."""
-    return f"dimension {names[0]}" if len(names) == 1 else f"dimensions {listed(names)}"
 
 
 def _shown(value: object) -> str:

@@ -16,6 +16,7 @@ do, and `entity_problem` says why an entity can't be a value of an entity dimens
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
@@ -161,16 +162,14 @@ class Ticker:
 
     def normalized(self) -> Ticker:
         """The same ticker, with entity types as codes."""
-        return Ticker(
-            self.code,
-            self.name,
-            self.value_type,
-            self.time_axis_mode,
-            self.data_table,
-            [_normalized(dimension) for dimension in self.dimensions],
-            self.description,
-            self.unit,
+        return dataclasses.replace(
+            self, dimensions=[_normalized(dimension) for dimension in self.dimensions]
         )
+
+
+def dimensions_named(names: Sequence[str]) -> str:
+    """`dimension a`, or `dimensions a and b`."""
+    return f"dimension{'s' if len(names) > 1 else ''} {listed(names)}"
 
 
 def _normalized(dimension: Dimension) -> Dimension:

@@ -4,7 +4,7 @@ description: What combupy 0.2 adds - time series on TimescaleDB, with tickers, t
 
 # combupy 0.2 release notes
 
-*Under development.*
+*Released 2026-12-14.*
 
 combupy 0.2 adds time series to the registry: tickers whose dimensions can be the registry's
 entities, their points on TimescaleDB, and one query model, built in Python or written as JSON,

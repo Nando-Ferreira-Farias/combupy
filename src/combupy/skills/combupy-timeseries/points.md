@@ -32,6 +32,7 @@ write_points(
 
 - An entity dimension's value is an entity, its id or its **key**. It is checked once, when its
   **series** is first written: the entity exists, of the dimension's entity type or a subtype.
+  Later writes to that series aren't checked again.
 - A value dimension's value is text, never empty.
 - `ref_ts` and `issue_ts` are datetimes, dates or ISO strings. A naive one, or a plain date, is
   local to TIME_ZONE; one with a UTC offset keeps it.

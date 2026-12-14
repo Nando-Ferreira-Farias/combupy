@@ -228,6 +228,49 @@ def test_every_plant_that_is_no_site_is_listed() -> None:
     ]
 
 
+def test_an_entity_is_checked_when_its_series_is_registered_not_when_it_is_written_again() -> None:
+    """Solar park P becomes a site: its series of a ticker of solar parks stays writable, while a
+    new series of a site is refused."""
+    create_ticker(
+        Ticker(
+            "FSOLAR",
+            "Solar generation",
+            "float",
+            "single",
+            "solar",
+            [EntityDimension("park", SolarPark)],
+        )
+    )
+    write_points("FSOLAR", [{"park": "cl.solar_park.p", "ref_ts": at(1, 0), "value": 1.0}])
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[
+                Claim("cl.site.s", Site, "Site S"),
+                Claim("cl.site.t", Site, "Site T", start="2018-01-01"),
+                Claim("cl.solar_park.p", Site, "Solar park P, now a site"),
+                Claim("cl.machine.m1", Machine, "Site S machine 1"),
+            ],
+        )
+    )
+
+    write_points("FSOLAR", [{"park": "cl.solar_park.p", "ref_ts": at(1, 1), "value": 2.0}])
+    with pytest.raises(PointError) as refused:
+        write_points(
+            "FSOLAR",
+            [
+                {"park": "cl.solar_park.p", "ref_ts": at(1, 2), "value": 3.0},
+                {"park": "cl.site.s", "ref_ts": at(1, 2), "value": 3.0},
+            ],
+        )
+
+    assert refused.value.problems == ["park: cl.site.s is a site, not a solar_park"]
+    assert query("FSOLAR").filter(park="cl.solar_park.p").rows() == [
+        {"park": "cl.solar_park.p", "ref_ts": at(1, 0), "value": 1.0},
+        {"park": "cl.solar_park.p", "ref_ts": at(1, 1), "value": 2.0},
+    ]
+
+
 def diesel_of_site_s() -> list[dict[str, object]]:
     """Site S's diesel generation in the average scenario, read back."""
     return query("FPOWERGEN").filter(power_plant="cl.site.s", fuel="diesel", scenario="avg").rows()

@@ -6,9 +6,11 @@ transaction, it:
 
 1. reads each row into the staging table's values (`Staging.records`), and loads them into the
    staging table, a temporary table, through COPY;
-2. checks each entity dimension's values once, whether given as an entity, an id or a key: the
-   entity exists, and is of the dimension's entity type or a subtype;
-3. registers the series that don't exist yet;
+2. checks each entity dimension's values in the series that don't exist yet, once, whether given
+   as an entity, an id or a key: the entity exists, and is of the dimension's entity type or a
+   subtype. A series is checked when it is registered, so one whose entity later changes type
+   stays writable;
+3. registers those series;
 4. upserts the points into the ticker's data table: a point that exists takes the new value.
 
 Each issue of a `ref_ts` on a double-axis ticker is a point of its own. A value of None is stored
@@ -118,11 +120,23 @@ class PointWriter:
         return []
 
     def _entity_problems(self, staging: Staging) -> list[str]:
-        """Why entity dimensions' values are wrong, if they are."""
+        """Why entity dimensions' values in the series to register are wrong, if they are."""
+        tables = self.registry.timeseries_tables
+        series = tables.series
+        source, dimension_values = staging.series_values(self.registry.tables.entity)
+        registered = sa.exists().where(
+            series.c.ticker_id == tables.ticker_id(staging.ticker.code),
+            series.c.dimension_values == dimension_values,
+        )
         found = []
         for position, dimension in staging.entity_dimensions():
             ids, keys = staging.entity_columns(position)
-            given = sa.select(ids.label("id"), keys.label("key")).distinct()
+            given = (
+                sa.select(ids.label("id"), keys.label("key"))
+                .select_from(source)
+                .where(~registered)
+                .distinct()
+            )
             found.extend(self.store.entity_problems(dimension, given))
         return found
 

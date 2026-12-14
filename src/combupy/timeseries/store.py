@@ -41,9 +41,9 @@ from combupy.timeseries.definitions import (
     TimeAxisMode,
     ValueDimension,
     ValueType,
-    dimension_changes,
+    change_problems,
+    entity_problem,
     entity_value,
-    frozen_problems,
     problems,
     text_value,
 )
@@ -305,13 +305,11 @@ class TickerStore:
         changed = dataclasses.replace(stored, **given).normalized()
         found = problems(changed, self.registry.catalog)
         has_series = self._has_series(ticker)
-        if has_series:
-            found.extend(frozen_problems(stored, changed))
         if changed.code != ticker and self._find(changed.code) is not None:
             found.append(f"there is a ticker with the code {changed.code} already")
-        added, refused = dimension_changes(stored.dimensions, changed.dimensions)
+        added, refused = change_problems(stored, changed, defaults or {}, has_series=has_series)
         found.extend(refused)
-        values, wrong = self._default_values(added, defaults or {}, has_series)
+        values, wrong = self._default_values(added, defaults or {})
         found.extend(wrong)
         if not found and changed.storage != stored.storage:
             found.extend(self.data_tables.provide(changed.storage))
@@ -451,20 +449,16 @@ class TickerStore:
         return data_table(self.tables.schema, ticker.storage)
 
     def _default_values(
-        self, added: Sequence[Dimension], defaults: Mapping[str, object], has_series: bool
+        self, added: Sequence[Dimension], defaults: Mapping[str, object]
     ) -> tuple[dict[str, str], list[str]]:
         """The defaults of the `added` dimensions, by name, as `series.dimension_values` holds
-        them, and what is wrong with them. A default is checked like any value of its dimension,
-        and a ticker with series needs one for each added dimension."""
+        them, and what is wrong with them. A default is checked like any value of its dimension
+        (`change_problems` says which defaults a ticker with series needs)."""
         values: dict[str, str] = {}
         found: list[str] = []
         for dimension in added:
             name = dimension.name
             if name not in defaults:
-                if has_series:
-                    found.append(
-                        f"the ticker has series, so the new dimension {name} needs a default"
-                    )
                 continue
             if (
                 isinstance(dimension, EntityDimension)
@@ -564,14 +558,12 @@ class TickerStore:
         )
         found = []
         for row in rows:
-            if row.found is None:
-                entity_named = f"with the id {row.id}" if row.key is None else row.key
-                found.append(f"{dimension.name}: there is no entity {entity_named}")
+            if row.found is not None:
+                shown = row.found
             else:
-                found.append(
-                    f"{dimension.name}: {row.found} is a {row.code}, not a"
-                    f" {dimension.entity_type_code}"
-                )
+                shown = f"with the id {row.id}" if row.key is None else row.key
+            if problem := entity_problem(dimension, shown, row.code, self.registry.catalog):
+                found.append(f"{dimension.name}: {problem}")
         return found
 
     def counts(self, ticker: str) -> TickerCounts:

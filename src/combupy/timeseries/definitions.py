@@ -9,14 +9,15 @@ with codes.
 the point writer and the store take them.
 
 `problems` checks a definition against the entity catalog without the database: everything about
-a ticker except how it fits the tickers and data tables that already exist. `frozen_problems` and
-`dimension_changes` compare a ticker's definition with a change to it.
+a ticker except how it fits the tickers and data tables that already exist. `change_problems`
+compares a ticker's definition with a change to it, as `update_ticker` and the ticker plan both
+do, and `entity_problem` says why an entity can't be a value of an entity dimension.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, Literal
 
@@ -271,6 +272,39 @@ def frozen_problems(stored: Ticker, changed: Ticker) -> list[str]:
                 f"the ticker has series, so its {label} can't change from {before} to {after}"
             )
     return found
+
+
+def change_problems(
+    stored: Ticker, changed: Ticker, defaults: Collection[str], *, has_series: bool
+) -> tuple[list[Dimension], list[str]]:
+    """The dimensions that `changed` appends to `stored`, and why the change from `stored` to
+    `changed` (both `Ticker.normalized`) is refused, if it is, whatever the database holds: a
+    frozen field of a ticker with series; a dimension removed, renamed, reordered or changed; a
+    dimension appended to a ticker with series that `defaults`, the names of the dimensions given
+    a default, leaves out."""
+    found = frozen_problems(stored, changed) if has_series else []
+    added, refused = dimension_changes(stored.dimensions, changed.dimensions)
+    found += refused
+    if has_series:
+        found += [
+            f"the ticker has series, so the new dimension {dimension.name} needs a default"
+            for dimension in added
+            if dimension.name not in defaults
+        ]
+    return added, found
+
+
+def entity_problem(
+    dimension: EntityDimension, entity: str, entity_type: str | None, catalog: Catalog
+) -> str | None:
+    """Why `entity` (a key, or `with the id <id>`) can't be a value of `dimension`, if it can't:
+    there is no such entity (`entity_type` is None), or its entity type, `entity_type`, is neither
+    the dimension's nor a subtype of it."""
+    if entity_type is None:
+        return f"there is no entity {entity}"
+    if entity_type not in catalog.subtypes(dimension.entity_type_code):
+        return f"{entity} is a {entity_type}, not a {dimension.entity_type_code}"
+    return None
 
 
 def dimension_changes(

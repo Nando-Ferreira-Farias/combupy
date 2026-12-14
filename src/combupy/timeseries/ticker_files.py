@@ -46,6 +46,7 @@ from combupy.timeseries.definitions import (
     code_problem,
     data_table_problem,
     dimension_name_problem,
+    entity_problem,
     time_axis_mode_problem,
     value_type_problem,
 )
@@ -262,13 +263,15 @@ def validate_ticker_files(
     wrong, unclaimed = [], []
     for default in reading.entity_defaults:
         entity = entities.get(default.key)
-        expected = default.dimension.entity_type_code
         if entity is None:
-            message = (
-                f"{default.key}: no dataset folder claims it, so another dataset must claim it"
+            unclaimed.append(
+                Problem(
+                    default.file,
+                    default.line,
+                    "default",
+                    f"{default.key}: no dataset folder claims it, so another dataset must claim it",
+                )
             )
-            unclaimed.append(Problem(default.file, default.line, "default", message))
-        elif entity.type not in catalog.subtypes(expected):
-            message = f"{default.key} is a {entity.type}, not a {expected}"
-            wrong.append(Problem(default.file, default.line, "default", message))
+        elif problem := entity_problem(default.dimension, default.key, entity.type, catalog):
+            wrong.append(Problem(default.file, default.line, "default", problem))
     return TickerFilesValidation(reading, tuple(wrong), tuple(unclaimed))

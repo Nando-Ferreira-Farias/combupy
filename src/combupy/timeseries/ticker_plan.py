@@ -40,8 +40,8 @@ from combupy.timeseries.definitions import (
     PointKind,
     Ticker,
     TickerError,
-    dimension_changes,
-    frozen_problems,
+    change_problems,
+    entity_problem,
 )
 from combupy.timeseries.store import TickerCounts, TickerStore
 from combupy.timeseries.ticker_files import DesiredTickers
@@ -261,24 +261,18 @@ def _changes(
         for name in FIELDS
         if getattr(stored, name) != getattr(desired, name)
     }
-    added, refused = dimension_changes(stored.dimensions, desired.dimensions)
     frozen = any(name in FROZEN_FIELDS for name in changes)
-    has_series = (frozen or bool(added)) and store.has_series(stored.code)
-    found = []
-    if has_series:
-        found += frozen_problems(stored, desired)
-    elif stored.storage != desired.storage:
+    has_series = (frozen or stored.dimensions != desired.dimensions) and store.has_series(
+        stored.code
+    )
+    added, found = change_problems(stored, desired, defaults, has_series=has_series)
+    if not has_series and stored.storage != desired.storage:
         found += tables.take(desired)
-    found += refused
     entries: list[TickerPlanEntry] = [UpdateTicker(stored.code, changes)] if changes else []
     for dimension in added:
         default = defaults.get(dimension.name)
         entries.append(AddDimension(stored.code, dimension, default))
-        if default is None and has_series:
-            found.append(
-                f"the ticker has series, so the new dimension {dimension.name} needs a default"
-            )
-        elif default is not None and isinstance(dimension, EntityDimension):
+        if default is not None and isinstance(dimension, EntityDimension):
             found += _entity_problems(store.registry, dimension, default, entities)
     return entries, found
 
@@ -292,12 +286,9 @@ def _entity_problems(
     """Why the entity `key` can't be a value of `dimension`, as the point writer says it, given
     the registry's `entities` by key."""
     entity = entities.get(key)
-    expected = dimension.entity_type_code
-    if entity is None:
-        return [f"{dimension.name}: there is no entity {key}"]
-    if entity.type not in registry.catalog.subtypes(expected):
-        return [f"{dimension.name}: {key} is a {entity.type}, not a {expected}"]
-    return []
+    entity_type = None if entity is None else entity.type
+    problem = entity_problem(dimension, key, entity_type, registry.catalog)
+    return [] if problem is None else [f"{dimension.name}: {problem}"]
 
 
 class _DataTables:

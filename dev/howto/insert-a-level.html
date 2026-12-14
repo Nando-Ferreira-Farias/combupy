@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=130a53a1"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'howto/insert-a-level';</script>
@@ -52,12 +52,12 @@
     <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/dev/howto/insert-a-level.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Reference" href="../reference/index.html" />
+    <link rel="next" title="How to load forecasts" href="load-forecasts.html" />
     <link rel="prev" title="How to split an entity type into subtypes" href="split-an-entity-type.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0.dev0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -353,6 +353,10 @@
 <li class="toctree-l1"><a class="reference internal" href="correct-a-source.html">How to correct a source with a curated dataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="split-an-entity-type.html">How to split an entity type into subtypes</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">How to insert a level in a hierarchy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="load-forecasts.html">How to load forecasts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="record-revisions.html">How to record revisions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="add-a-dimension.html">How to add a dimension to a ticker</a></li>
+<li class="toctree-l1"><a class="reference internal" href="share-a-data-table.html">How to share a data table between tickers</a></li>
 </ul>
 </div>
 </nav></div>
@@ -539,6 +543,7 @@ cl.plant.chillan_solar	cl.commune.chillan	2016-04-01
 ones, in one transaction:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>combupy<span class="w"> </span>validate
 <span class="go">data/cl.curated: 22 facts, 0 errors, 0 warnings</span>
+<span class="go">data: 1 ticker, 0 errors, 0 warnings</span>
 <span class="gp">$ </span>combupy<span class="w"> </span>apply<span class="w"> </span>--execute
 <span class="go">cl.curated: 9 inserts, 3 deletes</span>
 <span class="go">  claims:</span>
@@ -556,6 +561,7 @@ ones, in one transaction:</p>
 <span class="go">    + cl.commune.chillan  geo_admin: under cl.province.nuble  [-∞, 2018-09-06)</span>
 <span class="go">    + cl.commune.chillan  geo_admin: under cl.province.diguillin  [2018-09-06, ∞)</span>
 <span class="go">  creates cl.province.biobio, cl.province.diguillin, cl.province.nuble</span>
+<span class="go">tickers: nothing to change</span>
 
 <span class="go">The plan is carried out.</span>
 </pre></div>
@@ -602,11 +608,11 @@ ask for ancestors by their type, never by their depth.</p>
       </div>
     </a>
     <a class="right-next"
-       href="../reference/index.html"
+       href="load-forecasts.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Reference</p>
+        <p class="prev-next-title">How to load forecasts</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

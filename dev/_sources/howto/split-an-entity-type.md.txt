@@ -141,6 +141,7 @@ Check the folder, then apply it:
 ```console
 $ combupy validate
 data/cl.curated: 17 facts, 0 errors, 0 warnings
+data: 1 ticker, 0 errors, 0 warnings
 $ combupy apply --execute
 cl.curated: 3 inserts, 2 deletes
   claims:
@@ -150,6 +151,7 @@ cl.curated: 3 inserts, 2 deletes
     + cl.plant.chillan_solar  Chillán Solar (solar_plant)  [2016-04-01, ∞)
   attributes:
     + cl.plant.chillan_solar  solar_plant: tracking=true  [2021-01-01, ∞)
+tickers: nothing to change
 
 The plan is carried out.
 ```

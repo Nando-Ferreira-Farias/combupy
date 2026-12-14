@@ -1,5 +1,5 @@
 ---
-description: Explanations of combupy's concepts in depth - the registry, reading it, datasets and sync, the TSV data contract, and settings.
+description: Explanations of combupy's concepts in depth - the registry, reading it, datasets and sync, the TSV data contract, time series and their queries, and settings.
 ---
 
 # Topic guides
@@ -13,5 +13,7 @@ registry
 reads
 sync
 data-contract
+timeseries
+queries
 settings
 ```

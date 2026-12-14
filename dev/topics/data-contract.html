@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=130a53a1"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'topics/data-contract';</script>
@@ -52,12 +52,12 @@
     <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/dev/topics/data-contract.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Settings" href="settings.html" />
+    <link rel="next" title="Time series" href="timeseries.html" />
     <link rel="prev" title="Datasets and sync" href="sync.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0.dev0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -354,6 +354,8 @@
 <li class="toctree-l1"><a class="reference internal" href="reads.html">Reading the registry</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sync.html">Datasets and sync</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">The TSV data contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
 </ul>
 </div>
@@ -462,7 +464,9 @@ files hold keys, never ids, so they are readable and stable.</p>
 name without <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>, dots included: <code class="docutils literal notranslate"><span class="pre">alias/cl.cut.tsv</span></code> holds the scheme <code class="docutils literal notranslate"><span class="pre">cl.cut</span></code>. A folder may leave
 out any file but <code class="docutils literal notranslate"><span class="pre">_dataset.tsv</span></code>, and anything else in it is a problem, except hidden files.</p>
 <p>The dataset folders of a project live in its data folder, <code class="docutils literal notranslate"><span class="pre">data/</span></code> by default (the <code class="docutils literal notranslate"><span class="pre">DATA_DIR</span></code>
-setting), at any depth: every folder holding a <code class="docutils literal notranslate"><span class="pre">_dataset.tsv</span></code> is one.</p>
+setting), at any depth: every folder holding a <code class="docutils literal notranslate"><span class="pre">_dataset.tsv</span></code> is one. At the root of the data
+folder, beside them, the <strong>ticker files</strong>, <code class="docutils literal notranslate"><span class="pre">tickers.tsv</span></code> and <code class="docutils literal notranslate"><span class="pre">ticker_dimensions.tsv</span></code>, declare the
+project’s tickers, in the same TSV format: the <a class="reference internal" href="../reference/ticker-files.html"><span class="doc">ticker files reference</span></a> describes them.</p>
 </section>
 <section id="dataset-tsv">
 <h2><code class="docutils literal notranslate"><span class="pre">_dataset.tsv</span></code><a class="headerlink" href="#dataset-tsv" title="Link to this heading">#</a></h2>
@@ -578,6 +582,8 @@ error, but a warning: nothing else about it can be checked offline.</p>
 data/cen.plants: 3 facts, 0 errors, 1 warning
 </pre></div>
 </div>
+<p>With no folder, it checks the ticker files too, if the data folder holds them, and prints a line
+for them: <code class="docutils literal notranslate"><span class="pre">data:</span> <span class="pre">1</span> <span class="pre">ticker,</span> <span class="pre">0</span> <span class="pre">errors,</span> <span class="pre">0</span> <span class="pre">warnings</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">validate</span></code> exits with 1 if any folder has an error; warnings alone exit with 0. Because it checks
 each folder on its own, it is stricter than a sync, which checks the whole registry: a fact outside
 the lifetime that its own folder claims for an entity is an error, even where another dataset’s
@@ -587,7 +593,9 @@ claim makes the lifetime longer.</p>
 <h2>Applying folders<a class="headerlink" href="#applying-folders" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span> <span class="pre">[FOLDER...]</span></code> shows the plan that makes the registry match the folders, and changes
 nothing; <code class="docutils literal notranslate"><span class="pre">--execute</span></code> carries it out. With no folder, it applies every dataset folder in the data
-folder, which brings the registry in line with all the curated data.</p>
+folder, which brings the registry in line with all the curated data, and the ticker files, if the
+data folder holds them: their ticker plan follows the datasets’ plans, and is carried out in the
+same transaction.</p>
 <p>It first reads every folder, and refuses them all, with every problem listed, if any folder has a
 problem or two folders are the same dataset. Then it syncs the folders’ desired states as one write
 (see <a class="reference internal" href="sync.html"><span class="doc">Datasets and sync</span></a>): the rules check the registry as all the folders leave it, so folders may
@@ -642,11 +650,11 @@ or raises <code class="docutils literal notranslate"><span class="pre">DataContr
       </div>
     </a>
     <a class="right-next"
-       href="settings.html"
+       href="timeseries.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Settings</p>
+        <p class="prev-next-title">Time series</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

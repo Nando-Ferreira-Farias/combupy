@@ -1,8 +1,14 @@
-"""The time-series catalog: the tickers, with their dimensions, as the database holds them.
+"""The time-series catalog: the tickers, with their dimensions, and their series, as the
+database holds them.
 
-`create_ticker`, `get_ticker`, `tickers` and `update_ticker` each run in a transaction of their
-own. `TickerCatalog` does the same on a connection that the caller's transaction owns, so that
-one transaction can change several tickers, or change tickers and write points.
+`create_ticker`, `get_ticker`, `tickers`, `update_ticker`, `add_dimension`, `delete_ticker`,
+`delete_series` and `delete_points` each run in a transaction of their own. `TickerCatalog` does
+the same on a connection that the caller's transaction owns, so that one transaction can change
+several tickers, or change tickers and write points.
+
+Once a ticker has series, its code, value type, time axis mode and data table are frozen, and its
+dimensions can only be appended, with a default that every series takes. Data tables have no
+foreign key to `series`, so whatever deletes series here deletes their points too.
 
 Ticker changes serialize on a lock per ticker (`TickerCatalog.lock`), taken by code, so that a
 ticker can be locked before it exists. A transaction that changes several tickers locks them in
@@ -13,22 +19,33 @@ from __future__ import annotations
 
 import dataclasses
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Any, cast
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 from combupy.conf import SettingsError
+from combupy.models import EntityType
+from combupy.periods import InstantLike, instant
 from combupy.registry import Registry, current
+from combupy.text import listed
 from combupy.timeseries.data_tables import DataTables
 from combupy.timeseries.definitions import (
     Dimension,
     EntityDimension,
     Ticker,
     TickerError,
+    TimeAxisMode,
     ValueDimension,
+    ValueType,
+    dimension_changes,
+    frozen_problems,
     problems,
 )
+from combupy.timeseries.tables import data_table
 
 
 def create_ticker(ticker: Ticker) -> Ticker:
@@ -55,14 +72,99 @@ def tickers() -> list[Ticker]:
 
 
 def update_ticker(
-    code: str, *, name: str | None = None, description: str | None = None, unit: str | None = None
+    ticker: str,
+    *,
+    code: str | None = None,
+    name: str | None = None,
+    description: str | None = None,
+    unit: str | None = None,
+    value_type: ValueType | None = None,
+    time_axis_mode: TimeAxisMode | None = None,
+    data_table: str | None = None,
+    dimensions: Sequence[Dimension] | None = None,
+    defaults: Mapping[str, object] | None = None,
 ) -> Ticker:
-    """Change the labels of the ticker `code` that are given, and return its new definition.
+    """Change the fields of the ticker `ticker` that are given, and return its new definition.
 
-    Raises `LookupError` if there is no ticker `code`, and `TickerError` if a label is wrong.
+    The labels (name, description and unit) may change at any time. The code, value type, time
+    axis mode and data table are frozen once the ticker has series. Before that, a new data table
+    is created as the first ticker that names it creates it, and a data table that exists must
+    hold the ticker's kind of point.
+
+    `dimensions` may only append dimensions to the ticker's. Every existing series takes the
+    default that `defaults` gives an appended dimension, by its name, which a ticker with series
+    needs: see `add_dimension`.
+
+    Raises `LookupError` if there is no ticker `ticker`, and `TickerError` with every problem,
+    changing nothing, if a change is wrong or refused.
     """
     with transaction() as catalog:
-        return catalog.update(code, name=name, description=description, unit=unit)
+        return catalog.update(
+            ticker,
+            code=code,
+            name=name,
+            description=description,
+            unit=unit,
+            value_type=value_type,
+            time_axis_mode=time_axis_mode,
+            data_table=data_table,
+            dimensions=dimensions,
+            defaults=defaults,
+        )
+
+
+def add_dimension(ticker: str, dimension: Dimension, *, default: object = None) -> Ticker:
+    """Append `dimension` to the ticker `ticker`'s dimensions, and return its new definition.
+
+    Every existing series of the ticker takes `default` as its value of the dimension, so a ticker
+    with series needs one. An entity dimension's default may be an entity, an id or a key, and
+    must be an entity of the dimension's entity type or a subtype. Queries of the ticker must then
+    state an operation for the dimension too.
+
+    Raises `LookupError` if there is no ticker `ticker`, and `TickerError` with every problem,
+    changing nothing, if the dimension or its default is wrong.
+    """
+    with transaction() as catalog:
+        return catalog.add_dimension(ticker, dimension, default=default)
+
+
+def delete_ticker(ticker: str, *, cascade: bool = False) -> None:
+    """Delete the ticker `ticker`. Its data table stays.
+
+    A ticker with series is deleted only with `cascade`, which deletes its series and their
+    points too. Raises `LookupError` if there is no ticker `ticker`, and `TickerError` if it has
+    series and `cascade` is false.
+    """
+    with transaction() as catalog:
+        catalog.delete(ticker, cascade=cascade)
+
+
+def delete_series(ticker: str, series: Mapping[str, object]) -> None:
+    """Delete the series of the ticker `ticker` that `series` names, with its points.
+
+    `series` gives the series' value of each of the ticker's dimensions, by name. An entity
+    dimension's value may be an entity, an id or a key. Raises `LookupError` if there is no
+    ticker `ticker` or no such series, and `SeriesError` if `series` names it wrongly.
+    """
+    with transaction() as catalog:
+        catalog.delete_series(ticker, series)
+
+
+def delete_points(
+    ticker: str,
+    series: Mapping[str, object],
+    from_: InstantLike | None = None,
+    until: InstantLike | None = None,
+) -> None:
+    """Delete the points of the series of the ticker `ticker` that `series` names whose `ref_ts`
+    is from `from_` (included) until `until` (excluded). None leaves that side open. Plain dates
+    and naive timestamps are local to TIME_ZONE. The series stays, even with no points left.
+
+    `series` names the series as in `delete_series`, which raises the same errors. Raises
+    `combupy.periods.PeriodError` if `from_` or `until` isn't an instant.
+    """
+    with transaction() as catalog:
+        catalog.delete_points(ticker, series, from_, until)
 
 
 @contextmanager
@@ -76,6 +178,25 @@ def transaction() -> Iterator[TickerCatalog]:
         raise SettingsError("time series are off: turn TIMESERIES on, then run migrate")
     with registry.engine.begin() as connection:
         yield TickerCatalog(connection, registry)
+
+
+class SeriesError(ValueError):
+    """A series is named wrongly. `problems` lists every reason."""
+
+    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
+        self.ticker = ticker
+        self.problems = list(problems)
+        super().__init__(
+            f"the series of {ticker} is refused:" + "".join(f"\n  {p}" for p in problems)
+        )
+
+
+@dataclass(frozen=True)
+class TickerCounts:
+    """How many series a ticker has, and how many points they hold."""
+
+    series: int
+    points: int
 
 
 class TickerCatalog:
@@ -149,30 +270,313 @@ class TickerCatalog:
 
     def update(
         self,
-        code: str,
+        ticker: str,
         *,
+        code: str | None = None,
         name: str | None = None,
         description: str | None = None,
         unit: str | None = None,
+        value_type: ValueType | None = None,
+        time_axis_mode: TimeAxisMode | None = None,
+        data_table: str | None = None,
+        dimensions: Sequence[Dimension] | None = None,
+        defaults: Mapping[str, object] | None = None,
     ) -> Ticker:
-        """See `update_ticker`."""
-        self.lock(code)
-        ticker = self.get(code)
-        updated = dataclasses.replace(
+        """See `update_ticker`. A new code is locked too, in the order of the codes."""
+        for locked in sorted({ticker, code or ticker}):
+            self.lock(locked)
+        stored = self.get(ticker)
+        fields = {
+            "code": code,
+            "name": name,
+            "description": description,
+            "unit": unit,
+            "value_type": value_type,
+            "time_axis_mode": time_axis_mode,
+            "data_table": data_table,
+        }
+        given: dict[str, Any] = {
+            field: value for field, value in fields.items() if value is not None
+        }
+        if dimensions is not None:
+            given["dimensions"] = dimensions
+        changed = dataclasses.replace(stored, **given).normalized()
+        found = problems(changed, self.registry.catalog)
+        has_series = self._has_series(ticker)
+        if has_series:
+            found.extend(frozen_problems(stored, changed))
+        if changed.code != ticker and self._find(changed.code) is not None:
+            found.append(f"there is a ticker with the code {changed.code} already")
+        added, refused = dimension_changes(stored.dimensions, changed.dimensions)
+        found.extend(refused)
+        values, wrong = self._default_values(added, defaults or {}, has_series)
+        found.extend(wrong)
+        if not found and _point_kind(changed) != _point_kind(stored):
+            found.extend(self.data_tables.provide(changed))
+        if found:
+            raise TickerError(ticker, found)
+        t = self.tables
+        ticker_id = self.connection.execute(
+            sa.update(t.ticker)
+            .where(t.ticker.c.code == ticker)
+            .values({field: getattr(changed, field) for field in fields})
+            .returning(t.ticker.c.id)
+        ).scalar_one()
+        if added:
+            first = len(stored.dimensions) + 1
+            self.connection.execute(
+                sa.insert(t.ticker_dimension).values(
+                    [
+                        self._dimension_row(ticker_id, position, dimension)
+                        for position, dimension in enumerate(added, start=first)
+                    ]
+                )
+            )
+            if has_series:
+                self._extend_series(ticker_id, first, added, values)
+        return changed
+
+    def add_dimension(self, ticker: str, dimension: Dimension, *, default: object = None) -> Ticker:
+        """See `add_dimension`."""
+        self.lock(ticker)
+        stored = self.get(ticker)
+        return self.update(
             ticker,
-            name=ticker.name if name is None else name,
-            description=ticker.description if description is None else description,
-            unit=ticker.unit if unit is None else unit,
+            dimensions=[*stored.dimensions, dimension],
+            defaults={} if default is None else {dimension.name: default},
         )
-        if found := problems(updated, self.registry.catalog):
-            raise TickerError(code, found)
+
+    def delete(self, ticker: str, *, cascade: bool = False) -> None:
+        """See `delete_ticker`."""
+        self.lock(ticker)
+        definition = self.get(ticker)
+        if self._has_series(ticker) and not cascade:
+            raise TickerError(
+                ticker,
+                [
+                    "the ticker has series: delete it with cascade=True to delete them and"
+                    " their points too"
+                ],
+            )
+        series = self.tables.series
+        self._delete_series(definition, series.c.ticker_id == self._id(ticker))
         t = self.tables.ticker
-        self.connection.execute(
-            sa.update(t)
-            .where(t.c.code == code)
-            .values(name=updated.name, description=updated.description, unit=updated.unit)
+        self.connection.execute(sa.delete(t).where(t.c.code == ticker))
+
+    def delete_series(self, ticker: str, series: Mapping[str, object]) -> None:
+        """See `delete_series`."""
+        self.lock(ticker)
+        definition = self.get(ticker)
+        self._delete_series(
+            definition, self.tables.series.c.id == self._series_id(definition, series)
         )
-        return updated
+
+    def delete_points(
+        self,
+        ticker: str,
+        series: Mapping[str, object],
+        from_: InstantLike | None = None,
+        until: InstantLike | None = None,
+    ) -> None:
+        """See `delete_points`."""
+        self.lock(ticker)
+        definition = self.get(ticker)
+        series_id = self._series_id(definition, series)
+        data = self._data_table(definition)
+        time_zone = self.registry.settings.TIME_ZONE
+        selected = [data.c.series_id == series_id]
+        if from_ is not None:
+            selected.append(data.c.ref_ts >= instant(from_, time_zone))
+        if until is not None:
+            selected.append(data.c.ref_ts < instant(until, time_zone))
+        self.connection.execute(sa.delete(data).where(*selected))
+
+    def _series_id(self, ticker: Ticker, values: Mapping[str, object]) -> int:
+        """The id of the series of `ticker` that `values` names, by dimension name. Raises
+        `SeriesError` if it names one wrongly, and `LookupError` if there is none."""
+        # The point writer's checks of a dimension's value. Its module imports this one.
+        from combupy.timeseries.points import _text, entity_value
+
+        names = [dimension.name for dimension in ticker.dimensions]
+        found = []
+        if missing := [name for name in names if name not in values]:
+            verb = "is" if len(missing) == 1 else "are"
+            found.append(f"the {_dimensions(missing)} {verb} missing")
+        if unknown := [str(name) for name in values if name not in names]:
+            found.append(f"{ticker.code} has no {_dimensions(unknown)}")
+        entity = self.registry.tables.entity
+        elements: list[sa.ColumnElement[str]] = []
+        for dimension in ticker.dimensions:
+            if dimension.name not in values:
+                continue
+            value = values[dimension.name]
+            try:
+                if isinstance(dimension, EntityDimension):
+                    named = _entity_named(entity, *entity_value(value))
+                    elements.append(
+                        sa.select(sa.cast(entity.c.id, sa.Text)).where(named).scalar_subquery()
+                    )
+                else:
+                    elements.append(sa.literal(_text(value)[0], sa.Text))
+            except ValueError as error:
+                found.append(f"{dimension.name}: {error}")
+        if found:
+            raise SeriesError(ticker.code, found)
+        series = self.tables.series
+        series_id = self.connection.execute(
+            sa.select(series.c.id).where(
+                series.c.ticker_id == self._id(ticker.code),
+                series.c.dimension_values
+                == sa.cast(postgresql.array(elements), postgresql.ARRAY(sa.Text)),
+            )
+        ).scalar_one_or_none()
+        if series_id is None:
+            given = [f"{name} {_shown(values[name])}" for name in names]
+            raise LookupError(
+                f"there is no series of {ticker.code}" + (f" with {listed(given)}" if given else "")
+            )
+        return int(series_id)
+
+    def _delete_series(self, ticker: Ticker, selected: sa.ColumnElement[bool]) -> None:
+        """Delete the series of `ticker` that meet `selected`, and their points.
+
+        Data tables have no foreign key to `series`, so the points go first, by hand."""
+        series = self.tables.series
+        ids = sa.select(series.c.id).where(selected)
+        data = self._data_table(ticker)
+        self.connection.execute(sa.delete(data).where(data.c.series_id.in_(ids)))
+        self.connection.execute(sa.delete(series).where(selected))
+
+    def _data_table(self, ticker: Ticker) -> sa.Table:
+        """The data table of `ticker`'s points."""
+        return data_table(
+            self.tables.schema, ticker.data_table, ticker.value_type, ticker.time_axis_mode
+        )
+
+    def _default_values(
+        self, added: Sequence[Dimension], defaults: Mapping[str, object], has_series: bool
+    ) -> tuple[dict[str, str], list[str]]:
+        """The defaults of the `added` dimensions, by name, as `series.dimension_values` holds
+        them, and what is wrong with them. A default is checked like any value of its dimension,
+        and a ticker with series needs one for each added dimension."""
+        # The point writer's checks of a dimension's value. Its module imports this one.
+        from combupy.timeseries.points import _text, entity_problems, entity_value
+
+        values: dict[str, str] = {}
+        found: list[str] = []
+        for dimension in added:
+            name = dimension.name
+            if name not in defaults:
+                if has_series:
+                    found.append(
+                        f"the ticker has series, so the new dimension {name} needs a default"
+                    )
+                continue
+            if (
+                isinstance(dimension, EntityDimension)
+                and dimension.entity_type_code not in self.registry.catalog.entity_types
+            ):
+                continue  # The definition's problems say so.
+            try:
+                if isinstance(dimension, EntityDimension):
+                    entity_id, key = entity_value(defaults[name])
+                else:
+                    (values[name],) = _text(defaults[name])
+                    continue
+            except ValueError as error:
+                found.append(f"{name}: {error}")
+                continue
+            given = sa.select(
+                sa.literal(entity_id, sa.BigInteger).label("id"),
+                sa.literal(key, sa.Text).label("key"),
+            )
+            wrong = entity_problems(
+                self.connection, self.registry, dimension, cast("sa.Select[Any]", given)
+            )
+            if wrong:
+                found.extend(wrong)
+                continue
+            entity = self.registry.tables.entity
+            values[name] = str(
+                self.connection.execute(
+                    sa.select(entity.c.id).where(_entity_named(entity, entity_id, key))
+                ).scalar_one()
+            )
+        names = {dimension.name for dimension in added}
+        if unknown := [name for name in defaults if name not in names]:
+            found.append(
+                f"{listed(unknown)} name no new dimension, so they take no default"
+                if len(unknown) > 1
+                else f"{unknown[0]} names no new dimension, so it takes no default"
+            )
+        return values, found
+
+    def _extend_series(
+        self,
+        ticker_id: int,
+        first: int,
+        added: Sequence[Dimension],
+        values: Mapping[str, str],
+    ) -> None:
+        """Give every series of the ticker `ticker_id` the default of each of the `added`
+        dimensions, the first of which is at the position `first`."""
+        series = self.tables.series
+        defaults = sa.cast(
+            postgresql.array([values[dimension.name] for dimension in added]),
+            postgresql.ARRAY(sa.Text),
+        )
+        self.connection.execute(
+            sa.update(series)
+            .where(series.c.ticker_id == ticker_id)
+            .values(dimension_values=series.c.dimension_values.op("||")(defaults))
+        )
+        for position, dimension in enumerate(added, start=first):
+            if isinstance(dimension, EntityDimension):
+                self.connection.execute(
+                    sa.insert(self.tables.series_entity).from_select(
+                        ["series_id", "position", "entity_id"],
+                        sa.select(
+                            series.c.id,
+                            sa.literal(position, sa.SmallInteger),
+                            sa.literal(int(values[dimension.name]), sa.BigInteger),
+                        ).where(series.c.ticker_id == ticker_id),
+                    )
+                )
+
+    def counts(self, ticker: str) -> TickerCounts:
+        """How many series the ticker `ticker` has, and how many points they hold: what
+        deleting it with the cascade deletes. Raises `LookupError` if there is no ticker
+        `ticker`."""
+        definition = self.get(ticker)
+        series = self.tables.series
+        data = self._data_table(definition)
+        counted = self.connection.execute(
+            sa.select(
+                sa.select(sa.func.count())
+                .select_from(series)
+                .where(series.c.ticker_id == self._id(ticker))
+                .scalar_subquery(),
+                sa.select(sa.func.count())
+                .select_from(data.join(series, data.c.series_id == series.c.id))
+                .where(series.c.ticker_id == self._id(ticker))
+                .scalar_subquery(),
+            )
+        ).one()
+        return TickerCounts(series=counted[0], points=counted[1])
+
+    def _has_series(self, code: str) -> bool:
+        """Whether the ticker `code` has series."""
+        series = self.tables.series
+        return bool(
+            self.connection.execute(
+                sa.select(sa.exists().where(series.c.ticker_id == self._id(code)))
+            ).scalar_one()
+        )
+
+    def _id(self, code: str) -> sa.ScalarSelect[int]:
+        """The id of the ticker `code`, as a subquery."""
+        t = self.tables.ticker
+        return sa.select(t.c.id).where(t.c.code == code).scalar_subquery()
 
     def _find(self, code: str) -> Ticker | None:
         return next(iter(self._read(code)), None)
@@ -232,3 +636,26 @@ class TickerCatalog:
                 .scalar_subquery(),
             }
         return row | {"kind": "value", "entity_type_id": None}
+
+
+def _point_kind(ticker: Ticker) -> tuple[str, str, str]:
+    """Where `ticker`'s points are stored, and what they are."""
+    return ticker.data_table, ticker.value_type, ticker.time_axis_mode
+
+
+def _entity_named(
+    entity: sa.Table, entity_id: int | None, key: str | None
+) -> sa.ColumnElement[bool]:
+    """Whether a row of `entity` is the entity with the id `entity_id`, or else the key `key`, as
+    `points.entity_value` gives them."""
+    return entity.c.id == entity_id if entity_id is not None else entity.c.key == key
+
+
+def _dimensions(names: Sequence[str]) -> str:
+    """`the dimension a`, or `the dimensions a and b`, without `the`."""
+    return f"dimension {names[0]}" if len(names) == 1 else f"dimensions {listed(names)}"
+
+
+def _shown(value: object) -> str:
+    """A dimension's value, as a message shows it: an entity by its key."""
+    return value.key if isinstance(value, EntityType) else str(value)

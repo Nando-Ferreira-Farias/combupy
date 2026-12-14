@@ -27,9 +27,16 @@
     read_points(Query.model_validate_json(text))  # the same query, as JSON
     query("FPOWERGEN").filter(...).read().to_pandas()  # or .to_polars()
 
+    add_dimension("FPOWERGEN", ValueDimension("source"), default="cen")  # every series takes cen
+    series = {"power_plant": "cl.site.s", "fuel": "diesel", "source": "cen"}
+    delete_points("FPOWERGEN", series, "2026-01-01", "2026-01-02")  # its points over a range
+    delete_series("FPOWERGEN", series)            # a series, with its points
+    delete_ticker("FPOWERGEN", cascade=True)      # a ticker, with its series and points
+
 Tickers are data (ADR-0004): they are created at runtime, and the first ticker that names a data
 table creates it, as a hypertable in TIMESERIES_SCHEMA. They need TIMESERIES on, and `migrate`
-run since.
+run since. Once a ticker has series, its code, value type, time axis mode and data table are
+frozen, and its dimensions can only be appended.
 
 The modules: `definitions` (what a ticker is, checked without the database), `catalog` (the
 tickers as the database holds them, and their locks), `data_tables` (creating and inspecting data
@@ -39,7 +46,17 @@ model), `builder` (the Python builder of queries), `compiler` (queries as SQL), 
 """
 
 from combupy.timeseries.builder import QueryBuilder, query
-from combupy.timeseries.catalog import create_ticker, get_ticker, tickers, update_ticker
+from combupy.timeseries.catalog import (
+    SeriesError,
+    add_dimension,
+    create_ticker,
+    delete_points,
+    delete_series,
+    delete_ticker,
+    get_ticker,
+    tickers,
+    update_ticker,
+)
 from combupy.timeseries.definitions import (
     TIME_AXIS_MODES,
     VALUE_TYPES,
@@ -89,13 +106,18 @@ __all__ = [
     "QueryResult",
     "Reduce",
     "Resample",
+    "SeriesError",
     "Ticker",
     "TickerError",
     "TimeAxisMode",
     "ValueDimension",
     "ValueType",
     "Values",
+    "add_dimension",
     "create_ticker",
+    "delete_points",
+    "delete_series",
+    "delete_ticker",
     "get_ticker",
     "query",
     "read_points",

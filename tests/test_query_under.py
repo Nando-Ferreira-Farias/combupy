@@ -157,23 +157,43 @@ def test_selecting_entities_under_an_entity_on_a_value_dimension_is_refused() ->
     ]
 
 
-def test_selecting_entities_under_an_unknown_entity_or_in_an_unknown_hierarchy_is_refused() -> None:
+def test_selecting_entities_under_an_unknown_entity_is_refused() -> None:
     by_fuel = query("FPOWERGEN").reduce("sum", "power_plant").keep("fuel", "scenario")
 
     with pytest.raises(QueryError) as refused:
-        by_fuel.under("power_plant", "cl.region.atlantis", "geo_admn").rows()
+        by_fuel.under("power_plant", "cl.region.atlantis", GeoAdmin).rows()
     with pytest.raises(QueryError) as refused_too:
         by_fuel.under("power_plant", -1, GeoAdmin).rows()
 
     assert refused.value.problems == [
         "the dimension power_plant can't select the entities under cl.region.atlantis, since"
         " there is no such entity",
-        "the dimension power_plant can't select the entities in the hierarchy geo_admn, since"
-        " there is no such hierarchy",
     ]
     assert refused_too.value.problems == [
         "the dimension power_plant can't select the entities under -1, since there is no such"
         " entity",
+    ]
+
+
+def test_an_unknown_hierarchy_is_refused_with_the_querys_other_problems_before_it_runs() -> None:
+    """The catalog knows the hierarchies, so the query doesn't run, and an unknown entity it
+    names as well goes unreported."""
+    wrong = (
+        query("FPOWERGEN")
+        .reduce("sum", "power_plant")
+        .under("power_plant", "cl.region.atlantis", "geo_admn")
+        .keep("fuel")
+        .issued_at("2026-01-01")
+    )
+
+    with pytest.raises(QueryError) as refused:
+        wrong.rows()
+
+    assert refused.value.problems == [
+        "every dimension needs an operation, and the dimension scenario has none",
+        "the dimension power_plant can't select the entities in the hierarchy geo_admn, since"
+        " there is no such hierarchy",
+        "FPOWERGEN is a single-axis ticker, so a query of it takes no issue mode",
     ]
 
 

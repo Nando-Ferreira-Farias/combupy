@@ -6,9 +6,10 @@ It reads the ticker's definition, checks the query against it (`QueryError`), co
 the query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars
 DataFrame.
 
-An `under` selector that names an entity or a hierarchy the registry doesn't have selects
-nothing. So only a statement that reads no rows is followed by a look for them, which raises
-`QueryError` if it finds any: a query that reads rows stays one statement.
+An `under` selector's hierarchy is checked with the query's definition, against the catalog. One
+that names an entity the registry doesn't have selects nothing, so only a statement that reads no
+rows is followed by a look for the entities, which raises `QueryError` if one is missing: a query
+that reads rows stays one statement.
 """
 
 from __future__ import annotations
@@ -109,13 +110,13 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
     """Read `query`, built with `combupy.timeseries.query` or as a `Query` model.
 
     Raises `LookupError` if there is no ticker by its code, and `QueryError` if the query doesn't
-    fit the ticker's definition, or if an `under` selector names an entity or a hierarchy that
+    fit the ticker's definition, or if an `under` selector names a hierarchy or an entity that
     the registry doesn't have.
     """
     model = query if isinstance(query, Query) else query.model
     with transaction() as store:
         ticker = store.get(model.ticker)
-        model.check(ticker)
+        model.check(ticker, store.registry.catalog)
         time_zone = model.time_zone or store.registry.settings.TIME_ZONE
         compiled = compile_query(model, ticker, store.registry, time_zone)
         rows = store.connection.execute(compiled.statement).all()
@@ -131,8 +132,8 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
 
 
 def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str]:
-    """What the `under` selectors of `query` name that the registry doesn't have, in the order
-    of `ticker`'s dimensions: an entity (by id or key), or a hierarchy."""
+    """The entities (by id or key) that the `under` selectors of `query` name and the registry
+    doesn't have, in the order of `ticker`'s dimensions."""
     selectors = [
         (dimension.name, under)
         for dimension in ticker.dimensions
@@ -140,8 +141,7 @@ def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str
     ]
     if not selectors:
         return []
-    registry = store.registry
-    entity = registry.tables.entity
+    entity = store.registry.tables.entity
     given = [under.entity for _, under in selectors]
     ids = [value for value in given if isinstance(value, int)]
     keys = [value for value in given if isinstance(value, str)]
@@ -157,11 +157,6 @@ def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str
             problems.append(
                 f"the dimension {name} can't select the entities under {under.entity}, since"
                 " there is no such entity"
-            )
-        if under.hierarchy not in registry.catalog.hierarchies:
-            problems.append(
-                f"the dimension {name} can't select the entities in the hierarchy"
-                f" {under.hierarchy}, since there is no such hierarchy"
             )
     return problems
 

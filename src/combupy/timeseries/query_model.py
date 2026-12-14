@@ -51,7 +51,7 @@ Reading a query raises `QueryError` with those problems.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -79,6 +79,9 @@ from combupy.timeseries.definitions import (
     Ticker,
     ValueType,
 )
+
+if TYPE_CHECKING:
+    from combupy.catalog import Catalog
 
 
 def _dimension_value(value: Any) -> Any:
@@ -479,8 +482,10 @@ class Query(_Strict):
                 raise PydanticCustomError("time_zone", str(error)) from None
         return value
 
-    def problems(self, ticker: Ticker) -> list[str]:
-        """What makes the query unfit for `ticker`'s definition, if anything."""
+    def problems(self, ticker: Ticker, catalog: Catalog) -> list[str]:
+        """What makes the query unfit for `ticker`'s definition, if anything, with the `under`
+        selectors that name a hierarchy the entity `catalog` lacks. An entity an `under` selector
+        names is only looked for in the database: see `read_points`."""
         found = []
         names = [dimension.name for dimension in ticker.dimensions]
         missing = [name for name in names if name not in self.dimensions]
@@ -495,6 +500,7 @@ class Query(_Strict):
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))
+                found.extend(_unknown_hierarchy(dimension, operation.under, catalog))
         if self.issue is not None and ticker.time_axis_mode == "single":
             found.append(
                 f"{ticker.code} is a single-axis ticker, so a query of it takes no issue mode"
@@ -503,9 +509,10 @@ class Query(_Strict):
             found.extend(self.resample.problems(ticker))
         return found
 
-    def check(self, ticker: Ticker) -> None:
-        """Raise `QueryError` unless the query fits `ticker`'s definition."""
-        if found := self.problems(ticker):
+    def check(self, ticker: Ticker, catalog: Catalog) -> None:
+        """Raise `QueryError` unless the query fits `ticker`'s definition and the entity
+        `catalog`'s hierarchies (see `problems`)."""
+        if found := self.problems(ticker, catalog):
             raise QueryError(self.ticker, found)
 
 
@@ -529,6 +536,21 @@ def _not_selectable(dimension: Dimension, under: Under | None) -> list[str]:
     return [
         f"the dimension {dimension.name} holds text, so it can't select the entities under"
         f" {under.entity}"
+    ]
+
+
+def _unknown_hierarchy(dimension: Dimension, under: Under | None, catalog: Catalog) -> list[str]:
+    """A problem if an entity dimension's `under` selector names a hierarchy that the entity
+    `catalog` lacks."""
+    if (
+        under is None
+        or not isinstance(dimension, EntityDimension)
+        or under.hierarchy in catalog.hierarchies
+    ):
+        return []
+    return [
+        f"the dimension {dimension.name} can't select the entities in the hierarchy"
+        f" {under.hierarchy}, since there is no such hierarchy"
     ]
 
 

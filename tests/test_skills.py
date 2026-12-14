@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+import combupy.registry
 import combupy.skills
 import combupy.timeseries
 from combupy.cli import main
@@ -332,9 +333,10 @@ def test_every_json_query_the_skills_show_is_one_the_query_model_reads_for_its_t
         "combupy-query/SKILL.md",
         "combupy-query/query-model.md",
     }
+    catalog = combupy.registry.current().catalog
     for path, block in blocks:
         query = Query.model_validate_json(block)
-        assert query.problems(tickers[query.ticker]) == [], f"{path}: {block}"
+        assert query.problems(tickers[query.ticker], catalog) == [], f"{path}: {block}"
 
 
 def test_every_json_object_the_skills_show_is_a_part_of_a_query(skills: dict[str, str]) -> None:

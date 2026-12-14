@@ -268,9 +268,12 @@ biobio_2018 = (
   `"keep"` and `"pivot"` can't hold `under`: write `{"keep": {}, "under": ...}`.
 - `under` on a value dimension is refused: "the dimension fuel holds text, so it can't select the
   entities under cl.region.nuble".
-- An entity or a hierarchy that the registry doesn't have selects nothing. When a query reads no
-  rows, it looks for them, and then refuses the query: "the dimension power_plant can't select the
-  entities under cl.region.nope, since there is no such entity".
+- A hierarchy that the catalog doesn't have is refused with the query's other problems, before it
+  runs: "the dimension power_plant can't select the entities in the hierarchy geo_admn, since there
+  is no such hierarchy".
+- An entity that the registry doesn't have selects nothing. When a query reads no rows, it looks
+  for the entities its selectors name, and then refuses the query: "the dimension power_plant can't
+  select the entities under cl.region.nope, since there is no such entity".
 
 ## Issue modes
 

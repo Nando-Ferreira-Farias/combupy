@@ -36,8 +36,8 @@ folder, so that combupy finds the project's settings.
    and only a ticker of numbers is resampled.
 7. Read it, and check the result's columns, `names`. Done when they are the columns the task needs,
    in the long or the wide format, and the result holds rows. A query that reads no rows matched
-   nothing: check its range, filter values and selectors, as an unknown entity or hierarchy in
-   `under` is reported only then.
+   nothing: check its range, filter values and selectors, as an unknown entity in `under` is
+   reported only then.
 
 ## The operations
 

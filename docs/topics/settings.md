@@ -1,5 +1,5 @@
 ---
-description: Where a combupy project's settings live - the settings module, pyproject.toml and environment variables - which one wins, the time zone, and how a project adds its own commands.
+description: Where a combupy project's settings live - the settings module, pyproject.toml and environment variables - which one wins, the time zone, time series, and how a project adds its own commands.
 ---
 
 # Settings
@@ -64,6 +64,23 @@ date.
 `DATABASE_URL` names the PostgreSQL database, version 15 or later, and `REGISTRY_SCHEMA` the schema
 of it that holds the registry, `registry` by default. Several projects can share a database, each
 in a schema of its own. combupy connects with psycopg, whatever driver the URL names.
+
+## Time series
+
+`TIMESERIES` turns time series on, `false` by default; its environment variable takes `true` or
+`false`, `1` or `0`, `yes` or `no`, or `on` or `off`. They need the `combupy[timeseries]` extra,
+and with `TIMESERIES` on, combupy stops, naming it, when it is missing. `combupy migrate` then
+creates the `timescaledb` extension and the time-series catalog (see {doc}`timeseries`).
+
+`TIMESERIES_SCHEMA` names the schema that holds the time series, `timeseries` by default: their
+catalog and their data tables. It can be neither `REGISTRY_SCHEMA` nor `public`, since the
+registry's migrations compare every table on those schemas with the catalog. Several projects
+sharing a database each give it a schema of their own, as they do `REGISTRY_SCHEMA`.
+
+`TIMESERIES_CHUNK_INTERVAL` is the length of time that each chunk of a data table covers, 7 days by
+default: a `datetime.timedelta`, or a text such as `7 days`, `12 hours` or `1 day 12 hours`, in
+weeks, days, hours and minutes. It applies to the data tables created after it is set; TimescaleDB
+keeps the interval each data table was created with.
 
 ## The catalog's modules
 

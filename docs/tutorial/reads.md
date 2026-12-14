@@ -99,14 +99,4 @@ cl.curated {'capacity_mw': Decimal('9'), 'technology': 'solar'} [2021-01-01T03:0
 
 Instants are kept in UTC: the start of 1 April 2016 in Santiago is 03:00 UTC.
 
-## What's next
-
-You have been through the whole loop: a catalog, its migrations, a dataset, its plan, and reads as
-of an instant. From here:
-
-- the {doc}`topic guides </topics/index>` explain each part in depth: how several datasets share
-  an entity and which one readers see, how a sync plans its changes, and every file of the data
-  contract;
-- the {doc}`how-to guides </howto/index>` change this project: correcting a source with a
-  curated dataset, splitting an entity type into subtypes, and inserting a level in a hierarchy;
-- the {doc}`reference </reference/index>` describes every command, setting and class.
+In {doc}`the last part <timeseries>`, you add time series to the registry's power plants.

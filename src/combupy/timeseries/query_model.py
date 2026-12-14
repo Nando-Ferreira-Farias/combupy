@@ -8,6 +8,7 @@ objects. Instants are ISO strings, read in the query's time zone when they are p
 naive timestamps; an entity is its id (an integer) or its key (a string).
 
 A query states:
+
 - `ticker`, the code of the ticker it reads;
 - the `ref_ts` range: `from` (included) and `until` (excluded unless `until_inclusive`), either
   of them open when left out;
@@ -22,6 +23,7 @@ A query states:
   dimension operations and before pivot (`{"every": "1 day", "agg": "sum"}`).
 
 Each operation has an object form, named by its key:
+
 - `{"filter": [...]}` keeps only the given values, and the dimension as a column;
 - `{"keep": {}}` keeps each value as its own rows;
 - `{"reduce": "sum"}` aggregates the dimension away (`AGGREGATIONS`);
@@ -163,8 +165,8 @@ class Filter(_Strict):
 
 
 class Values(_Strict):
-    """Which of a dimension's values an operation applies to: all of them, only the `include`d
-    ones, or all but the `exclude`d ones."""
+    """Which of a dimension's values an operation applies to: all of them, only those `include`
+    lists, or all but those `exclude` lists."""
 
     include: tuple[DimensionValue, ...] | None = Field(
         default=None, json_schema_extra={"minItems": 1}

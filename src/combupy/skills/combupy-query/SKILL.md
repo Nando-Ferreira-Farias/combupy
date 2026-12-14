@@ -27,7 +27,7 @@ folder, so that combupy finds the project's settings.
    `time_zone` (default: TIME_ZONE), where a plain date is local midnight. `until_inclusive` reads
    `until` too. Done when the range holds exactly the `ref_ts` the task asks about, and ranges
    meant to sit side by side share their boundary.
-5. On a double-axis ticker, pick the issue mode: left out, the query reads **known at** now; see
+5. On a double-axis ticker, pick the **issue mode**: left out, the query reads **known at** now; see
    [query-model.md](query-model.md) for `known_at`, `at` and `all`. A single-axis ticker takes
    none. Done when the mode reads the issue the task means: the forecast current at an instant, one
    run, or every run side by side.

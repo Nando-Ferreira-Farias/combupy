@@ -26,7 +26,10 @@ name without `.tsv`, dots included: `alias/cl.cut.tsv` holds the scheme `cl.cut`
 out any file but `_dataset.tsv`, and anything else in it is a problem, except hidden files.
 
 The dataset folders of a project live in its data folder, `data/` by default (the `DATA_DIR`
-setting), at any depth: every folder holding a `_dataset.tsv` is one.
+setting), at any depth: every folder holding a `_dataset.tsv` is one. At the root of the data
+folder, beside them, the **ticker files**, `tickers.tsv` and `ticker_dimensions.tsv`, declare the
+project's tickers, in the same TSV format: the {doc}`ticker files reference
+</reference/ticker-files>` describes them.
 
 ## `_dataset.tsv`
 
@@ -134,6 +137,9 @@ data/cen.plants: warning: cl.commune.chillan: cen.plants references it but doesn
 data/cen.plants: 3 facts, 0 errors, 1 warning
 ```
 
+With no folder, it checks the ticker files too, if the data folder holds them, and prints a line
+for them: `data: 1 ticker, 0 errors, 0 warnings`.
+
 `validate` exits with 1 if any folder has an error; warnings alone exit with 0. Because it checks
 each folder on its own, it is stricter than a sync, which checks the whole registry: a fact outside
 the lifetime that its own folder claims for an entity is an error, even where another dataset's
@@ -143,7 +149,9 @@ claim makes the lifetime longer.
 
 `combupy apply [FOLDER...]` shows the plan that makes the registry match the folders, and changes
 nothing; `--execute` carries it out. With no folder, it applies every dataset folder in the data
-folder, which brings the registry in line with all the curated data.
+folder, which brings the registry in line with all the curated data, and the ticker files, if the
+data folder holds them: their ticker plan follows the datasets' plans, and is carried out in the
+same transaction.
 
 It first reads every folder, and refuses them all, with every problem listed, if any folder has a
 problem or two folders are the same dataset. Then it syncs the folders' desired states as one write

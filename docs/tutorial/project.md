@@ -24,8 +24,8 @@ $ cd grid
 - `migrations/` holds the migrations that turn the catalog into tables.
 - `data/` holds the datasets, a folder each.
 - `.claude/skills/` holds combupy's agent skills, which teach a coding agent, such as Claude Code,
-  to change the catalog and the data as this tutorial does. `combupy skills install` updates them
-  after you upgrade combupy.
+  to do what this tutorial does: change the catalog and the data, load time series, and query
+  them. `combupy skills install` updates them after you upgrade combupy.
 
 Run the tutorial's commands from the project's root, the folder `grid` you are in now.
 

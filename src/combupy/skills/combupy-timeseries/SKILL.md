@@ -9,7 +9,7 @@ A **ticker** is a kind of time series: its **dimensions**, unit, value type and
 **time axis mode**. A **series** is the ticker with one value chosen for each dimension, and its
 **points** are its values, each at a **ref_ts** (and an **issue_ts** on a double-axis ticker).
 Tickers are data, not catalog: they are created at runtime with no migration, and the first ticker
-that names a data table creates that table. Run commands from the project's folder as
+that names a **data table** creates that table. Run commands from the project's folder as
 `combupy <command>` (`uv run combupy <command>` in a uv project), and Python from there too, so
 that combupy finds the project's settings.
 
@@ -23,7 +23,7 @@ that combupy finds the project's settings.
 2. Design each ticker (see Designing a ticker below). Done when each series the task loads is named
    by one value per dimension, and the code, value type, time axis mode and data table are ones to
    keep: they freeze with the ticker's first series.
-3. Declare the tickers in the ticker files, as [tickers.md](tickers.md) lays them out, then run
+3. Declare the tickers in the **ticker files**, as [tickers.md](tickers.md) lays them out, then run
    `combupy validate`. Done when it ends with `data: N tickers, 0 errors, W warnings`, where each
    warning names an entity default that another dataset claims. A project without `tickers.tsv`,
    whose loaders make their own tickers, calls `create_ticker` instead ([tickers.md](tickers.md)
@@ -56,7 +56,7 @@ in the files, or all in Python.
   reduced or resampled.
 - Time axis mode: `single` keeps one value per `ref_ts`, and writing it again replaces it. `double`
   keeps each `issue_ts` as a point of its own: use it whenever one `ref_ts` gets several figures
-  over time, such as forecast runs or revisions, so that each stays readable.
+  over time, such as forecast runs or **revisions**, so that each stays readable.
 - Data table: the table in TIMESERIES_SCHEMA that holds the points. Tickers of one value type and
   time axis mode may share one, such as every hourly price.
 

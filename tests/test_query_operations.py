@@ -533,9 +533,7 @@ def test_a_query_that_reduces_and_pivots_reads_in_one_sql_statement(plants: Regi
         query("FPOWERGEN").reduce("sum", "power_plant").reduce("max", "scenario").pivot("fuel")
     )
 
-    assert len(statements_of(plants, reduced_and_pivoted.rows)) == len(
-        statements_of(plants, filtered.rows)
-    )
+    assert statements_of(plants, reduced_and_pivoted.rows) == statements_of(plants, filtered.rows)
 
 
 def test_a_pivoted_result_converts_to_a_pandas_or_a_polars_frame_with_its_columns() -> None:

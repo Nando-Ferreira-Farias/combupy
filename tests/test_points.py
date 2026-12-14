@@ -32,6 +32,7 @@ from combupy.timeseries import (
     ValueDimension,
     ValueType,
     create_ticker,
+    get_ticker,
     query,
     read_points,
     update_ticker,
@@ -696,23 +697,24 @@ def test_the_builder_refuses_a_mistake_where_it_is_made() -> None:
         query("FPOWERGEN", time_zone="Santiago")
 
 
-def statements_of(registry: Registry, read: Callable[[], object]) -> list[str]:
-    """The SQL statements that `read` runs."""
-    statements: list[str] = []
+def statements_of(registry: Registry, read: Callable[[], object]) -> int:
+    """How many SQL statements `read` runs, whatever they say."""
+    statements = 0
 
-    def record(*args: Any) -> None:
-        statements.append(args[2])
+    def count(*args: Any) -> None:
+        nonlocal statements
+        statements += 1
 
-    sa.event.listen(registry.engine, "before_cursor_execute", record)
+    sa.event.listen(registry.engine, "before_cursor_execute", count)
     try:
         read()
     finally:
-        sa.event.remove(registry.engine, "before_cursor_execute", record)
+        sa.event.remove(registry.engine, "before_cursor_execute", count)
     return statements
 
 
 def test_a_query_reads_its_points_in_one_sql_statement_however_many_series_it_reads(
-    plants: Registry, timeseries: str
+    plants: Registry,
 ) -> None:
     plant_keys = ["cl.site.s", "cl.site.t", "cl.solar_park.p"]
     fuels = ["diesel", "coal", "gas"]
@@ -733,12 +735,10 @@ def test_a_query_reads_its_points_in_one_sql_statement_however_many_series_it_re
         .filter(power_plant=plant_keys, fuel=fuels, scenario="avg")
     )
 
-    one = statements_of(plants, one_series.rows)
-    nine = statements_of(plants, nine_series.rows)
+    definition = statements_of(plants, lambda: get_ticker("FPOWERGEN"))
 
-    data_table = f"{timeseries}.generation"
-    assert len([statement for statement in nine if data_table in statement]) == 1
-    assert len(nine) == len(one)
+    assert statements_of(plants, one_series.rows) == definition + 1
+    assert statements_of(plants, nine_series.rows) == definition + 1
     assert len(nine_series.rows()) == 9 * 24
 
 

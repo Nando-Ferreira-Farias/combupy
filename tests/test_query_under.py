@@ -222,9 +222,7 @@ def test_a_query_that_selects_entities_under_one_reads_in_one_sql_statement(
         .under("power_plant", "cl.region.nuble", GeoAdmin)
     )
 
-    assert len(statements_of(regions, under_a_region.rows)) == len(
-        statements_of(regions, filtered.rows)
-    )
+    assert statements_of(regions, under_a_region.rows) == statements_of(regions, filtered.rows)
 
 
 def test_two_entity_dimensions_may_each_select_the_entities_under_one() -> None:

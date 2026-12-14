@@ -414,7 +414,7 @@ def test_a_query_that_reduces_resamples_and_pivots_reads_in_one_sql_statement(
         .resample("1 day", "sum")
     )
 
-    assert len(statements_of(plants, resampled.rows)) == len(statements_of(plants, filtered.rows))
+    assert statements_of(plants, resampled.rows) == statements_of(plants, filtered.rows)
     assert len(resampled.rows()) == 4  # A row per scenario and day.
 
 

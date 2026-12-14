@@ -38,6 +38,7 @@ from combupy.text import listed
 from combupy.timeseries import frames
 from combupy.timeseries.definitions import (
     EntityDimension,
+    RefusedError,
     RefusedValue,
     Ticker,
     ValueType,
@@ -58,15 +59,10 @@ type Points = Iterable[Row] | frames.DataFrame
 the ticker."""
 
 
-class PointError(ValueError):
+class PointError(RefusedError):
     """A write of points is refused. `problems` lists the reasons."""
 
-    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
-        self.ticker = ticker
-        self.problems = list(problems)
-        super().__init__(
-            f"the points of {ticker} are refused:" + "".join(f"\n  {p}" for p in problems)
-        )
+    refused = "the points of {ticker} are"
 
 
 def write_points(ticker: str, rows: Points) -> None:

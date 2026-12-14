@@ -49,7 +49,6 @@ Reading a query raises `QueryError` with those problems.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal, Self
 
@@ -70,9 +69,15 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from combupy.conf import time_zone as known_time_zone
-from combupy.periods import PeriodError, instant
+from combupy.periods import PeriodError, instant, length_parts, length_pattern
 from combupy.text import listed
-from combupy.timeseries.definitions import Dimension, EntityDimension, Ticker, ValueType
+from combupy.timeseries.definitions import (
+    Dimension,
+    EntityDimension,
+    RefusedError,
+    Ticker,
+    ValueType,
+)
 
 
 def _dimension_value(value: Any) -> Any:
@@ -103,15 +108,10 @@ type Instant = Annotated[StrictStr, AfterValidator(_readable_instant)]
 read in the query's time zone."""
 
 
-class QueryError(ValueError):
+class QueryError(RefusedError):
     """A query is refused for the ticker it reads. `problems` lists every reason."""
 
-    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
-        self.ticker = ticker
-        self.problems = list(problems)
-        super().__init__(
-            f"the query of {ticker} is refused:" + "".join(f"\n  {p}" for p in problems)
-        )
+    refused = "the query of {ticker} is"
 
 
 class _Strict(BaseModel):
@@ -365,8 +365,7 @@ type IssueMode = Annotated[
 `{"at": <instant>}` or `"all"`."""
 
 
-_EVERY_PART = r"(\d+)\s*(minute|hour|day|week|month|year)s?"
-_EVERY = re.compile(rf"\s*{_EVERY_PART}(?:\s+{_EVERY_PART})*\s*")
+_EVERY_UNITS = ("minute", "hour", "day", "week", "month", "year")
 _CALENDAR_UNITS = {"month", "year"}
 """The units of a bucket's length that `time_bucket` can't mix with the others."""
 
@@ -379,7 +378,7 @@ class Resample(_Strict):
     Buckets follow the local calendar of the query's time zone: a day's bucket starts at local
     midnight and lasts 23 or 25 hours across a DST change."""
 
-    every: StrictStr = Field(json_schema_extra={"pattern": f"^{_EVERY.pattern}$"})
+    every: StrictStr = Field(json_schema_extra={"pattern": f"^{length_pattern(_EVERY_UNITS)}$"})
     """How long each bucket is: a number of minutes, hours, days, weeks, months or years, such
     as `1 day`, `15 minutes` or `1 hour 30 minutes`. Months and years don't mix with the other
     units. Weeks start on Mondays."""
@@ -389,7 +388,7 @@ class Resample(_Strict):
     @field_validator("every")
     @classmethod
     def _length_of_time(cls, value: str) -> str:
-        parts = re.findall(_EVERY_PART, value) if _EVERY.fullmatch(value) else []
+        parts = length_parts(value, _EVERY_UNITS)
         if not parts:
             raise PydanticCustomError(
                 "every",
@@ -397,7 +396,7 @@ class Resample(_Strict):
                 " such as 1 day",
                 {"every": repr(value)},
             )
-        if not any(int(number) for number, _ in parts):
+        if not any(number for number, _ in parts):
             raise PydanticCustomError(
                 "every", "buckets need a length above 0, not {every}", {"every": repr(value)}
             )

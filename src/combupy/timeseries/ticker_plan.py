@@ -205,7 +205,7 @@ def _carry_out(
                     store.delete(ticker.code, cascade=True)
     except TickerError as error:
         raise TickerViolationError(
-            [TickerViolation(error.code, problem) for problem in error.problems]
+            [TickerViolation(error.ticker, problem) for problem in error.problems]
         ) from error
     return dataclasses.replace(plan, executed=True)
 

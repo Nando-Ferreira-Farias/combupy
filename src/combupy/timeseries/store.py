@@ -36,6 +36,7 @@ from combupy.timeseries.data_tables import DataTables
 from combupy.timeseries.definitions import (
     Dimension,
     EntityDimension,
+    RefusedError,
     Ticker,
     TickerError,
     TimeAxisMode,
@@ -182,15 +183,10 @@ def transaction() -> Iterator[TickerStore]:
         yield TickerStore(connection, registry)
 
 
-class SeriesError(ValueError):
+class SeriesError(RefusedError):
     """A series is named wrongly. `problems` lists every reason."""
 
-    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
-        self.ticker = ticker
-        self.problems = list(problems)
-        super().__init__(
-            f"the series of {ticker} is refused:" + "".join(f"\n  {p}" for p in problems)
-        )
+    refused = "the series of {ticker} is"
 
 
 @dataclass(frozen=True)

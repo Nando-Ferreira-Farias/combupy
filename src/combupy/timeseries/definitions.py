@@ -50,13 +50,26 @@ _MAX_NAME_LENGTH = 63
 """PostgreSQL's limit on the length of a name."""
 
 
-class TickerError(ValueError):
-    """A ticker is refused. `problems` lists every reason."""
+class RefusedError(ValueError):
+    """Something asked of the ticker `ticker` (its code) is refused. `problems` lists every
+    reason.
 
-    def __init__(self, code: str, problems: Sequence[str]) -> None:
-        self.code = code
+    Each subclass names what it refuses in `refused`, a format of `ticker`."""
+
+    refused: ClassVar[str]
+
+    def __init__(self, ticker: str, problems: Sequence[str]) -> None:
+        self.ticker = ticker
         self.problems = list(problems)
-        super().__init__(f"the ticker {code} is refused:" + "".join(f"\n  {p}" for p in problems))
+        super().__init__(
+            f"{self.refused.format(ticker=ticker)} refused:" + "".join(f"\n  {p}" for p in problems)
+        )
+
+
+class TickerError(RefusedError):
+    """A ticker, or a change to it, is refused. `problems` lists every reason."""
+
+    refused = "the ticker {ticker} is"
 
 
 @dataclass(frozen=True)

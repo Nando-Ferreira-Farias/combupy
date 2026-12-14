@@ -1,12 +1,12 @@
 ---
-description: Recipes for common changes to a catalog and its data - correcting a source with a curated dataset, splitting an entity type into subtypes, and inserting a level in a hierarchy.
+description: Recipes for common changes to a catalog, its data and its time series - correcting a source with a curated dataset, splitting an entity type into subtypes, inserting a level in a hierarchy, loading forecasts, recording revisions, adding a dimension to a ticker, and sharing a data table between tickers.
 ---
 
 # How-to guides
 
-The how-to guides are recipes for common changes to a catalog and its data. Each starts from the
-project that the {doc}`tutorial </tutorial/index>` builds, and every step of each runs in combupy's
-continuous integration.
+The how-to guides are recipes for common changes to a catalog, its data and its time series. Each
+starts from the project that the {doc}`tutorial </tutorial/index>` builds, ticker included, and
+every step of each runs in combupy's continuous integration.
 
 ```{toctree}
 :maxdepth: 1
@@ -14,4 +14,8 @@ continuous integration.
 correct-a-source
 split-an-entity-type
 insert-a-level
+load-forecasts
+record-revisions
+add-a-dimension
+share-a-data-table
 ```

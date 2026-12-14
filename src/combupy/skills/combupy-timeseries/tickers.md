@@ -1,6 +1,6 @@
 # Declaring tickers
 
-A project declares its tickers in two ticker files at the root of DATA_DIR, beside the dataset
+A project declares its tickers in two **ticker files** at the root of DATA_DIR, beside the dataset
 folders, or creates them from Python. The files follow the data contract's TSV format: UTF-8 text,
 a header line then one row per line, cells separated by TABs, columns in any order.
 

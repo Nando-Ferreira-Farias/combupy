@@ -79,6 +79,7 @@ cen.plants: 6 inserts
     + cl.plant.chillan_solar  geo_admin: under cl.commune.chillan  [2016-04-01, ∞)
   creates cl.plant.antuco_wind
 cl.curated: nothing to change
+tickers: nothing to change
 
 The plan is carried out.
 ```
@@ -133,6 +134,7 @@ cen.plants: nothing to change
 cl.curated: 1 insert
   attributes:
     + cl.plant.antuco_wind  power_plant: capacity_mw=150 technology=wind  [2020-05-01, ∞)
+tickers: nothing to change
 
 The plan is carried out.
 ```

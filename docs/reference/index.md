@@ -12,5 +12,7 @@ Python API.
 
 commands
 settings
+query-model
+ticker-files
 api
 ```

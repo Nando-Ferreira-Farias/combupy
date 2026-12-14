@@ -13,6 +13,9 @@ import tomllib
 from importlib.metadata import version as installed_version
 from pathlib import Path
 
+from pydantic import BaseModel
+from sphinx.application import Sphinx
+
 sys.path.insert(0, str(Path(__file__).parent / "_ext"))
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +36,7 @@ extensions = [
     "sphinx.ext.autodoc",
     "llms_txt",  # In _ext.
     "combupy_reference",  # In _ext.
+    "query_model_reference",  # In _ext.
 ]
 exclude_patterns = [
     "_build",
@@ -62,3 +66,31 @@ html_theme_options = {
     # Warns readers of any version but the one the switcher marks `"preferred": true`.
     "show_version_warning_banner": True,
 }
+
+
+def setup(app: Sphinx) -> None:
+    app.connect("autodoc-skip-member", skip_model_config)
+    app.connect("autodoc-process-signature", model_signature)
+
+
+def skip_model_config(
+    app: Sphinx, what: str, name: str, obj: object, skip: bool, options: object
+) -> bool | None:
+    """Leave out a Pydantic model's configuration, which Pydantic's own docstring describes."""
+    return True if name == "model_config" else None
+
+
+def model_signature(
+    app: Sphinx,
+    what: str,
+    name: str,
+    obj: object,
+    options: object,
+    signature: str | None,
+    return_annotation: str | None,
+) -> tuple[str, str | None] | None:
+    """Show a Pydantic model without its signature: its fields, each documented below it, are
+    its keyword arguments, and their annotations hold Pydantic's validation."""
+    if isinstance(obj, type) and issubclass(obj, BaseModel):
+        return "", return_annotation
+    return None

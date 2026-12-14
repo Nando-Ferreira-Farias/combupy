@@ -13,5 +13,7 @@ registry
 reads
 sync
 data-contract
+timeseries
+queries
 settings
 ```

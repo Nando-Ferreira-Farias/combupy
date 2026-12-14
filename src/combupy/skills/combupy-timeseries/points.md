@@ -61,7 +61,7 @@ On a double-axis ticker each `issue_ts` is a point of its own, so every forecast
 revision stays readable, and a query picks the issue it reads (the combupy-query skill).
 
 - A forecast run: each of its points carries the run's issue time as `issue_ts`.
-- A revision: write the corrected value with the same `ref_ts` and the revision's publication time
+- A **revision**: write the corrected value with the same `ref_ts` and the revision's publication time
   as `issue_ts`. The first figure stays, under its own `issue_ts`.
 
 ```python

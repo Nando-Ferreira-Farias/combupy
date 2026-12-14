@@ -92,8 +92,8 @@ Python in the project's root:
 ```
 
 The frame's column order and its index don't matter, and a missing value (NaN, NaT or NA) is
-written as NULL, a point known to be missing. Timestamps without a time zone are local to
-`TIME_ZONE`, `issue_ts` as well as `ref_ts`.
+written as NULL, a point known to be missing. A `ref_ts` or an `issue_ts` without a time zone is
+local to `TIME_ZONE`.
 
 Each run is points of its own, since each point of a double-axis ticker is a series, a `ref_ts`
 and an `issue_ts`. Writing a run again replaces its values, and leaves the other runs as they are.
@@ -202,7 +202,7 @@ ref_ts,2026-01-14 08:00:00-03:00,2026-01-15 08:00:00-03:00
 2026-01-15 13:00:00-03:00,5.5,4.9
 ```
 
-`to_pandas` types `ref_ts` and `issue_ts` as timestamps in the query's time zone, and each other
+`to_pandas` types `ref_ts` and `issue_ts` as datetimes in the query's time zone, and each other
 column after its values; `to_polars` gives a polars DataFrame the same way.
 
 The issue modes are for double-axis tickers only. A query of a single-axis ticker that names one

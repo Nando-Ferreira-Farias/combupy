@@ -46,7 +46,7 @@ from tests.test_points import (
     point,
     series_of,
 )
-from tests.test_tickers import MARGINAL_COST, SPOT_PRICE, hypertable, in_another_session
+from tests.test_tickers import MARGINAL_COST, SPOT_PRICE, in_another_session, stored_data_table
 from tests.testproject.models import Country, Machine, Site
 
 pytestmark = pytest.mark.usefixtures("plants")
@@ -106,7 +106,7 @@ def test_a_change_to_a_frozen_field_of_a_ticker_with_series_is_refused(
     assert get_ticker("FPOWERGEN") == GENERATION.normalized()
     assert diesel_of_site_s() == [point("cl.site.s", "diesel", at(1, 0), 10.0)]
     if "data_table" in changes:
-        assert hypertable(registry, changes["data_table"]) is None
+        assert stored_data_table(registry, changes["data_table"]) is None
 
 
 @pytest.mark.parametrize("changes", FROZEN_CHANGES)
@@ -118,7 +118,7 @@ def test_the_same_change_before_the_tickers_first_series_is_accepted(
     assert update_ticker("FPOWERGEN", **changes) == expected  # type: ignore[arg-type]
 
     assert tickers() == [expected]
-    table = hypertable(registry, expected.data_table)
+    table = stored_data_table(registry, expected.data_table)
     assert table is not None
     assert ("issue_ts" in table.columns) == (expected.time_axis_mode == "double")
     assert (
@@ -385,7 +385,7 @@ def test_a_ticker_without_series_is_deleted_without_the_cascade(registry: Regist
     delete_ticker("FPOWERGEN")
 
     assert tickers() == []
-    assert hypertable(registry, "generation") is not None
+    assert stored_data_table(registry, "generation") is not None
     with pytest.raises(LookupError, match="there is no ticker FPOWERGEN"):
         delete_ticker("FPOWERGEN")
 

@@ -31,7 +31,7 @@ A query states:
 - a range of `ref_ts`: `from`, included, and `until`, excluded, either left open. With
   `until_inclusive`, `until` is included too;
 - its time zone, `time_zone`, `TIME_ZONE` by default: a plain date or a timestamp without a time
-  zone is local to it, a plain date being midnight, and the result's timestamps are in it;
+  zone is local to it, a plain date being midnight, and the result's `ref_ts` and `issue_ts` are in it;
 - exactly one operation for every dimension of the ticker;
 - optionally, an issue mode, on a double-axis ticker, and a resampling.
 
@@ -361,7 +361,7 @@ A query applies its parts in this order, whatever order the builder's methods we
 `read_points` returns a `QueryResult`:
 
 - `ticker`: the ticker's definition;
-- `time_zone`: the query's time zone, which every timestamp of the result is in;
+- `time_zone`: the query's time zone, which every `ref_ts` and `issue_ts` of the result is in;
 - `names`: the columns. In the long format, a column per dimension left, in the ticker's order,
   then `ref_ts`, then `issue_ts` when the query reads every issue, then `value`. In the wide
   format, the columns that aren't pivoted in that order, then a column per combination of pivoted

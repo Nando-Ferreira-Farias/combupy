@@ -148,7 +148,7 @@ The {doc}`query model reference <query-model>` describes its JSON shape.
    :members: compile_query, Compiled
 
 .. automodule:: combupy.timeseries.reads
-   :members: TIMESTAMP_COLUMNS
+   :members: INSTANT_COLUMNS
 ```
 
 ### The ticker files: `combupy.timeseries.ticker_files`

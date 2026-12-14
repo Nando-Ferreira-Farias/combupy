@@ -2,8 +2,9 @@
 `QueryResult`.
 
 It reads the ticker's definition, checks the query against it (`QueryError`), compiles it
-(`combupy.timeseries.compiler`) and runs the statement. The result's timestamps are in the
-query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars DataFrame.
+(`combupy.timeseries.compiler`) and runs the statement. The result's `ref_ts` and `issue_ts` are in
+the query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars
+DataFrame.
 
 An `under` selector that names an entity or a hierarchy the registry doesn't have selects
 nothing. So only a statement that reads no rows is followed by a look for them, which raises
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
 
     from combupy.timeseries.builder import QueryBuilder
 
-TIMESTAMP_COLUMNS = ("ref_ts", "issue_ts")
+INSTANT_COLUMNS = ("ref_ts", "issue_ts")
 """The result's columns that hold instants."""
 
 
@@ -42,7 +43,7 @@ class QueryResult:
     """What a query reads: records of values in the columns `names`, in the long format, or in
     the wide format if the query pivots dimensions.
 
-    Timestamps are in `time_zone`.
+    Its `ref_ts` and `issue_ts` are in `time_zone`.
     """
 
     ticker: Ticker
@@ -71,9 +72,9 @@ class QueryResult:
         `ModuleNotFoundError` if pandas is not installed.
 
         Each column's dtype follows its values: float64, Int64, object (of Decimals), boolean,
-        str, and datetime64[us, `time_zone`] for timestamps. Missing values are NaN, NA or NaT.
-        A column with no values (none read, or only NULLs) is typed as the ticker's values, or
-        as text for a dimension."""
+        str, and datetime64[us, `time_zone`] for `ref_ts` and `issue_ts`. Missing values are NaN,
+        NA or NaT. A column with no values (none read, or only NULLs) is typed as the ticker's
+        values, or as text for a dimension."""
         return frames.pandas_frame(self._columns(), self.time_zone)
 
     def to_polars(self) -> polars.DataFrame:
@@ -81,9 +82,9 @@ class QueryResult:
         `ModuleNotFoundError` if polars is not installed.
 
         Each column's type follows its values: Float64, Int64, Decimal, Boolean, String, and
-        Datetime("us", `time_zone`) for timestamps. Missing values are null. A column with no
-        values (none read, or only NULLs) is typed as the ticker's values, or as text for a
-        dimension."""
+        Datetime("us", `time_zone`) for `ref_ts` and `issue_ts`. Missing values are null. A column
+        with no values (none read, or only NULLs) is typed as the ticker's values, or as text for
+        a dimension."""
         return frames.polars_frame(self._columns(), self.time_zone)
 
     def _columns(self) -> list[frames.Column]:
@@ -94,7 +95,7 @@ class QueryResult:
         by_column = list(zip(*self.records, strict=True)) or [() for _ in self.names]
         columns = []
         for name, values in zip(self.names, by_column, strict=True):
-            if name in TIMESTAMP_COLUMNS:
+            if name in INSTANT_COLUMNS:
                 column_type: frames.ColumnType = "instant"
             else:
                 given = frames.column_type(values)
@@ -121,7 +122,7 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
         if not rows and (unknown := _unknown_under(model, ticker, store)):
             raise QueryError(ticker.code, unknown)
     zone = ZoneInfo(time_zone)
-    instants = [i for i, name in enumerate(compiled.names) if name in TIMESTAMP_COLUMNS]
+    instants = [i for i, name in enumerate(compiled.names) if name in INSTANT_COLUMNS]
     records = [_local(tuple(row), instants, zone) for row in rows]
     if compiled.pivoted:
         wide = _wide(ticker.code, compiled.names, records, compiled.pivoted)

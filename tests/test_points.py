@@ -496,7 +496,7 @@ def test_naive_timestamps_plain_dates_and_iso_strings_are_written_in_time_zone()
 
 
 @pytest.mark.usefixtures("around_new_year")
-def test_timestamps_read_are_in_the_querys_time_zone_or_else_in_time_zone() -> None:
+def test_ref_ts_read_is_in_the_querys_time_zone_or_else_in_time_zone() -> None:
     def written(built: QueryBuilder) -> list[str]:
         return [str(ref_ts) for ref_ts in ref_ts_read(built.range(at(1, 0), at(2, 0)))]
 

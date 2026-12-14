@@ -12,7 +12,7 @@ dimensions `power_plant`, `fuel` and `scenario`) and FSOLARFC (double axis, dime
 | `from` | the first `ref_ts` read, included | no lower bound | `.range(from_, until)` |
 | `until` | the `ref_ts` read until, excluded | no upper bound | `.range(from_, until)` |
 | `until_inclusive` | `true` reads `until` too | `false` | `.range(..., until_inclusive=True)` |
-| `time_zone` | the IANA time zone of the query's plain dates and naive timestamps, and of the result's timestamps | TIME_ZONE | `query(..., time_zone="America/Santiago")` |
+| `time_zone` | the IANA time zone of the query's plain dates and naive timestamps, and of the result's `ref_ts` and `issue_ts` | TIME_ZONE | `query(..., time_zone="America/Santiago")` |
 | `dimensions` | one operation per dimension, by its name | every dimension needs one | `.filter`, `.keep`, `.reduce`, `.pivot`, `.under` |
 | `issue` | the issue mode, on a double-axis ticker | known at now | `.known_at`, `.issued_at`, `.all_issues` |
 | `resample` | the buckets of `ref_ts` | each `ref_ts` its own | `.resample(every, aggregation)` |
@@ -95,8 +95,8 @@ the bucket's start, with the aggregations reduce takes.
 ## Results
 
 `read_points(query)` and `built.read()` give a `QueryResult`: its column names `names`, its
-`records`, `.rows()` (a dict per row), `.to_pandas()` and `.to_polars()`. Timestamps are in the
-query's time zone.
+`records`, `.rows()` (a dict per row), `.to_pandas()` and `.to_polars()`. Its `ref_ts` and
+`issue_ts` are in the query's time zone.
 
 - Long format, when no dimension is pivoted: a column per filtered or kept dimension, in the
   ticker's order, then `ref_ts`, `issue_ts` (with `all`) and `value`. An entity dimension's column

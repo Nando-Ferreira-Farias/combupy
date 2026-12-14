@@ -139,7 +139,7 @@ long format: a column for each dimension, then `ref_ts` and `value`:
 ... )
 ```
 
-A timestamp without a time zone, as here, is local to `TIME_ZONE`. The first points of a series
+A `ref_ts` without a time zone, as here, is local to `TIME_ZONE`. The first points of a series
 register it, and its entity is checked then: an entity dimension's value must be an entity of the
 dimension's type, given as the entity, its id or its key. A write is all or nothing, so this one
 writes no point:
@@ -174,7 +174,7 @@ cl.plant.chillan_solar 2026-01-15 12:00:00-03:00 5.2
 cl.plant.chillan_solar 2026-01-15 13:00:00-03:00 4.8
 ```
 
-The range's plain dates are local days, and the results' timestamps are in `TIME_ZONE` too.
+The range's plain dates are local days, and the results' `ref_ts` are in `TIME_ZONE` too.
 
 Here the registry and the time series work together. A reduce aggregates a dimension away, and
 `under` applies it only to the entities below an entity in a hierarchy: the generation of the

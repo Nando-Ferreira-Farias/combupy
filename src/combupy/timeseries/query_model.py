@@ -12,8 +12,8 @@ A query states:
 - `ticker`, the code of the ticker it reads;
 - the `ref_ts` range: `from` (included) and `until` (excluded unless `until_inclusive`), either
   of them open when left out;
-- `time_zone`, for plain dates and naive timestamps in the query, and for the result's
-  timestamps (default: TIME_ZONE);
+- `time_zone`, for plain dates and naive timestamps in the query, and for the result's `ref_ts`
+  and `issue_ts` (default: TIME_ZONE);
 - one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`;
 - on a double-axis ticker, `issue`, the issue mode: `{"known_at": <instant>}` reads, for each
   series and `ref_ts`, the point with the latest `issue_ts` at or before the instant (left out,

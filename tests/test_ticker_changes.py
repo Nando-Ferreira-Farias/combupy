@@ -15,7 +15,7 @@ import pytest
 import sqlalchemy as sa
 
 from combupy.registry import Registry
-from combupy.sync import Claim, Dataset, DesiredState, sync
+from combupy.sync import Claim, Dataset, DesiredState, RuleViolationError, Violation, sync
 from combupy.timeseries import (
     Dimension,
     EntityDimension,
@@ -348,9 +348,12 @@ def test_an_added_dimension_of_an_entity_type_the_catalog_lacks_is_refused_for_t
 def test_an_entity_that_series_took_as_a_default_cannot_be_removed(chile: Country) -> None:
     add_dimension("FDEMAND", EntityDimension("country", Country), default=chile)
 
-    with pytest.raises(sa.exc.IntegrityError, match="series_entity"):
+    with pytest.raises(RuleViolationError) as refused:
         sync(DesiredState(COUNTRIES, claims=[]))
 
+    assert refused.value.violations == [
+        Violation("test.countries", "cl: it can't be removed while series of FDEMAND use it")
+    ]
     assert Country.objects.get(key="cl") == chile
 
 

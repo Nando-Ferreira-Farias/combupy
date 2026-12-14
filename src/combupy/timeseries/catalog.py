@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, cast
@@ -563,6 +563,31 @@ class TickerCatalog:
             )
         ).one()
         return TickerCounts(series=counted[0], points=counted[1])
+
+    def tickers_using(self, keys: Collection[str]) -> dict[str, list[str]]:
+        """The codes of the tickers whose series use each of the entities `keys`, by key, in
+        order. An entity that no series uses is left out.
+
+        One statement reads them all, with the keys as one array, so that a sync that removes
+        many entities stays within PostgreSQL's limit on parameters.
+        """
+        t = self.tables
+        entity = self.registry.tables.entity
+        array = sa.bindparam("keys", sorted(set(keys)), type_=postgresql.ARRAY(sa.Text))
+        rows = self.connection.execute(
+            sa.select(entity.c.key, t.ticker.c.code)
+            .distinct()
+            .select_from(
+                entity.join(t.series_entity, t.series_entity.c.entity_id == entity.c.id)
+                .join(t.series)
+                .join(t.ticker)
+            )
+            .where(entity.c.key == sa.any_(array))
+        )
+        tickers: dict[str, list[str]] = {}
+        for key, code in rows:
+            tickers.setdefault(key, []).append(code)
+        return {key: sorted(codes) for key, codes in sorted(tickers.items())}
 
     def _has_series(self, code: str) -> bool:
         """Whether the ticker `code` has series."""

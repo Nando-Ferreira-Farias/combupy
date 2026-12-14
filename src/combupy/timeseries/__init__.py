@@ -81,6 +81,7 @@ from combupy.timeseries.query_model import (
     Query,
     QueryError,
     Reduce,
+    Resample,
     Values,
 )
 from combupy.timeseries.reads import QueryResult, read_points
@@ -104,6 +105,7 @@ __all__ = [
     "QueryError",
     "QueryResult",
     "Reduce",
+    "Resample",
     "SeriesError",
     "Ticker",
     "TickerError",

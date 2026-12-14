@@ -257,7 +257,8 @@ class Reduce(Values):
     dimension's value become one point, whose value aggregates theirs with `reduce`.
 
     `include` and `exclude` say which of the dimension's values are aggregated, as `Values`
-    does."""
+    does. Dimensions reduced with one aggregation are reduced in one step, over all their points;
+    with different ones, one at a time, in the ticker's dimension order."""
 
     reduce: Aggregation
     """How the points' values are aggregated."""

@@ -54,8 +54,9 @@ folder, so that combupy finds the project's settings.
   ones `exclude` gives: one value or a list, never both.
 - reduce aggregates with `sum`, `mean`, `min`, `max` or `count`, and needs a value type of numbers
   (`float`, `int`, `numeric`). NULL points are skipped, and a group of only NULL points gives NULL,
-  `count` too. Several reduced dimensions reduce one at a time, in the ticker's dimension order: two
-  means give a mean of means.
+  `count` too. Reduced dimensions that share an aggregation reduce in one step over all their
+  points (a mean of the points, not of means); with different aggregations, one at a time, in the
+  ticker's dimension order.
 - The words `keep` and `pivot` name operations, so a filter by the value `keep` is `["keep"]`.
 
 A query applies its parts in this order: range, issue mode, under, filter, keep and reduce,

@@ -11,7 +11,7 @@ evaluates it, a method per stage:
    instant (the default, at now), the one issued at an instant, or all of them;
 4. `under`: the entities under a hierarchy node that entity dimensions select;
 5. `dimension_operations`: each dimension's operation (filter, keep, reduce), and the values
-   a pivot applies to;
+   a pivot applies to. Reductions that share an aggregation are one step;
 6. `resample`: buckets of `ref_ts`;
 7. `output`: the long format, ordered by the dimensions' columns, then `ref_ts` (and `issue_ts`
    when every issue is read); or the wide format, with the pivoted dimensions' values as arrays
@@ -30,7 +30,7 @@ An entity dimension's column holds the entity's key. The values that operations 
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -119,11 +119,11 @@ class Frame:
         """The points, as a statement that returns `columns()`."""
         return sa.select(*self.columns()).select_from(self.source).where(*self.conditions)
 
-    def reduced(self, name: str, aggregation: Aggregation) -> Frame:
-        """The points with the dimension `name` aggregated away: one point for each value of
+    def reduced(self, names: Collection[str], aggregation: Aggregation) -> Frame:
+        """The points with the dimensions `names` aggregated away: one point for each value of
         the other columns, whose value aggregates theirs with `aggregation`."""
         points = self.select().subquery()
-        keys = [column for column in points.c if column.name not in (name, "value")]
+        keys = [column for column in points.c if column.name not in {*names, "value"}]
         grouped = sa.select(*keys, aggregate(aggregation, points.c.value).label("value"))
         return self.over(grouped.group_by(*keys).subquery())
 
@@ -275,8 +275,9 @@ class Compiler:
 
     def dimension_operations(self, frame: Frame) -> Frame:
         """Each dimension's operation applied to the points. First, the points of the values
-        each operation applies to, while every dimension is a column of the points; then each
-        reduction, in the order of the dimensions."""
+        each operation applies to, while every dimension is a column of the points; then the
+        reductions: in one step over all the points when they share an aggregation, and
+        otherwise one dimension at a time, in the order of the dimensions."""
         for dimension in self.ticker.dimensions:
             operation = self.query.dimensions[dimension.name]
             match operation:
@@ -286,11 +287,15 @@ class Compiler:
                     frame = self.values(frame, dimension.name, values)
                 case Reduce():
                     frame = self.values(frame, dimension.name, operation)
-        for dimension in self.ticker.dimensions:
-            operation = self.query.dimensions[dimension.name]
-            match operation:
-                case Reduce():
-                    frame = frame.reduced(dimension.name, operation.reduce)
+        reductions = {
+            dimension.name: operation.reduce
+            for dimension in self.ticker.dimensions
+            if isinstance(operation := self.query.dimensions[dimension.name], Reduce)
+        }
+        if len(set(reductions.values())) == 1:
+            return frame.reduced(reductions, next(iter(reductions.values())))
+        for name, aggregation in reductions.items():
+            frame = frame.reduced([name], aggregation)
         return frame
 
     def values(self, frame: Frame, name: str, values: Values) -> Frame:

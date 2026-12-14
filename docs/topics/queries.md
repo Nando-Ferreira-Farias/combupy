@@ -171,10 +171,11 @@ liquid_fuels = (
 - NULL points are skipped. A group of only NULL points gives NULL, `count` included.
 - `sum`, `min` and `max` keep the ticker's value type, `mean` gives a float, or a decimal on a
   `numeric` ticker, and `count` an integer.
-- Several reduced dimensions are reduced one at a time, in the ticker's dimension order, each with
-  its own aggregation. So two means give a mean of means: `.reduce("mean", "power_plant", "fuel")`
-  averages the plants for each fuel, then those averages, which differs from the average of all
-  the points when the groups differ in size.
+- Several reduced dimensions that share an aggregation are reduced in one step, over all their
+  points: `.reduce("mean", "power_plant", "fuel")` averages every plant's points of every fuel, and
+  `count` counts the points. Dimensions reduced with different aggregations are reduced one at a
+  time, in the ticker's dimension order: `.reduce("max", "power_plant").reduce("sum", "fuel")`
+  takes the largest plant of each fuel, then sums those.
 
 ### pivot
 
@@ -354,8 +355,8 @@ A query applies its parts in this order, whatever order the builder's methods we
 1. the range of `ref_ts`;
 2. the issue mode;
 3. the `under` selectors;
-4. filter, keep and reduce, the reductions one dimension at a time, in the ticker's dimension
-   order;
+4. filter, keep and reduce: the reductions in one step when they share an aggregation, and
+   otherwise one dimension at a time, in the ticker's dimension order;
 5. resampling;
 6. pivoting.
 

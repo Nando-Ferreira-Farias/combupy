@@ -1,0 +1,171 @@
+"""The ticker files in `combupy validate` and `combupy apply`: whether a command covers them, and
+how `apply` shows their plan.
+
+Nothing here imports `combupy.timeseries` (which needs `combupy[timeseries]`) at import time, so
+that every command still runs without it while time series are off.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from combupy.cli.base import CommandError
+from combupy.cli.output import shown_path, value_text
+from combupy.conf import Settings
+from combupy.data_contract import has_ticker_files
+
+if TYPE_CHECKING:
+    from combupy.timeseries.definitions import Dimension, Ticker
+    from combupy.timeseries.ticker_plan import TickerPlan, TickerPlanEntry
+
+
+def ticker_files(folders: Sequence[Path], settings: Settings) -> Path | None:
+    """The data folder, as a command shows it, if a command given the dataset `folders` covers
+    its ticker files: when it is given no folder and DATA_DIR holds ticker files.
+
+    Raises `CommandError` if it does while time series are off.
+    """
+    if folders or not has_ticker_files(settings.DATA_DIR):
+        return None
+    shown = shown_path(settings.DATA_DIR)
+    if not settings.TIMESERIES:
+        raise CommandError(
+            f"{shown} holds ticker files, but time series are off: turn TIMESERIES on (then run"
+            " migrate), or remove them"
+        )
+    return shown
+
+
+OPS = {
+    "create": "creates",
+    "update": "updates",
+    "add_dimension": "added_dimensions",
+    "delete": "deletes",
+}
+"""The ticker plan's entries of each op, as its JSON object names them."""
+
+
+def plan_json(plan: TickerPlan) -> dict[str, list[object]]:
+    """The ticker plan as a JSON object: its entries by op."""
+    entries: dict[str, list[object]] = {name: [] for name in OPS.values()}
+    for entry in plan.entries:
+        entries[OPS[entry.op]].append(entry_json(entry))
+    return entries
+
+
+def entry_json(entry: TickerPlanEntry) -> dict[str, object]:
+    """A ticker plan entry as a JSON object."""
+    match entry.op:
+        case "create":
+            return ticker_json(entry.ticker)
+        case "update":
+            return {
+                "code": entry.code,
+                "changes": {
+                    name: {"old": old, "new": new} for name, (old, new) in entry.changes.items()
+                },
+            }
+        case "add_dimension":
+            return {
+                "ticker": entry.code,
+                **dimension_json(entry.dimension),
+                "default": entry.default,
+            }
+        case "delete":
+            counts = entry.counts
+            return {**ticker_json(entry.ticker), "series": counts.series, "points": counts.points}
+
+
+def ticker_json(ticker: Ticker) -> dict[str, object]:
+    """A ticker's definition as a JSON object, its fields as the ticker files write them."""
+    return {
+        "code": ticker.code,
+        "name": ticker.name,
+        "description": ticker.description,
+        "unit": ticker.unit,
+        "value_type": ticker.value_type,
+        "time_axis_mode": ticker.time_axis_mode,
+        "data_table": ticker.data_table,
+        "dimensions": [dimension_json(dimension) for dimension in ticker.dimensions],
+    }
+
+
+def dimension_json(dimension: Dimension) -> dict[str, object]:
+    """A dimension as a JSON object: its name, kind and entity type (null for a value one)."""
+    entity_type = getattr(dimension, "entity_type_code", None)
+    return {"name": dimension.name, "kind": dimension.kind, "entity_type": entity_type}
+
+
+SIGNS = {"create": "+", "update": "~", "add_dimension": "+", "delete": "-"}
+"""How a line of the text output marks each op of the ticker plan."""
+
+
+def print_plan(plan: TickerPlan) -> None:
+    """Print the ticker plan: a line of counts, then a line per entry."""
+    print(f"tickers: {summary(plan)}")
+    for entry in plan.entries:
+        print(f"  {SIGNS[entry.op]} {entry.code}  {entry_text(entry)}")
+
+
+def summary(plan: TickerPlan) -> str:
+    """What the ticker plan does, counted."""
+    parts = []
+    for op, one, many in (
+        ("create", "create", "creates"),
+        ("update", "update", "updates"),
+        ("add_dimension", "dimension added", "dimensions added"),
+        ("delete", "delete", "deletes"),
+    ):
+        count = sum(entry.op == op for entry in plan.entries)
+        if count:
+            parts.append(f"{count} {one if count == 1 else many}")
+    return ", ".join(parts) or "nothing to change"
+
+
+def entry_text(entry: TickerPlanEntry) -> str:
+    """What a ticker plan entry does, after its sign and ticker code."""
+    match entry.op:
+        case "create":
+            return ticker_text(entry.ticker)
+        case "update":
+            return ", ".join(
+                f"{name}: {_text(old)} → {_text(new)}" for name, (old, new) in entry.changes.items()
+            )
+        case "add_dimension":
+            default = "no default" if entry.default is None else f"default {entry.default}"
+            return f"dimension {dimension_text(entry.dimension)}, {default}"
+        case "delete":
+            series, points = entry.counts.series, entry.counts.points
+            return (
+                f"{ticker_text(entry.ticker)}; with its {series} series and {points}"
+                f" point{'' if points == 1 else 's'}"
+            )
+
+
+def ticker_text(ticker: Ticker) -> str:
+    """A ticker's definition on a line: its name, kind of point, data table, unit and
+    dimensions."""
+    parts = [
+        f"{ticker.value_type}",
+        f"{ticker.time_axis_mode} axis",
+        f"data table {ticker.data_table}",
+    ]
+    if ticker.unit:
+        parts.append(f"unit {ticker.unit}")
+    if ticker.dimensions:
+        parts.append(
+            "dimensions " + ", ".join(dimension_text(dimension) for dimension in ticker.dimensions)
+        )
+    return f"{_text(ticker.name)}: {', '.join(parts)}"
+
+
+def dimension_text(dimension: Dimension) -> str:
+    """A dimension as text: its name, and an entity dimension's entity type."""
+    entity_type = getattr(dimension, "entity_type_code", None)
+    return dimension.name if entity_type is None else f"{dimension.name} ({entity_type})"
+
+
+def _text(value: object) -> str:
+    return value_text(value, "UTC")

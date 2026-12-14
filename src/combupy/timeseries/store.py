@@ -75,9 +75,9 @@ def tickers() -> list[Ticker]:
 
 
 def update_ticker(
-    ticker: str,
+    code: str,
     *,
-    code: str | None = None,
+    new_code: str | None = None,
     name: str | None = None,
     description: str | None = None,
     unit: str | None = None,
@@ -87,7 +87,8 @@ def update_ticker(
     dimensions: Sequence[Dimension] | None = None,
     defaults: Mapping[str, object] | None = None,
 ) -> Ticker:
-    """Change the fields of the ticker `ticker` that are given, and return its new definition.
+    """Change the fields of the ticker `code` that are given, and return its new definition.
+    `new_code` is its new code.
 
     The labels (name, description and unit) may change at any time. The code, value type, time
     axis mode and data table are frozen once the ticker has series. Before that, a new data table
@@ -98,68 +99,68 @@ def update_ticker(
     default that `defaults` gives an appended dimension, by its name, which a ticker with series
     needs: see `add_dimension`.
 
-    Raises `LookupError` if there is no ticker `ticker`, and `TickerError` with every problem,
+    Raises `LookupError` if there is no ticker `code`, and `TickerError` with every problem,
     changing nothing, if a change is wrong or refused.
     """
+    fields = {
+        "code": new_code,
+        "name": name,
+        "description": description,
+        "unit": unit,
+        "value_type": value_type,
+        "time_axis_mode": time_axis_mode,
+        "data_table": data_table,
+        "dimensions": dimensions,
+    }
+    changes = {field: value for field, value in fields.items() if value is not None}
     with transaction() as store:
-        return store.update(
-            ticker,
-            code=code,
-            name=name,
-            description=description,
-            unit=unit,
-            value_type=value_type,
-            time_axis_mode=time_axis_mode,
-            data_table=data_table,
-            dimensions=dimensions,
-            defaults=defaults,
-        )
+        return store.update(code, changes, defaults or {})
 
 
-def add_dimension(ticker: str, dimension: Dimension, *, default: object = None) -> Ticker:
-    """Append `dimension` to the ticker `ticker`'s dimensions, and return its new definition.
+def add_dimension(code: str, dimension: Dimension, *, default: object = None) -> Ticker:
+    """Append `dimension` to the ticker `code`'s dimensions, and return its new definition.
 
     Every existing series of the ticker takes `default` as its value of the dimension, so a ticker
     with series needs one. An entity dimension's default may be an entity, an id or a key, and
     must be an entity of the dimension's entity type or a subtype. Queries of the ticker must then
     state an operation for the dimension too.
 
-    Raises `LookupError` if there is no ticker `ticker`, and `TickerError` with every problem,
+    Raises `LookupError` if there is no ticker `code`, and `TickerError` with every problem,
     changing nothing, if the dimension or its default is wrong.
     """
     with transaction() as store:
-        return store.add_dimension(ticker, dimension, default=default)
+        return store.add_dimension(code, dimension, default=default)
 
 
-def delete_ticker(ticker: str, *, cascade: bool = False) -> None:
-    """Delete the ticker `ticker`. Its data table stays.
+def delete_ticker(code: str, *, cascade: bool = False) -> None:
+    """Delete the ticker `code`. Its data table stays.
 
     A ticker with series is deleted only with `cascade`, which deletes its series and their
-    points too. Raises `LookupError` if there is no ticker `ticker`, and `TickerError` if it has
+    points too. Raises `LookupError` if there is no ticker `code`, and `TickerError` if it has
     series and `cascade` is false.
     """
     with transaction() as store:
-        store.delete(ticker, cascade=cascade)
+        store.delete(code, cascade=cascade)
 
 
-def delete_series(ticker: str, series: Mapping[str, object]) -> None:
-    """Delete the series of the ticker `ticker` that `series` names, with its points.
+def delete_series(code: str, series: Mapping[str, object]) -> None:
+    """Delete the series of the ticker `code` that `series` names, with its points.
 
     `series` gives the series' value of each of the ticker's dimensions, by name. An entity
     dimension's value may be an entity, an id or a key. Raises `LookupError` if there is no
-    ticker `ticker` or no such series, and `SeriesError` if `series` names it wrongly.
+    ticker `code` or no such series, and `SeriesError` if `series` names it wrongly.
     """
     with transaction() as store:
-        store.delete_series(ticker, series)
+        store.delete_series(code, series)
 
 
 def delete_points(
-    ticker: str,
+    code: str,
     series: Mapping[str, object],
     from_: InstantLike | None = None,
     until: InstantLike | None = None,
 ) -> None:
-    """Delete the points of the series of the ticker `ticker` that `series` names whose `ref_ts`
+    """Delete the points of the series of the ticker `code` that `series` names whose `ref_ts`
     is from `from_` (included) until `until` (excluded). None leaves that side open. Plain dates
     and naive timestamps are local to TIME_ZONE. The series stays, even with no points left.
 
@@ -167,7 +168,7 @@ def delete_points(
     `combupy.periods.PeriodError` if `from_` or `until` isn't an instant.
     """
     with transaction() as store:
-        store.delete_points(ticker, series, from_, until)
+        store.delete_points(code, series, from_, until)
 
 
 @contextmanager
@@ -230,9 +231,9 @@ class TickerStore:
             raise TickerError(ticker.code, ["there is a ticker with this code already"])
         if found := self.data_tables.provide(ticker.storage):
             raise TickerError(ticker.code, found)
-        t = self.tables
+        tables = self.tables
         ticker_id = self.connection.execute(
-            sa.insert(t.ticker)
+            sa.insert(tables.ticker)
             .values(
                 code=ticker.code,
                 name=ticker.name,
@@ -242,11 +243,11 @@ class TickerStore:
                 time_axis_mode=ticker.time_axis_mode,
                 data_table=ticker.data_table,
             )
-            .returning(t.ticker.c.id)
+            .returning(tables.ticker.c.id)
         ).scalar_one()
         if ticker.dimensions:
             self.connection.execute(
-                sa.insert(t.ticker_dimension).values(
+                sa.insert(tables.ticker_dimension).values(
                     [
                         self._dimension_row(ticker_id, position, dimension)
                         for position, dimension in enumerate(ticker.dimensions, start=1)
@@ -268,40 +269,20 @@ class TickerStore:
 
     def update(
         self,
-        ticker: str,
-        *,
-        code: str | None = None,
-        name: str | None = None,
-        description: str | None = None,
-        unit: str | None = None,
-        value_type: ValueType | None = None,
-        time_axis_mode: TimeAxisMode | None = None,
-        data_table: str | None = None,
-        dimensions: Sequence[Dimension] | None = None,
+        code: str,
+        changes: Mapping[str, Any],
         defaults: Mapping[str, object] | None = None,
     ) -> Ticker:
-        """See `update_ticker`. A new code is locked too, in the order of the codes."""
-        for locked in sorted({ticker, code or ticker}):
+        """Change the ticker `code`'s fields as `changes` gives them, by `Ticker`'s field names,
+        with the `defaults` of the dimensions it appends, by name: see `update_ticker`. A new code
+        is locked too, in the order of the codes."""
+        for locked in sorted({code, changes.get("code", code)}):
             self.lock(locked)
-        stored = self.get(ticker)
-        fields = {
-            "code": code,
-            "name": name,
-            "description": description,
-            "unit": unit,
-            "value_type": value_type,
-            "time_axis_mode": time_axis_mode,
-            "data_table": data_table,
-        }
-        given: dict[str, Any] = {
-            field: value for field, value in fields.items() if value is not None
-        }
-        if dimensions is not None:
-            given["dimensions"] = dimensions
-        changed = dataclasses.replace(stored, **given).normalized()
+        stored = self.get(code)
+        changed = dataclasses.replace(stored, **changes).normalized()
         found = problems(changed, self.registry.catalog)
-        has_series = self._has_series(ticker)
-        if changed.code != ticker and self._find(changed.code) is not None:
+        has_series = self.has_series(code)
+        if changed.code != code and self._find(changed.code) is not None:
             found.append(f"there is a ticker with the code {changed.code} already")
         added, refused = change_problems(stored, changed, defaults or {}, has_series=has_series)
         found.extend(refused)
@@ -310,18 +291,18 @@ class TickerStore:
         if not found and changed.storage != stored.storage:
             found.extend(self.data_tables.provide(changed.storage))
         if found:
-            raise TickerError(ticker, found)
-        t = self.tables
+            raise TickerError(code, found)
+        tables = self.tables
         ticker_id = self.connection.execute(
-            sa.update(t.ticker)
-            .where(t.ticker.c.code == ticker)
-            .values({field: getattr(changed, field) for field in fields})
-            .returning(t.ticker.c.id)
+            sa.update(tables.ticker)
+            .where(tables.ticker.c.code == code)
+            .values({field: getattr(changed, field) for field in _TICKER_FIELDS})
+            .returning(tables.ticker.c.id)
         ).scalar_one()
         if added:
             first = len(stored.dimensions) + 1
             self.connection.execute(
-                sa.insert(t.ticker_dimension).values(
+                sa.insert(tables.ticker_dimension).values(
                     [
                         self._dimension_row(ticker_id, position, dimension)
                         for position, dimension in enumerate(added, start=first)
@@ -332,51 +313,51 @@ class TickerStore:
                 self._extend_series(ticker_id, first, added, values)
         return changed
 
-    def add_dimension(self, ticker: str, dimension: Dimension, *, default: object = None) -> Ticker:
+    def add_dimension(self, code: str, dimension: Dimension, *, default: object = None) -> Ticker:
         """See `add_dimension`."""
-        self.lock(ticker)
-        stored = self.get(ticker)
+        self.lock(code)
+        stored = self.get(code)
         return self.update(
-            ticker,
-            dimensions=[*stored.dimensions, dimension],
-            defaults={} if default is None else {dimension.name: default},
+            code,
+            {"dimensions": [*stored.dimensions, dimension]},
+            {} if default is None else {dimension.name: default},
         )
 
-    def delete(self, ticker: str, *, cascade: bool = False) -> None:
+    def delete(self, code: str, *, cascade: bool = False) -> None:
         """See `delete_ticker`."""
-        self.lock(ticker)
-        definition = self.get(ticker)
-        if self._has_series(ticker) and not cascade:
+        self.lock(code)
+        definition = self.get(code)
+        if self.has_series(code) and not cascade:
             raise TickerError(
-                ticker,
+                code,
                 [
                     "the ticker has series: delete it with cascade=True to delete them and"
                     " their points too"
                 ],
             )
         series = self.tables.series
-        self._delete_series(definition, series.c.ticker_id == self.tables.ticker_id(ticker))
-        t = self.tables.ticker
-        self.connection.execute(sa.delete(t).where(t.c.code == ticker))
+        self._delete_series(definition, series.c.ticker_id == self.tables.ticker_id(code))
+        ticker = self.tables.ticker
+        self.connection.execute(sa.delete(ticker).where(ticker.c.code == code))
 
-    def delete_series(self, ticker: str, series: Mapping[str, object]) -> None:
+    def delete_series(self, code: str, series: Mapping[str, object]) -> None:
         """See `delete_series`."""
-        self.lock(ticker)
-        definition = self.get(ticker)
+        self.lock(code)
+        definition = self.get(code)
         self._delete_series(
             definition, self.tables.series.c.id == self._series_id(definition, series)
         )
 
     def delete_points(
         self,
-        ticker: str,
+        code: str,
         series: Mapping[str, object],
         from_: InstantLike | None = None,
         until: InstantLike | None = None,
     ) -> None:
         """See `delete_points`."""
-        self.lock(ticker)
-        definition = self.get(ticker)
+        self.lock(code)
+        definition = self.get(code)
         series_id = self._series_id(definition, series)
         data = self._data_table(definition)
         time_zone = self.registry.settings.TIME_ZONE
@@ -562,22 +543,21 @@ class TickerStore:
                 found.append(f"{dimension.name}: {problem}")
         return found
 
-    def counts(self, ticker: str) -> TickerCounts:
-        """How many series the ticker `ticker` has, and how many points they hold: what
-        deleting it with the cascade deletes. Raises `LookupError` if there is no ticker
-        `ticker`."""
-        definition = self.get(ticker)
+    def counts(self, code: str) -> TickerCounts:
+        """How many series the ticker `code` has, and how many points they hold: what deleting
+        it with the cascade deletes. Raises `LookupError` if there is no ticker `code`."""
+        definition = self.get(code)
         series = self.tables.series
         data = self._data_table(definition)
         counted = self.connection.execute(
             sa.select(
                 sa.select(sa.func.count())
                 .select_from(series)
-                .where(series.c.ticker_id == self.tables.ticker_id(ticker))
+                .where(series.c.ticker_id == self.tables.ticker_id(code))
                 .scalar_subquery(),
                 sa.select(sa.func.count())
                 .select_from(data.join(series, data.c.series_id == series.c.id))
-                .where(series.c.ticker_id == self.tables.ticker_id(ticker))
+                .where(series.c.ticker_id == self.tables.ticker_id(code))
                 .scalar_subquery(),
             )
         ).one()
@@ -590,16 +570,16 @@ class TickerStore:
         One statement reads them all, with the keys as one array, so that a sync that removes
         many entities stays within PostgreSQL's limit on parameters.
         """
-        t = self.tables
+        tables = self.tables
         entity = self.registry.tables.entity
         array = sa.bindparam("keys", sorted(set(keys)), type_=postgresql.ARRAY(sa.Text))
         rows = self.connection.execute(
-            sa.select(entity.c.key, t.ticker.c.code)
+            sa.select(entity.c.key, tables.ticker.c.code)
             .distinct()
             .select_from(
-                entity.join(t.series_entity, t.series_entity.c.entity_id == entity.c.id)
-                .join(t.series)
-                .join(t.ticker)
+                entity.join(tables.series_entity, tables.series_entity.c.entity_id == entity.c.id)
+                .join(tables.series)
+                .join(tables.ticker)
             )
             .where(entity.c.key == sa.any_(array))
         )
@@ -608,11 +588,7 @@ class TickerStore:
             tickers.setdefault(key, []).append(code)
         return {key: sorted(codes) for key, codes in sorted(tickers.items())}
 
-    def has_series(self, ticker: str) -> bool:
-        """Whether the ticker `ticker` has series."""
-        return self._has_series(ticker)
-
-    def _has_series(self, code: str) -> bool:
+    def has_series(self, code: str) -> bool:
         """Whether the ticker `code` has series."""
         series = self.tables.series
         return bool(
@@ -626,8 +602,7 @@ class TickerStore:
 
     def _read(self, code: str | None = None) -> list[Ticker]:
         """The definitions of every ticker, or of the ticker `code`, ordered by code."""
-        t = self.tables
-        ticker, dimension = t.ticker, t.ticker_dimension
+        ticker, dimension = self.tables.ticker, self.tables.ticker_dimension
         entity_type = self.registry.tables.entity_type
         selected = sa.true() if code is None else ticker.c.code == code
         rows = self.connection.execute(sa.select(ticker).where(selected)).all()
@@ -679,6 +654,18 @@ class TickerStore:
                 .scalar_subquery(),
             }
         return row | {"kind": "value", "entity_type_id": None}
+
+
+_TICKER_FIELDS = (
+    "code",
+    "name",
+    "description",
+    "unit",
+    "value_type",
+    "time_axis_mode",
+    "data_table",
+)
+"""The fields of a ticker that its row in the `ticker` table holds."""
 
 
 def _entity_named(

@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -65,6 +66,15 @@ FROZEN_CHANGES = [
 kind."""
 
 
+def update(code: str, changes: dict[str, str]) -> Ticker:
+    """`update_ticker` of the ticker `code`, with `changes` by the names of `Ticker`'s fields, the
+    new code as `code`."""
+    keywords: dict[str, Any] = {
+        "new_code" if field == "code" else field: value for field, value in changes.items()
+    }
+    return update_ticker(code, **keywords)
+
+
 @pytest.mark.parametrize(
     ("changes", "problems"),
     [
@@ -100,7 +110,7 @@ def test_a_change_to_a_frozen_field_of_a_ticker_with_series_is_refused(
     write_points("FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 10.0)])
 
     with pytest.raises(TickerError) as refused:
-        update_ticker("FPOWERGEN", **changes)  # type: ignore[arg-type]
+        update("FPOWERGEN", changes)
 
     assert refused.value.problems == problems
     assert get_ticker("FPOWERGEN") == GENERATION.normalized()
@@ -115,7 +125,7 @@ def test_the_same_change_before_the_tickers_first_series_is_accepted(
 ) -> None:
     expected = dataclasses.replace(GENERATION.normalized(), **changes)  # type: ignore[arg-type]
 
-    assert update_ticker("FPOWERGEN", **changes) == expected  # type: ignore[arg-type]
+    assert update("FPOWERGEN", changes) == expected
 
     assert tickers() == [expected]
     table = stored_data_table(registry, expected.data_table)
@@ -141,7 +151,7 @@ def test_a_new_code_that_another_ticker_has_is_refused() -> None:
     create_ticker(dataclasses.replace(GENERATION, code="FGEN"))
 
     with pytest.raises(TickerError) as refused:
-        update_ticker("FPOWERGEN", code="FGEN")
+        update_ticker("FPOWERGEN", new_code="FGEN")
 
     assert refused.value.problems == ["there is a ticker with the code FGEN already"]
 
@@ -544,19 +554,19 @@ def test_one_transaction_counts_a_tickers_series_and_points_and_changes_it_sever
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        catalog = TickerStore(connection, registry)
-        assert catalog.counts("FPOWERGEN") == TickerCounts(series=2, points=10)
+        store = TickerStore(connection, registry)
+        assert store.counts("FPOWERGEN") == TickerCounts(series=2, points=10)
 
-        catalog.add_dimension("FPOWERGEN", SOURCE, default="cen")
-        PointWriter(catalog).write(
+        store.add_dimension("FPOWERGEN", SOURCE, default="cen")
+        PointWriter(store).write(
             "FPOWERGEN", [point("cl.site.t", "diesel", at(1, 0), 1.0) | {"source": "own"}]
         )
-        catalog.delete_points("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"}, until="2026-01-02")
-        assert catalog.counts("FPOWERGEN") == TickerCounts(series=3, points=8)
+        store.delete_points("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"}, until="2026-01-02")
+        assert store.counts("FPOWERGEN") == TickerCounts(series=3, points=8)
 
-        catalog.delete_series("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"})
-        catalog.update("FPOWERGEN", unit="GWh")
-        assert catalog.counts("FPOWERGEN") == TickerCounts(series=2, points=6)
+        store.delete_series("FPOWERGEN", SITE_S_DIESEL | {"source": "cen"})
+        store.update("FPOWERGEN", {"unit": "GWh"})
+        assert store.counts("FPOWERGEN") == TickerCounts(series=2, points=6)
 
     assert get_ticker("FPOWERGEN").unit == "GWh"
     assert points_in(registry, "generation") == 6

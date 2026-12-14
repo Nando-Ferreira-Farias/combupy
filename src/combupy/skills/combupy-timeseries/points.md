@@ -1,6 +1,6 @@
 # Writing points
 
-`write_points(ticker, rows)` writes a ticker's points in bulk, in long format: one column per
+`write_points(code, rows)` writes a ticker's points in bulk, in long format: one column per
 dimension, then `ref_ts`, `issue_ts` on a double-axis ticker, and `value`. The examples write the
 tickers of [tickers.md](tickers.md).
 

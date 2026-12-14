@@ -121,8 +121,8 @@ A data table stays when its last ticker is deleted, empty, and a later ticker ma
 
 ## Changing a ticker
 
-`update_ticker(ticker, ...)` changes the fields of the ticker whose code is `ticker` that it is
-given. `code=` gives a new code:
+`update_ticker(code, ...)` changes the fields of the ticker `code` that it is given.
+`new_code=` gives a new code:
 
 ```python
 from combupy.timeseries import update_ticker
@@ -143,7 +143,7 @@ combupy.timeseries.definitions.TickerError: the ticker POWERGEN is refused:
 A ticker's dimensions are only ever appended. Removing, renaming or reordering one is refused, even
 before the first series, as is changing a dimension's kind or entity type: a query names every
 dimension, so a dimension that changed would change what the queries already written mean.
-`add_dimension(ticker, dimension, *, default=None)` appends one, as `update_ticker`'s
+`add_dimension(code, dimension, *, default=None)` appends one, as `update_ticker`'s
 `dimensions` and `defaults` do:
 
 ```python
@@ -159,7 +159,7 @@ type or a subtype. Queries of the ticker then state an operation for the new dim
 query written before it is refused until it does. {doc}`/howto/add-a-dimension` shows it from the
 ticker files.
 
-`delete_ticker(ticker, *, cascade=False)` deletes a ticker. One that has series is deleted only
+`delete_ticker(code, *, cascade=False)` deletes a ticker. One that has series is deleted only
 with `cascade=True`, which deletes its series and their points too, and refused otherwise:
 
 ```text
@@ -169,7 +169,7 @@ combupy.timeseries.definitions.TickerError: the ticker POWERGEN is refused:
 
 ## Writing points
 
-`write_points(ticker, rows)` writes a ticker's points, given in long format: a row per point, with
+`write_points(code, rows)` writes a ticker's points, given in long format: a row per point, with
 a column per dimension, then `ref_ts`, `issue_ts` on a double-axis ticker, and `value`.
 
 ```python
@@ -225,7 +225,7 @@ frame["value"] = frame["value"].astype("Int64")
 
 ## Deleting series and points
 
-`delete_series(ticker, series)` deletes a series, with its points. `series` gives its value of each
+`delete_series(code, series)` deletes a series, with its points. `series` gives its value of each
 of the ticker's dimensions, by name:
 
 ```python
@@ -235,7 +235,7 @@ delete_series("POWERGEN", {"power_plant": "cl.plant.chillan_solar"})
 delete_points("POWERGEN", {"power_plant": "cl.plant.antuco_hydro"}, "2026-01-15", "2026-01-16")
 ```
 
-`delete_points(ticker, series, from_=None, until=None)` deletes a series' points whose `ref_ts` is
+`delete_points(code, series, from_=None, until=None)` deletes a series' points whose `ref_ts` is
 from `from_`, included, until `until`, excluded; None leaves that side open. On a double-axis
 ticker, it deletes every issue of those `ref_ts`. The series stays, even with no points left.
 

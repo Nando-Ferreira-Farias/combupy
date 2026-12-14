@@ -1,6 +1,6 @@
 """The point writer: a ticker's points, written in bulk, in one transaction per call.
 
-`write_points(ticker, rows)` takes rows, or a pandas or a polars DataFrame, in long format: one
+`write_points(code, rows)` takes rows, or a pandas or a polars DataFrame, in long format: one
 column per dimension, then `ref_ts`, `issue_ts` on a double-axis ticker, and `value`. In one
 transaction, it:
 
@@ -65,18 +65,18 @@ class PointError(RefusedError):
     refused = "the points of {ticker} are"
 
 
-def write_points(ticker: str, rows: Points) -> None:
-    """Write the points of the ticker `ticker` that `rows` hold, in long format: one column per
+def write_points(code: str, rows: Points) -> None:
+    """Write the points of the ticker `code` that `rows` hold, in long format: one column per
     dimension, then `ref_ts`, `issue_ts` if the ticker has a double axis, and `value`. `rows` are
     mappings of column names to values, or a pandas or a polars DataFrame, whose missing values
     (NaN, NaT, NA or null) are None.
 
     An entity dimension's value may be an entity, its id or its key. A point that exists takes
-    the new value. Raises `LookupError` if there is no ticker `ticker`, and `PointError`, writing
+    the new value. Raises `LookupError` if there is no ticker `code`, and `PointError`, writing
     nothing, if a row or an entity is wrong.
     """
     with transaction() as store:
-        PointWriter(store).write(ticker, rows)
+        PointWriter(store).write(code, rows)
 
 
 class PointWriter:

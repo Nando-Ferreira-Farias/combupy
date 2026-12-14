@@ -167,7 +167,7 @@ def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str
 
 
 def _wide(
-    ticker: str, names: Sequence[str], records: Sequence[tuple[Any, ...]], pivoted: Sequence[str]
+    code: str, names: Sequence[str], records: Sequence[tuple[Any, ...]], pivoted: Sequence[str]
 ) -> tuple[tuple[str, ...], list[tuple[Any, ...]], dict[str, dict[str, Any]]]:
     """The names, records and `columns` map of a wide result, from records that hold the
     columns `names`, then an array of each of the `pivoted` dimensions' values and one of the
@@ -191,7 +191,7 @@ def _wide(
             row[column] = value
         cells.append(row)
     if clashes := [*(name for name in names if name in combinations), *joined_alike]:
-        raise QueryError(ticker, [f"pivoting gives more than one column {listed(clashes)}"])
+        raise QueryError(code, [f"pivoting gives more than one column {listed(clashes)}"])
     columns = sorted(combinations, key=combinations.__getitem__)
     return (
         (*names, *columns),

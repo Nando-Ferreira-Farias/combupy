@@ -497,12 +497,12 @@ def test_an_edit_waits_for_another_sessions_change_to_the_ticker(registry: Regis
     create_ticker(GENERATION)
 
     with registry.engine.begin() as connection:
-        catalog = TickerStore(connection, registry)
-        catalog.update("FPOWERGEN", unit="GWh")
+        store = TickerStore(connection, registry)
+        store.update("FPOWERGEN", {"unit": "GWh"})
         second = in_another_session(
             registry, lambda: update_ticker("FPOWERGEN", description="Gross")
         )
-        catalog.update("FPOWERGEN", name="Gross generation")
+        store.update("FPOWERGEN", {"name": "Gross generation"})
 
     assert second.result(timeout=10) == dataclasses.replace(
         GENERATION.normalized(), name="Gross generation", description="Gross", unit="GWh"

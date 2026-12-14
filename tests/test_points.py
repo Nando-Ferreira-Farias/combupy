@@ -127,7 +127,7 @@ def test_points_written_from_rows_read_back_through_a_filter_query() -> None:
 def series_of(registry: Registry, code: str) -> list[list[str]]:
     """The dimension values of the ticker `code`'s series, as the series table holds them.
 
-    No public read lists series yet, so this reads the catalog's tables."""
+    No public read lists series yet, so this reads the series table."""
     tables = registry.timeseries_tables
     series, ticker = tables.series, tables.ticker
     with registry.engine.connect() as connection:

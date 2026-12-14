@@ -140,7 +140,7 @@ class Command(BaseCommand):
             return DATA_ERROR if violations else 0
         print_text(plans, settings.TIME_ZONE)
         if ticker_plan is not None:
-            ticker_output.print_plan(ticker_plan)
+            ticker_output.print_ticker_plan(ticker_plan)
         if violations:
             count = "a rule" if len(violations) == 1 else f"{len(violations)} rules"
             lines = "".join(f"\n  {violation}" for violation in violations)
@@ -231,7 +231,7 @@ def as_json(
     return {
         "executed": executed,
         "plans": [plan_json(plan, time_zone) for plan in plans],
-        "tickers": None if ticker_plan is None else ticker_output.plan_json(ticker_plan),
+        "tickers": None if ticker_plan is None else ticker_output.ticker_plan_json(ticker_plan),
         "violations": [violation_json(violation) for violation in violations],
     }
 

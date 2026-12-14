@@ -25,7 +25,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 import sqlalchemy as sa
 
@@ -46,7 +46,7 @@ from combupy.timeseries.definitions import (
 from combupy.timeseries.store import TickerCounts, TickerStore
 from combupy.timeseries.ticker_files import DesiredTickers
 
-FIELDS = ("name", "description", "unit", "value_type", "time_axis_mode", "data_table")
+UPDATABLE_FIELDS = ("name", "description", "unit", "value_type", "time_axis_mode", "data_table")
 """The fields of a ticker that an update may change: its labels, and, until it has series, the
 frozen ones but its code."""
 
@@ -153,7 +153,7 @@ def sync_with_tickers(
     registry = current()
     planned: list[TickerPlan] = []
 
-    def then(connection: sa.Connection, entities: Mapping[str, ResolvedEntity]) -> None:
+    def carry_out(connection: sa.Connection, entities: Mapping[str, ResolvedEntity]) -> None:
         planned.append(
             _carry_out(
                 TickerStore(connection, registry),
@@ -164,7 +164,7 @@ def sync_with_tickers(
             )
         )
 
-    plans = sync_all(desired, dry_run=dry_run, no_delete=no_delete, then=then)
+    plans = sync_all(desired, dry_run=dry_run, no_delete=no_delete, after_write=carry_out)
     return plans, planned[0]
 
 
@@ -197,8 +197,7 @@ def _carry_out(
                 case CreateTicker(ticker=ticker):
                     store.create(ticker)
                 case UpdateTicker(code=code, changes=changes):
-                    fields: dict[str, Any] = {name: new for name, (_, new) in changes.items()}
-                    store.update(code, **fields)
+                    store.update(code, {name: new for name, (_, new) in changes.items()})
                 case AddDimension(code=code, dimension=dimension, default=default):
                     store.add_dimension(code, dimension, default=default)
                 case DeleteTicker(ticker=ticker):
@@ -221,13 +220,13 @@ def plan_tickers(
     against `entities`, the registry's entities by key, as the write leaves them."""
     stored = {ticker.code: ticker for ticker in store.all()}
     desired = {ticker.code: ticker.normalized() for ticker in tickers.tickers}
-    tables = _DataTables(store)
+    tables = _PlannedDataTables(store)
     entries: list[TickerPlanEntry] = []
     violations: list[TickerViolation] = []
     for code in sorted(stored.keys() | desired.keys()):
         if code not in stored:
             entries.append(CreateTicker(desired[code]))
-            found = tables.take(desired[code])
+            found = tables.provide(desired[code])
         elif code not in desired:
             if not no_delete:
                 entries.append(DeleteTicker(stored[code], store.counts(code)))
@@ -252,13 +251,13 @@ def _changes(
     desired: Ticker,
     defaults: Mapping[str, str],
     entities: Mapping[str, ResolvedEntity],
-    tables: _DataTables,
+    tables: _PlannedDataTables,
 ) -> tuple[list[TickerPlanEntry], list[str]]:
     """The entries that turn the ticker `stored` into `desired`, which `defaults` gives the
     defaults of, and the problems with them."""
     changes = {
         name: (getattr(stored, name), getattr(desired, name))
-        for name in FIELDS
+        for name in UPDATABLE_FIELDS
         if getattr(stored, name) != getattr(desired, name)
     }
     frozen = any(name in FROZEN_FIELDS for name in changes)
@@ -267,7 +266,7 @@ def _changes(
     )
     added, found = change_problems(stored, desired, defaults, has_series=has_series)
     if not has_series and stored.storage != desired.storage:
-        found += tables.take(desired)
+        found += tables.provide(desired)
     entries: list[TickerPlanEntry] = [UpdateTicker(stored.code, changes)] if changes else []
     for dimension in added:
         default = defaults.get(dimension.name)
@@ -291,7 +290,7 @@ def _entity_problems(
     return [] if problem is None else [f"{dimension.name}: {problem}"]
 
 
-class _DataTables:
+class _PlannedDataTables:
     """The kinds of point that the data tables hold, as the plan leaves them: those that exist,
     and those that the tickers the plan creates or moves would create."""
 
@@ -299,7 +298,7 @@ class _DataTables:
         self.data_tables = store.data_tables
         self.kinds: dict[str, PointKind | None] = {}
 
-    def take(self, ticker: Ticker) -> list[str]:
+    def provide(self, ticker: Ticker) -> list[str]:
         """Why `ticker`'s points can't go in the data table it names, if they can't. A data table
         that doesn't exist yet takes the kind of the first ticker naming it."""
         name = ticker.data_table

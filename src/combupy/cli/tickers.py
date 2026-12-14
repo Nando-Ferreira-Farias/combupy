@@ -54,7 +54,7 @@ def ticker_files(folders: Sequence[Path], settings: Settings) -> Path | None:
     return shown
 
 
-OPS = {
+TICKER_OPS = {
     "create": "creates",
     "update": "updates",
     "add_dimension": "added_dimensions",
@@ -63,15 +63,15 @@ OPS = {
 """The ticker plan's entries of each op, as its JSON object names them."""
 
 
-def plan_json(plan: TickerPlan) -> dict[str, list[object]]:
+def ticker_plan_json(plan: TickerPlan) -> dict[str, list[object]]:
     """The ticker plan as a JSON object: its entries by op."""
-    entries: dict[str, list[object]] = {name: [] for name in OPS.values()}
+    entries: dict[str, list[object]] = {name: [] for name in TICKER_OPS.values()}
     for entry in plan.entries:
-        entries[OPS[entry.op]].append(entry_json(entry))
+        entries[TICKER_OPS[entry.op]].append(ticker_entry_json(entry))
     return entries
 
 
-def entry_json(entry: TickerPlanEntry) -> dict[str, object]:
+def ticker_entry_json(entry: TickerPlanEntry) -> dict[str, object]:
     """A ticker plan entry as a JSON object."""
     match entry.op:
         case "create":
@@ -114,18 +114,18 @@ def dimension_json(dimension: Dimension) -> dict[str, object]:
     return {"name": dimension.name, "kind": dimension.kind, "entity_type": entity_type}
 
 
-SIGNS = {"create": "+", "update": "~", "add_dimension": "+", "delete": "-"}
+TICKER_SIGNS = {"create": "+", "update": "~", "add_dimension": "+", "delete": "-"}
 """How a line of the text output marks each op of the ticker plan."""
 
 
-def print_plan(plan: TickerPlan) -> None:
+def print_ticker_plan(plan: TickerPlan) -> None:
     """Print the ticker plan: a line of counts, then a line per entry."""
-    print(f"tickers: {summary(plan)}")
+    print(f"tickers: {ticker_summary(plan)}")
     for entry in plan.entries:
-        print(f"  {SIGNS[entry.op]} {entry.code}  {entry_text(entry)}")
+        print(f"  {TICKER_SIGNS[entry.op]} {entry.code}  {ticker_entry_text(entry)}")
 
 
-def summary(plan: TickerPlan) -> str:
+def ticker_summary(plan: TickerPlan) -> str:
     """What the ticker plan does, counted."""
     parts = []
     for op, one, many in (
@@ -140,7 +140,7 @@ def summary(plan: TickerPlan) -> str:
     return ", ".join(parts) or "nothing to change"
 
 
-def entry_text(entry: TickerPlanEntry) -> str:
+def ticker_entry_text(entry: TickerPlanEntry) -> str:
     """What a ticker plan entry does, after its sign and ticker code."""
     match entry.op:
         case "create":

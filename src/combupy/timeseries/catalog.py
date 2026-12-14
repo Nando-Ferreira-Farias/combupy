@@ -564,6 +564,10 @@ class TickerCatalog:
         ).one()
         return TickerCounts(series=counted[0], points=counted[1])
 
+    def has_series(self, ticker: str) -> bool:
+        """Whether the ticker `ticker` has series."""
+        return self._has_series(ticker)
+
     def _has_series(self, code: str) -> bool:
         """Whether the ticker `code` has series."""
         series = self.tables.series

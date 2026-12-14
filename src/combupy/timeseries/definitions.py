@@ -85,6 +85,40 @@ type Dimension = EntityDimension | ValueDimension
 
 
 @dataclass(frozen=True)
+class PointKind:
+    """The kind of point a ticker has, and a data table holds: a value type, on a time axis."""
+
+    value_type: ValueType
+    time_axis_mode: TimeAxisMode
+
+    def mismatches(self, storage: Storage) -> list[str]:
+        """Why the points that `storage` says a ticker has can't go in a data table that holds
+        this kind of point, if they can't."""
+        found = []
+        name, kind = storage.data_table, storage.kind
+        if kind.value_type != self.value_type:
+            found.append(
+                f"the data table {name} holds {self.value_type} points, not {kind.value_type}"
+                " points"
+            )
+        if kind.time_axis_mode != self.time_axis_mode:
+            found.append(
+                f"the data table {name} holds {self.time_axis_mode}-axis points,"
+                f" not {kind.time_axis_mode}-axis points"
+            )
+        return found
+
+
+@dataclass(frozen=True)
+class Storage:
+    """Where a ticker's points are stored, and what they are: the name of its data table, and
+    its kind of point."""
+
+    data_table: str
+    kind: PointKind
+
+
+@dataclass(frozen=True)
 class Ticker:
     """A kind of time series: its code, labels, value type, time axis mode, data table, and the
     dimensions that tell its series apart, in order."""
@@ -102,6 +136,11 @@ class Ticker:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "dimensions", tuple(self.dimensions))
+
+    @property
+    def storage(self) -> Storage:
+        """Where the ticker's points are stored, and what they are."""
+        return Storage(self.data_table, PointKind(self.value_type, self.time_axis_mode))
 
     def normalized(self) -> Ticker:
         """The same ticker, with entity types as codes."""

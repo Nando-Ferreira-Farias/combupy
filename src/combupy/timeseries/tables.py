@@ -8,8 +8,8 @@ autogenerate compares the registry's metadata with the database, and these table
 another chain. The foreign keys to `entity_type` and `entity` name the registry's tables, in the
 registry schema.
 
-`data_table(schema, name, value_type, time_axis_mode)` builds a data table: `series_id`, `ref_ts`,
-`issue_ts` on a double axis, and `value` of the ticker's value type, with the primary key
+`data_table(schema, storage)` builds the data table a ticker's `Storage` names: `series_id`,
+`ref_ts`, `issue_ts` on a double axis, and `value` of the ticker's value type, with the primary key
 `(series_id, ref_ts[, issue_ts])`. Data tables are created at runtime, outside every migration
 chain (`combupy.timeseries.data_tables`).
 
@@ -29,7 +29,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from combupy.schema.tables import NAMING_CONVENTION, RegistryTables
-from combupy.timeseries.definitions import TimeAxisMode, ValueType
+from combupy.timeseries.definitions import Storage, ValueType
 
 VALUE_COLUMN_TYPES: dict[ValueType, Callable[[], sa.types.TypeEngine[Any]]] = {
     "float": sa.Double,
@@ -106,22 +106,25 @@ class TimeseriesTables:
             ),
         )
 
+    def ticker_id(self, code: str) -> sa.ScalarSelect[int]:
+        """The id of the ticker `code`, as a subquery."""
+        return sa.select(self.ticker.c.id).where(self.ticker.c.code == code).scalar_subquery()
 
-def data_table(
-    schema: str, name: str, value_type: ValueType, time_axis_mode: TimeAxisMode
-) -> sa.Table:
-    """The data table `name` of tickers of `value_type` and `time_axis_mode`, in `schema`.
+
+def data_table(schema: str, storage: Storage) -> sa.Table:
+    """The data table that `storage` names, in `schema`, for its kind of point.
 
     Each call builds it in metadata of its own, so that a data table that was never created
     leaves nothing behind.
     """
     metadata = sa.MetaData(schema=schema, naming_convention=NAMING_CONVENTION)
     issue_ts = [sa.Column("issue_ts", TIMESTAMP(), primary_key=True)]
+    kind = storage.kind
     return sa.Table(
-        name,
+        storage.data_table,
         metadata,
         sa.Column("series_id", sa.BigInteger, primary_key=True),
         sa.Column("ref_ts", TIMESTAMP(), primary_key=True),
-        *(issue_ts if time_axis_mode == "double" else []),
-        sa.Column("value", VALUE_COLUMN_TYPES[value_type]()),
+        *(issue_ts if kind.time_axis_mode == "double" else []),
+        sa.Column("value", VALUE_COLUMN_TYPES[kind.value_type]()),
     )

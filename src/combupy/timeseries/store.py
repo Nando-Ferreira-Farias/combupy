@@ -230,7 +230,7 @@ class TickerStore:
         self.lock(ticker.code)
         if self._find(ticker.code) is not None:
             raise TickerError(ticker.code, ["there is a ticker with this code already"])
-        if found := self.data_tables.provide(ticker):
+        if found := self.data_tables.provide(ticker.storage):
             raise TickerError(ticker.code, found)
         t = self.tables
         ticker_id = self.connection.execute(
@@ -311,8 +311,8 @@ class TickerStore:
         found.extend(refused)
         values, wrong = self._default_values(added, defaults or {}, has_series)
         found.extend(wrong)
-        if not found and _point_kind(changed) != _point_kind(stored):
-            found.extend(self.data_tables.provide(changed))
+        if not found and changed.storage != stored.storage:
+            found.extend(self.data_tables.provide(changed.storage))
         if found:
             raise TickerError(ticker, found)
         t = self.tables
@@ -359,7 +359,7 @@ class TickerStore:
                 ],
             )
         series = self.tables.series
-        self._delete_series(definition, series.c.ticker_id == self._id(ticker))
+        self._delete_series(definition, series.c.ticker_id == self.tables.ticker_id(ticker))
         t = self.tables.ticker
         self.connection.execute(sa.delete(t).where(t.c.code == ticker))
 
@@ -425,7 +425,7 @@ class TickerStore:
         series = self.tables.series
         series_id = self.connection.execute(
             sa.select(series.c.id).where(
-                series.c.ticker_id == self._id(ticker.code),
+                series.c.ticker_id == self.tables.ticker_id(ticker.code),
                 series.c.dimension_values
                 == sa.cast(postgresql.array(elements), postgresql.ARRAY(sa.Text)),
             )
@@ -449,9 +449,7 @@ class TickerStore:
 
     def _data_table(self, ticker: Ticker) -> sa.Table:
         """The data table of `ticker`'s points."""
-        return data_table(
-            self.tables.schema, ticker.data_table, ticker.value_type, ticker.time_axis_mode
-        )
+        return data_table(self.tables.schema, ticker.storage)
 
     def _default_values(
         self, added: Sequence[Dimension], defaults: Mapping[str, object], has_series: bool
@@ -554,11 +552,11 @@ class TickerStore:
             sa.select(
                 sa.select(sa.func.count())
                 .select_from(series)
-                .where(series.c.ticker_id == self._id(ticker))
+                .where(series.c.ticker_id == self.tables.ticker_id(ticker))
                 .scalar_subquery(),
                 sa.select(sa.func.count())
                 .select_from(data.join(series, data.c.series_id == series.c.id))
-                .where(series.c.ticker_id == self._id(ticker))
+                .where(series.c.ticker_id == self.tables.ticker_id(ticker))
                 .scalar_subquery(),
             )
         ).one()
@@ -598,14 +596,9 @@ class TickerStore:
         series = self.tables.series
         return bool(
             self.connection.execute(
-                sa.select(sa.exists().where(series.c.ticker_id == self._id(code)))
+                sa.select(sa.exists().where(series.c.ticker_id == self.tables.ticker_id(code)))
             ).scalar_one()
         )
-
-    def _id(self, code: str) -> sa.ScalarSelect[int]:
-        """The id of the ticker `code`, as a subquery."""
-        t = self.tables.ticker
-        return sa.select(t.c.id).where(t.c.code == code).scalar_subquery()
 
     def _find(self, code: str) -> Ticker | None:
         return next(iter(self._read(code)), None)
@@ -665,11 +658,6 @@ class TickerStore:
                 .scalar_subquery(),
             }
         return row | {"kind": "value", "entity_type_id": None}
-
-
-def _point_kind(ticker: Ticker) -> tuple[str, str, str]:
-    """Where `ticker`'s points are stored, and what they are."""
-    return ticker.data_table, ticker.value_type, ticker.time_axis_mode
 
 
 def _entity_named(

@@ -185,14 +185,9 @@ class Compiler:
     def points(self) -> Frame:
         """Every point of the ticker's series, with a column per dimension."""
         tables = self.registry.timeseries_tables
-        series, ticker = tables.series, tables.ticker
+        series = tables.series
         settings = self.registry.settings
-        data = data_table(
-            settings.TIMESERIES_SCHEMA,
-            self.ticker.data_table,
-            self.ticker.value_type,
-            self.ticker.time_axis_mode,
-        )
+        data = data_table(settings.TIMESERIES_SCHEMA, self.ticker.storage)
         source: sa.FromClause = series
         dimensions: dict[str, Column] = {}
         for position, dimension in enumerate(self.ticker.dimensions, start=1):
@@ -204,12 +199,11 @@ class Compiler:
                 value = entity.c.key
             dimensions[dimension.name] = value
         source = source.join(data, data.c.series_id == series.c.id)
-        ticker_id = sa.select(ticker.c.id).where(ticker.c.code == self.ticker.code)
         self.data = data
         """The ticker's data table, which the issue mode reads again for later issues."""
         issue_ts = data.c.issue_ts if self.ticker.time_axis_mode == "double" else None
         return Frame(source, dimensions, data.c.ref_ts, data.c.value, issue_ts=issue_ts).where(
-            series.c.ticker_id == ticker_id.scalar_subquery()
+            series.c.ticker_id == tables.ticker_id(self.ticker.code)
         )
 
     def range(self, frame: Frame) -> Frame:

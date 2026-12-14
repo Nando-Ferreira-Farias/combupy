@@ -13,36 +13,12 @@ schema until the transaction ends. Take it after every ticker lock the transacti
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import timedelta
 
 import sqlalchemy as sa
 
-from combupy.timeseries.definitions import Ticker, TimeAxisMode, ValueType
+from combupy.timeseries.definitions import PointKind, Storage
 from combupy.timeseries.tables import VALUE_COLUMN_TYPES, data_table
-
-
-@dataclass(frozen=True)
-class PointKind:
-    """The kind of point a data table holds."""
-
-    value_type: ValueType
-    time_axis_mode: TimeAxisMode
-
-    def mismatches(self, ticker: Ticker) -> list[str]:
-        """Why `ticker`'s points can't go in the data table, if anything."""
-        found = []
-        if ticker.value_type != self.value_type:
-            found.append(
-                f"the data table {ticker.data_table} holds {self.value_type} points,"
-                f" not {ticker.value_type} points"
-            )
-        if ticker.time_axis_mode != self.time_axis_mode:
-            found.append(
-                f"the data table {ticker.data_table} holds {self.time_axis_mode}-axis points,"
-                f" not {ticker.time_axis_mode}-axis points"
-            )
-        return found
 
 
 class DataTables:
@@ -77,23 +53,23 @@ class DataTables:
             raise ValueError(f"the time-series schema has a table {name} that isn't a data table")
         return PointKind(value_type, "double" if "issue_ts" in columns else "single")
 
-    def provide(self, ticker: Ticker) -> list[str]:
-        """Create the data table that `ticker` names, unless it exists. Returns why `ticker`'s
-        points can't go in it, if they can't."""
+    def provide(self, storage: Storage) -> list[str]:
+        """Create the data table that `storage` names, for its kind of point, unless it exists.
+        Returns why points of that kind can't go in it, if they can't."""
         try:
-            kind = self.point_kind(ticker.data_table)
+            kind = self.point_kind(storage.data_table)
             if kind is None:
                 self._lock()
-                kind = self.point_kind(ticker.data_table)
+                kind = self.point_kind(storage.data_table)
         except ValueError as error:
             return [str(error)]
         if kind is not None:
-            return kind.mismatches(ticker)
-        self._create(ticker)
+            return kind.mismatches(storage)
+        self._create(storage)
         return []
 
-    def _create(self, ticker: Ticker) -> None:
-        table = data_table(self.schema, ticker.data_table, ticker.value_type, ticker.time_axis_mode)
+    def _create(self, storage: Storage) -> None:
+        table = data_table(self.schema, storage)
         table.create(self.connection)
         self.connection.execute(
             sa.text(

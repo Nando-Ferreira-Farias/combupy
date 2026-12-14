@@ -96,7 +96,7 @@ or with the ticker files.
 
 ```{eval-rst}
 .. automodule:: combupy.timeseries.definitions
-   :members: problems, code_problem, value_type_problem, time_axis_mode_problem, data_table_problem, dimension_name_problem, FROZEN_FIELDS, frozen_problems, dimension_changes, DIMENSION_KINDS, POINT_COLUMNS, TICKER_TABLES
+   :members: PointKind, Storage, problems, code_problem, value_type_problem, time_axis_mode_problem, data_table_problem, dimension_name_problem, FROZEN_FIELDS, frozen_problems, dimension_changes, DIMENSION_KINDS, POINT_COLUMNS, TICKER_TABLES
 ```
 
 ### The tickers in the database: `combupy.timeseries.store`

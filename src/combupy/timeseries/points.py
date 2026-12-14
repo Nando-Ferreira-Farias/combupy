@@ -133,7 +133,7 @@ class PointWriter:
             postgresql.insert(series)
             .from_select(
                 ["ticker_id", "dimension_values"],
-                sa.select(self._ticker_id(staging.ticker), dimension_values)
+                sa.select(tables.ticker_id(staging.ticker.code), dimension_values)
                 .select_from(source)
                 .distinct(),
             )
@@ -164,13 +164,9 @@ class PointWriter:
     def _upsert(self, staging: Staging) -> None:
         """Write the staged points into the data table: the last of each point's rows."""
         ticker = staging.ticker
-        series = self.registry.timeseries_tables.series
-        data = data_table(
-            self.registry.settings.TIMESERIES_SCHEMA,
-            ticker.data_table,
-            ticker.value_type,
-            ticker.time_axis_mode,
-        )
+        tables = self.registry.timeseries_tables
+        series = tables.series
+        data = data_table(self.registry.settings.TIMESERIES_SCHEMA, ticker.storage)
         source, dimension_values = staging.series_values(self.registry.tables.entity)
         staged = staging.table.c
         key = [
@@ -183,7 +179,7 @@ class PointWriter:
                 source.join(
                     series,
                     sa.and_(
-                        series.c.ticker_id == self._ticker_id(ticker),
+                        series.c.ticker_id == tables.ticker_id(ticker.code),
                         series.c.dimension_values == dimension_values,
                     ),
                 )
@@ -199,10 +195,6 @@ class PointWriter:
                 index_elements=list(data.primary_key), set_={"value": upsert.excluded.value}
             )
         )
-
-    def _ticker_id(self, ticker: Ticker) -> sa.ScalarSelect[int]:
-        t = self.registry.timeseries_tables.ticker
-        return sa.select(t.c.id).where(t.c.code == ticker.code).scalar_subquery()
 
 
 def entity_problems(

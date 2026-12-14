@@ -33,11 +33,11 @@ from combupy.facts import DesiredState
 from combupy.registry import Registry, current
 from combupy.state import ResolvedEntity
 from combupy.sync import Plan, sync_all
-from combupy.timeseries.data_tables import PointKind
 from combupy.timeseries.definitions import (
     FROZEN_FIELDS,
     Dimension,
     EntityDimension,
+    PointKind,
     Ticker,
     TickerError,
     dimension_changes,
@@ -267,7 +267,7 @@ def _changes(
     found = []
     if has_series:
         found += frozen_problems(stored, desired)
-    elif _point_kind(stored) != _point_kind(desired):
+    elif stored.storage != desired.storage:
         found += tables.take(desired)
     found += refused
     entries: list[TickerPlanEntry] = [UpdateTicker(stored.code, changes)] if changes else []
@@ -319,11 +319,6 @@ class _DataTables:
                 return [str(error)]
         kind = self.kinds[name]
         if kind is None:
-            self.kinds[name] = PointKind(ticker.value_type, ticker.time_axis_mode)
+            self.kinds[name] = ticker.storage.kind
             return []
-        return kind.mismatches(ticker)
-
-
-def _point_kind(ticker: Ticker) -> tuple[str, str, str]:
-    """Where `ticker`'s points are stored, and what they are."""
-    return ticker.data_table, ticker.value_type, ticker.time_axis_mode
+        return kind.mismatches(ticker.storage)

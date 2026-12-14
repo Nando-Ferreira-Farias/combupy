@@ -107,7 +107,9 @@ the bucket's start, with the aggregations reduce takes.
   with `|` in the ticker's dimension order, such as `diesel|avg`. A cell with no point is None.
   `result.columns` maps each column to its values, by dimension:
   `result.columns["diesel|avg"] == {"fuel": "diesel", "scenario": "avg"}`.
-- On an `int` ticker, sum, min, max and count stay whole numbers and mean is a float.
+- On an `int` ticker, sum, min, max and count stay whole numbers and mean is a float. A count is
+  always whole: `result.value_type` is the values' type, which types a DataFrame's column even
+  when it has no values.
 - In Python, a local `ref_ts` in the hour repeated when the clocks go back compares unequal to the
   same instant in another zone: compare such values in UTC.
 

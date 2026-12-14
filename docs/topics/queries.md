@@ -366,6 +366,8 @@ A query applies its parts in this order, whatever order the builder's methods we
 
 - `ticker`: the ticker's definition;
 - `time_zone`: the query's time zone, which every `ref_ts` and `issue_ts` of the result is in;
+- `value_type`: the type of the values: the ticker's, or what the query's last aggregation gives,
+  an int for `count`, and for `mean` a float, or a decimal on a `numeric` ticker;
 - `names`: the columns. In the long format, a column per dimension left, in the ticker's order,
   then `ref_ts`, then `issue_ts` when the query reads every issue, then `value`. In the wide
   format, the columns that aren't pivoted in that order, then a column per combination of pivoted
@@ -388,7 +390,8 @@ DataFrame, and need pandas or polars, which you install yourself: without it, th
 | `ref_ts` and `issue_ts` | `datetime64[us, <time zone>]` | `Datetime("us", <time zone>)` |
 
 Missing values are NaN, NA or NaT in pandas, and null in polars. A column with no values, none
-read or only NULLs, is typed as the ticker's values, or as text for a dimension.
+read or only NULLs, is typed as `value_type`, or as text for a dimension: a count is an integer
+column even when no point was counted.
 
 ## Errors
 

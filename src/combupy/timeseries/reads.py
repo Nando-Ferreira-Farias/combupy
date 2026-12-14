@@ -25,7 +25,7 @@ import sqlalchemy as sa
 from combupy.text import listed
 from combupy.timeseries import frames
 from combupy.timeseries.compiler import compile_query
-from combupy.timeseries.definitions import Ticker
+from combupy.timeseries.definitions import Ticker, ValueType
 from combupy.timeseries.query_model import Query, QueryError
 from combupy.timeseries.store import TickerStore, transaction
 
@@ -51,6 +51,9 @@ class QueryResult:
     """The definition of the ticker that was read."""
     time_zone: str
     """The query's time zone."""
+    value_type: ValueType
+    """The type of the points' values: the ticker's, or what the query's last aggregation gives:
+    an int for `count`, and for `mean` a float, or a decimal on a `numeric` ticker."""
     names: tuple[str, ...]
     """The names of the columns. In the long format: one per dimension left, then `ref_ts`,
     `issue_ts` when every issue of a double-axis ticker is read, and `value`. In the wide format:
@@ -74,8 +77,8 @@ class QueryResult:
 
         Each column's dtype follows its values: float64, Int64, object (of Decimals), boolean,
         str, and datetime64[us, `time_zone`] for `ref_ts` and `issue_ts`. Missing values are NaN,
-        NA or NaT. A column with no values (none read, or only NULLs) is typed as the ticker's
-        values, or as text for a dimension."""
+        NA or NaT. A column with no values (none read, or only NULLs) is typed as `value_type`, or
+        as text for a dimension."""
         return frames.pandas_frame(self._columns(), self.time_zone)
 
     def to_polars(self) -> polars.DataFrame:
@@ -84,13 +87,13 @@ class QueryResult:
 
         Each column's type follows its values: Float64, Int64, Decimal, Boolean, String, and
         Datetime("us", `time_zone`) for `ref_ts` and `issue_ts`. Missing values are null. A column
-        with no values (none read, or only NULLs) is typed as the ticker's values, or as text for
-        a dimension."""
+        with no values (none read, or only NULLs) is typed as `value_type`, or as text for a
+        dimension."""
         return frames.polars_frame(self._columns(), self.time_zone)
 
     def _columns(self) -> list[frames.Column]:
         """The result's columns, each with the type of its values. The type depends only on the
-        column's name and values (and the ticker, for a column without values), so that a wide
+        column's name and values (and `value_type`, for a column without values), so that a wide
         result converts as a long one does."""
         dimensions = {dimension.name for dimension in self.ticker.dimensions}
         by_column = list(zip(*self.records, strict=True)) or [() for _ in self.names]
@@ -100,7 +103,7 @@ class QueryResult:
                 column_type: frames.ColumnType = "instant"
             else:
                 given = frames.column_type(values)
-                fallback = "text" if name in dimensions else self.ticker.value_type
+                fallback = "text" if name in dimensions else self.value_type
                 column_type = given or fallback
             columns.append(frames.Column(name, column_type, values))
         return columns
@@ -127,8 +130,8 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
     records = [_local(tuple(row), instants, zone) for row in rows]
     if compiled.pivoted:
         wide = _wide(ticker.code, compiled.names, records, compiled.pivoted)
-        return QueryResult(ticker, time_zone, *wide)
-    return QueryResult(ticker, time_zone, compiled.names, records)
+        return QueryResult(ticker, time_zone, compiled.value_type, *wide)
+    return QueryResult(ticker, time_zone, compiled.value_type, compiled.names, records)
 
 
 def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str]:

@@ -19,9 +19,12 @@ import polars.testing
 import pytest
 
 from combupy.timeseries import (
+    Aggregation,
     PointError,
+    QueryBuilder,
     QueryResult,
     Ticker,
+    ValueDimension,
     ValueType,
     create_ticker,
     query,
@@ -324,6 +327,47 @@ def test_a_column_of_only_missing_values_is_typed_as_the_tickers_values() -> Non
 
     assert result.to_pandas()["value"].dtype == "Int64"
     assert result.to_polars().schema["value"] == pl.Int64
+
+
+def reduced(built: QueryBuilder, aggregation: Aggregation) -> QueryBuilder:
+    return built.reduce(aggregation, "region")
+
+
+def resampled(built: QueryBuilder, aggregation: Aggregation) -> QueryBuilder:
+    return built.keep("region").resample("1 day", aggregation)
+
+
+@pytest.mark.parametrize("aggregated", [reduced, resampled])
+@pytest.mark.parametrize(
+    ("value_type", "aggregation", "dtype", "polars_type"),
+    [
+        ("float", "count", "Int64", pl.Int64),
+        ("int", "mean", "float64", pl.Float64),
+        ("numeric", "mean", "object", pl.Decimal(scale=0)),
+        ("int", "sum", "Int64", pl.Int64),
+    ],
+)
+def test_an_aggregated_column_without_values_is_typed_as_its_aggregation_gives(
+    aggregated: Callable[[QueryBuilder, Aggregation], QueryBuilder],
+    value_type: ValueType,
+    aggregation: Aggregation,
+    dtype: str,
+    polars_type: pl.DataType,
+) -> None:
+    create_ticker(
+        Ticker(
+            "FDEMAND", "Demand", value_type, "single", f"d_{value_type}", [ValueDimension("region")]
+        )
+    )
+    write_points("FDEMAND", [{"region": "north", "ref_ts": at(1, 0), "value": None}])
+    only_nulls = aggregated(query("FDEMAND"), aggregation).read()
+    no_points = aggregated(query("FDEMAND").range("2027-01-01"), aggregation).read()
+
+    for result in (only_nulls, no_points):
+        assert result.to_pandas()["value"].dtype == dtype
+        assert result.to_polars().schema["value"] == polars_type
+    assert len(only_nulls.records) == 1
+    assert len(no_points.records) == 0
 
 
 @pytest.mark.parametrize(

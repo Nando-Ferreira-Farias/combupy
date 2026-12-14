@@ -35,6 +35,10 @@ all values, and any other value, or a list of values, is a filter (so a filter b
 validation, so the model always holds the object form, and a query reads back the same however
 it was written.
 
+An entity dimension's operation may also carry `under`, which selects the entities below an
+entity in a hierarchy at an as-of instant before the operation applies:
+`{"reduce": "sum", "under": {"entity": "cl.region.nuble", "hierarchy": "geo_admin"}}`.
+
 Parsing checks the query on its own, and raises `pydantic.ValidationError`. `Query.problems`
 checks it against the ticker's definition: every dimension stated, none unknown, each operation
 fit for its dimension, no issue mode on a single-axis ticker, and resampling only of numbers.
@@ -112,12 +116,31 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class Under(_Strict):
+    """The under selector of an entity dimension: the entities below `entity` in the tree of
+    `hierarchy` at `as_of`, to which the dimension's operation then applies. `entity` itself is
+    not one of them.
+
+    The tree is the one the hierarchy's reads give at that instant, with each child's edge from
+    the dataset that ranks first. An entity that nothing places in the hierarchy then has
+    nothing under it."""
+
+    entity: DimensionValue
+    """The entity whose descendants are selected: its id, or its key."""
+    hierarchy: StrictStr = Field(min_length=1)
+    """The code of the hierarchy."""
+    as_of: Instant | None = None
+    """The instant whose tree is read, or None for now."""
+
+
 class Filter(_Strict):
     """The filter operation: only the series whose value of the dimension is one of `filter`.
     The dimension stays as a column."""
 
     filter: tuple[DimensionValue, ...] = Field(json_schema_extra={"minItems": 1})
     """The values to keep: one value, or a list of them."""
+    under: Under | None = None
+    """The entities the operation applies to, on an entity dimension, or None for all."""
 
     @field_validator("filter", mode="before")
     @classmethod
@@ -133,7 +156,10 @@ class Filter(_Strict):
 
     def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
         """What makes the operation unfit for `dimension` of `ticker`, if anything."""
-        return _not_text(dimension, self.filter, "be filtered by")
+        return [
+            *_not_text(dimension, self.filter, "be filtered by"),
+            *_not_selectable(dimension, self.under),
+        ]
 
 
 class Values(_Strict):
@@ -182,10 +208,12 @@ class Keep(_Strict):
 
     keep: Values
     """The values to keep: all of them, unless it includes or excludes some."""
+    under: Under | None = None
+    """The entities the operation applies to, on an entity dimension, or None for all."""
 
     def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
         """What makes the operation unfit for `dimension` of `ticker`, if anything."""
-        return self.keep.value_problems(dimension)
+        return [*self.keep.value_problems(dimension), *_not_selectable(dimension, self.under)]
 
 
 type Aggregation = Literal["sum", "mean", "min", "max", "count"]
@@ -206,10 +234,12 @@ class Reduce(Values):
 
     reduce: Aggregation
     """How the points' values are aggregated."""
+    under: Under | None = None
+    """The entities the operation applies to, on an entity dimension, or None for all."""
 
     def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
         """What makes the operation unfit for `dimension` of `ticker`, if anything."""
-        found = self.value_problems(dimension)
+        found = [*self.value_problems(dimension), *_not_selectable(dimension, self.under)]
         if ticker.value_type not in NUMERIC_VALUE_TYPES:
             found.append(
                 f"the dimension {dimension.name} can't be reduced, since {ticker.code} holds"
@@ -224,10 +254,12 @@ class Pivot(_Strict):
 
     pivot: Values
     """The values that become columns: all of them, unless it includes or excludes some."""
+    under: Under | None = None
+    """The entities the operation applies to, on an entity dimension, or None for all."""
 
     def problems(self, dimension: Dimension, ticker: Ticker) -> list[str]:
         """What makes the operation unfit for `dimension` of `ticker`, if anything."""
-        return self.pivot.value_problems(dimension)
+        return [*self.pivot.value_problems(dimension), *_not_selectable(dimension, self.under)]
 
 
 type Operation = Filter | Keep | Reduce | Pivot
@@ -477,6 +509,17 @@ def _not_text(dimension: Dimension, values: Sequence[DimensionValue], verb: str)
             f"the dimension {dimension.name} holds text, so it can't {verb} {listed(numbers, 'or')}"
         ]
     return []
+
+
+def _not_selectable(dimension: Dimension, under: Under | None) -> list[str]:
+    """A problem if a value dimension is given an `under` selector: only entities are under
+    others."""
+    if under is None or isinstance(dimension, EntityDimension):
+        return []
+    return [
+        f"the dimension {dimension.name} holds text, so it can't select the entities under"
+        f" {under.entity}"
+    ]
 
 
 def _dimensions(names: Sequence[str]) -> str:

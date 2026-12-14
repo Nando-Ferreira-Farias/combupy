@@ -4,6 +4,10 @@
 It reads the ticker's definition, checks the query against it (`QueryError`), compiles it
 (`combupy.timeseries.compiler`) and runs the statement. The result's timestamps are in the
 query's time zone, or TIME_ZONE. A result converts to rows, or to a pandas or a polars DataFrame.
+
+An `under` selector that names an entity or a hierarchy the registry doesn't have selects
+nothing. So only a statement that reads no rows is followed by a look for them, which raises
+`QueryError` if it finds any: a query that reads rows stays one statement.
 """
 
 from __future__ import annotations
@@ -14,9 +18,11 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+import sqlalchemy as sa
+
 from combupy.text import listed
 from combupy.timeseries import frames
-from combupy.timeseries.catalog import transaction
+from combupy.timeseries.catalog import TickerCatalog, transaction
 from combupy.timeseries.compiler import compile_query
 from combupy.timeseries.definitions import Ticker
 from combupy.timeseries.query_model import Query, QueryError
@@ -102,7 +108,8 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
     """Read `query`, built with `combupy.timeseries.query` or as a `Query` model.
 
     Raises `LookupError` if there is no ticker by its code, and `QueryError` if the query doesn't
-    fit the ticker's definition.
+    fit the ticker's definition, or if an `under` selector names an entity or a hierarchy that
+    the registry doesn't have.
     """
     model = query if isinstance(query, Query) else query.model
     with transaction() as catalog:
@@ -111,6 +118,8 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
         time_zone = model.time_zone or catalog.registry.settings.TIME_ZONE
         compiled = compile_query(model, ticker, catalog.registry, time_zone)
         rows = catalog.connection.execute(compiled.statement).all()
+        if not rows and (unknown := _unknown_under(model, ticker, catalog)):
+            raise QueryError(ticker.code, unknown)
     zone = ZoneInfo(time_zone)
     instants = [i for i, name in enumerate(compiled.names) if name in TIMESTAMP_COLUMNS]
     records = [_local(tuple(row), instants, zone) for row in rows]
@@ -118,6 +127,42 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
         wide = _wide(ticker.code, compiled.names, records, compiled.pivoted)
         return QueryResult(ticker, time_zone, *wide)
     return QueryResult(ticker, time_zone, compiled.names, records)
+
+
+def _unknown_under(query: Query, ticker: Ticker, catalog: TickerCatalog) -> list[str]:
+    """What the `under` selectors of `query` name that the registry doesn't have, in the order
+    of `ticker`'s dimensions: an entity (by id or key), or a hierarchy."""
+    selectors = [
+        (dimension.name, under)
+        for dimension in ticker.dimensions
+        if (under := query.dimensions[dimension.name].under) is not None
+    ]
+    if not selectors:
+        return []
+    registry = catalog.registry
+    entity = registry.tables.entity
+    given = [under.entity for _, under in selectors]
+    ids = [value for value in given if isinstance(value, int)]
+    keys = [value for value in given if isinstance(value, str)]
+    found = catalog.connection.execute(
+        sa.select(entity.c.id, entity.c.key).where(
+            sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
+        )
+    )
+    known = {value for row in found for value in row}
+    problems = []
+    for name, under in selectors:
+        if under.entity not in known:
+            problems.append(
+                f"the dimension {name} can't select the entities under {under.entity}, since"
+                " there is no such entity"
+            )
+        if under.hierarchy not in registry.catalog.hierarchies:
+            problems.append(
+                f"the dimension {name} can't select the entities in the hierarchy"
+                f" {under.hierarchy}, since there is no such hierarchy"
+            )
+    return problems
 
 
 def _wide(

@@ -17,7 +17,8 @@ first. A winning root edge makes the child a root, even where a lower-ranked dat
 parent. An entity with no edge at the instant, and none under it, is not in the hierarchy then.
 
 To add a read, give `HierarchyManager` a method built on `_edges`, the resolved edges at the
-instant.
+instant. `descendant_ids` gives the entities under one as a statement to put inside another,
+as the `under` selectors of time-series queries do.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ import dataclasses
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, cast, overload
+from typing import TYPE_CHECKING, Any, cast, overload
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -194,24 +195,62 @@ class HierarchyManager:
 
     def _edges(self, registry: Registry) -> sa.CTE:
         """Each child's edge at the instant, from the dataset that ranks first."""
-        t = registry.tables
-        edge = t.hierarchy_edge
-        return (
-            sa.select(edge.c.child_id, edge.c.parent_id, t.dataset.c.key.label("dataset"))
-            .select_from(edge)
-            .join(t.dataset, t.dataset.c.id == edge.c.dataset_id)
-            .join(t.hierarchy, t.hierarchy.c.id == edge.c.hierarchy_id)
-            .where(t.hierarchy.c.code == self.hierarchy._meta.code)
-            .where(edge.c.valid.contains(self._instant(registry)))
-            .ext(postgresql.distinct_on(edge.c.child_id))
-            .order_by(edge.c.child_id, *t.dataset_rank())
-            .cte("edges")
-        )
+        return _edges_at(registry, str(self.hierarchy._meta.code), self._instant(registry))
 
 
-def _tree(registry: Registry, edges: sa.CTE, start_id: int | None) -> sa.CTE:
+def descendant_ids(
+    registry: Registry,
+    hierarchy: str,
+    start: int | sa.ColumnElement[Any],
+    instant: datetime | sa.ColumnElement[Any],
+    *,
+    name: str,
+) -> sa.Select[tuple[int]]:
+    """The ids of the entities under the entity `start` (its id, or an expression of it) in
+    the hierarchy `hierarchy` (a code) at `instant`, as the reads give them: a statement to put
+    inside another one. `start` itself is not one of them.
+
+    The statement's common table expressions are named after `name`, which must be unique among
+    those of the statement it goes in. A hierarchy or an entity that doesn't exist has nothing
+    under it.
+    """
+    edges = _edges_at(registry, hierarchy, instant, name=f"{name}_edges")
+    tree = _tree(registry, edges, start, name=f"{name}_tree")
+    return sa.select(tree.c.entity_id).where(tree.c.depth > 0)
+
+
+def _edges_at(
+    registry: Registry,
+    hierarchy: str,
+    instant: datetime | sa.ColumnElement[Any],
+    name: str = "edges",
+) -> sa.CTE:
+    """Each child's edge in the hierarchy `hierarchy` (a code) at `instant`, from the dataset
+    that ranks first, as a common table expression named `name`."""
+    t = registry.tables
+    edge = t.hierarchy_edge
+    return (
+        sa.select(edge.c.child_id, edge.c.parent_id, t.dataset.c.key.label("dataset"))
+        .select_from(edge)
+        .join(t.dataset, t.dataset.c.id == edge.c.dataset_id)
+        .join(t.hierarchy, t.hierarchy.c.id == edge.c.hierarchy_id)
+        .where(t.hierarchy.c.code == hierarchy)
+        .where(edge.c.valid.contains(instant))
+        .ext(postgresql.distinct_on(edge.c.child_id))
+        .order_by(edge.c.child_id, *t.dataset_rank())
+        .cte(name)
+    )
+
+
+def _tree(
+    registry: Registry,
+    edges: sa.CTE,
+    start_id: int | sa.ColumnElement[Any] | None,
+    name: str = "tree",
+) -> sa.CTE:
     """The nodes under the roots of `edges`, or under the entity `start_id`, with their depths
-    and paths (ids). `placed` tells whether a node has an edge of its own."""
+    and paths (ids), as a recursive common table expression named `name`. `placed` tells whether
+    a node has an edge of its own."""
     entity = registry.tables.entity
     if start_id is None:
         top = sa.select(
@@ -234,7 +273,7 @@ def _tree(registry: Registry, edges: sa.CTE, start_id: int | None) -> sa.CTE:
             .outerjoin(edges, edges.c.child_id == entity.c.id)
             .where(entity.c.id == start_id)
         )
-    tree = top.cte("tree", recursive=True)
+    tree = top.cte(name, recursive=True)
     below = (
         sa.select(
             edges.c.child_id,

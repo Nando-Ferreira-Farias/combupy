@@ -688,7 +688,7 @@ def test_the_builder_refuses_a_mistake_where_it_is_made() -> None:
 
     with pytest.raises(ValidationError, match="'noon' is not a date or an ISO timestamp"):
         built.range("noon")
-    with pytest.raises(ValidationError, match="an operation is a value or a list of values"):
+    with pytest.raises(ValidationError, match=r"not 2\.5"):
         built.filter(fuel=2.5)
     with pytest.raises(ValidationError, match=r"not 2\.5"):
         built.filter(fuel=["diesel", 2.5])

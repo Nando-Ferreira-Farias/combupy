@@ -35,7 +35,7 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any
 
-from combupy.models import EntityType
+from combupy.models import EntityType, Hierarchy
 from combupy.periods import InstantLike
 from combupy.timeseries.query_model import Aggregation, Query
 from combupy.timeseries.reads import QueryResult, read_points
@@ -93,7 +93,8 @@ class QueryBuilder:
         """Filter each named dimension to a value, or to any of a list of values. An entity
         dimension's value may be an entity, an id or a key. A dimension's operation replaces
         the one it had."""
-        return self._with_operations({name: _filter_value(value) for name, value in values.items()})
+        filters = {name: {"filter": _filter_value(value)} for name, value in values.items()}
+        return self._with_operations(filters)
 
     def keep(self, *names: str, include: Any = None, exclude: Any = None) -> QueryBuilder:
         """Keep each named dimension: each of its values stays as its own rows. `include` keeps
@@ -119,6 +120,33 @@ class QueryBuilder:
         pivot = {"pivot": _values(include, exclude)}
         return self._with_operations(dict.fromkeys(names, pivot))
 
+    def under(
+        self,
+        name: str,
+        entity: EntityType | int | str,
+        hierarchy: type[Hierarchy] | str,
+        *,
+        as_of: InstantLike | None = None,
+    ) -> QueryBuilder:
+        """Apply the operation of the entity dimension `name` only to the entities below
+        `entity` (an entity, an id or a key) in `hierarchy` (a class or a code), in its tree at
+        `as_of` (default: now). `entity` itself is not one of them.
+
+        The dimension needs its operation first, and keeps this selector when the operation
+        changes. Raises `ValueError` if it has none yet."""
+        dimensions = self.model.model_dump()["dimensions"]
+        if name not in dimensions:
+            raise ValueError(
+                f"the dimension {name} has no operation yet: state it, then the entities it"
+                " applies to"
+            )
+        dimensions[name]["under"] = {
+            "entity": _dimension_value(entity),
+            "hierarchy": hierarchy if isinstance(hierarchy, str) else str(hierarchy._meta.code),
+            "as_of": _instant(as_of),
+        }
+        return self._with({"dimensions": dimensions})
+
     def resample(self, every: str, aggregation: Aggregation) -> QueryBuilder:
         """Resample the points into buckets of `ref_ts`, each `every` long (such as `1 day`),
         aggregated with `aggregation` (sum, mean, min, max or count). This replaces the
@@ -138,9 +166,13 @@ class QueryBuilder:
         document = self.model.model_dump(exclude_unset=True) | dict(changes)
         return QueryBuilder(Query.model_validate(document))
 
-    def _with_operations(self, operations: Mapping[str, Any]) -> QueryBuilder:
-        """The query with `operations`, by dimension name, as the query model reads them."""
-        return self._with({"dimensions": self.model.model_dump()["dimensions"] | operations})
+    def _with_operations(self, operations: Mapping[str, dict[str, Any]]) -> QueryBuilder:
+        """The query with `operations`, in their object forms by dimension name, as the query
+        model reads them. Each dimension keeps the `under` selector it had."""
+        dimensions = self.model.model_dump()["dimensions"]
+        for name, operation in operations.items():
+            dimensions[name] = operation | {"under": dimensions.get(name, {}).get("under")}
+        return self._with({"dimensions": dimensions})
 
 
 def _instant(value: InstantLike | None) -> str | None:

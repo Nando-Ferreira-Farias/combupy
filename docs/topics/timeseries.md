@@ -216,8 +216,8 @@ index is ignored, so a column that pandas keeps in the index, after a `set_index
 imports neither library until a call needs it.
 
 pandas stores an integer column that has gaps as float64, whose values an int ticker refuses
-("row 1: value: UNITS holds int values, and 3.0 is not a whole number", for a ticker `UNITS`). Give such a column the
-nullable `Int64` dtype:
+("row 1: value: UNITS holds int values, and 3.0 is a float, not an int", for a ticker `UNITS`).
+Give such a column the nullable `Int64` dtype:
 
 ```python
 frame["value"] = frame["value"].astype("Int64")

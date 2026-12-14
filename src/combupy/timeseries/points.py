@@ -410,6 +410,13 @@ def _instant(time_zone: str) -> Callable[[object], tuple[datetime]]:
 _INT8 = range(-(2**63), 2**63)
 
 
+def _kind(value: object) -> str:
+    """What kind of Python value `value` is, in words: `a float`, `text`."""
+    if isinstance(value, str):
+        return "text"
+    return f"a {type(value).__name__}"
+
+
 def _value(code: str, value_type: ValueType) -> Callable[[object], tuple[object]]:
     """A point's value, of the ticker's value type. None is a point known to be missing."""
 
@@ -432,7 +439,9 @@ def _value(code: str, value_type: ValueType) -> Callable[[object], tuple[object]
                     raise RefusedValue(f"{value} is too large for an int value")
                 return (value,)
             case "int":
-                raise wrong(value, "a whole number")
+                raise RefusedValue(
+                    f"{code} holds int values, and {value!r} is {_kind(value)}, not an int"
+                )
             case "numeric" if number(value):
                 return (value if isinstance(value, Decimal) else Decimal(str(value)),)
             case "numeric":

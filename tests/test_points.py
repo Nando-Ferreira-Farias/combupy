@@ -385,8 +385,10 @@ def test_a_ticker_of_each_value_type_reads_back_its_points_values(
 @pytest.mark.parametrize(
     ("value_type", "wrong", "problem"),
     [
-        ("int", 1.5, "FDEMAND holds int values, and 1.5 is not a whole number"),
-        ("int", True, "FDEMAND holds int values, and True is not a whole number"),
+        ("int", 1.5, "FDEMAND holds int values, and 1.5 is a float, not an int"),
+        ("int", 3.0, "FDEMAND holds int values, and 3.0 is a float, not an int"),
+        ("int", True, "FDEMAND holds int values, and True is a bool, not an int"),
+        ("int", "3", "FDEMAND holds int values, and '3' is text, not an int"),
         ("int", 2**63, f"{2**63} is too large for an int value"),
         ("numeric", "0.1", "FDEMAND holds numeric values, and '0.1' is not a number"),
         ("bool", 1, "FDEMAND holds bool values, and 1 is not true or false"),

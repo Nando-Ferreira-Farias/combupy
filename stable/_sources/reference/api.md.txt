@@ -1,5 +1,5 @@
 ---
-description: combupy's Python API, from its docstrings - the catalog's classes, reads, sync and versioned writes, the data contract, settings and commands.
+description: combupy's Python API, from its docstrings - the catalog's classes, reads, sync and versioned writes, the data contract, time series and their queries, settings and commands.
 ---
 
 # Python API
@@ -74,7 +74,97 @@ This page is generated from combupy's docstrings.
 
 ```{eval-rst}
 .. automodule:: combupy.rules
-   :members: Violation, RuleViolationError, check, check_offline, UnclaimedReference
+   :members: Violation, RuleViolationError, RuleContext, check, check_offline, UnclaimedReference
+```
+
+## Time series: `combupy.timeseries`
+
+The time-series API needs `combupy[timeseries]`, and `TIMESERIES` on. The
+{doc}`time series topic guide </topics/timeseries>` and the
+{doc}`query model topic guide </topics/queries>` explain it.
+
+```{eval-rst}
+.. automodule:: combupy.timeseries
+   :members:
+```
+
+The modules below make up `combupy.timeseries`. Each lists the names it holds beyond those that
+`combupy.timeseries` exports, for tools and extensions that work inside a caller's transaction,
+or with the ticker files.
+
+### Ticker definitions: `combupy.timeseries.definitions`
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.definitions
+   :members: RefusedError, PointKind, Storage, RefusedValue, entity_value, text_value, required, problems, code_problem, value_type_problem, time_axis_mode_problem, data_table_problem, dimension_name_problem, FROZEN_FIELDS, frozen_problems, dimension_changes, change_problems, entity_problem, dimensions_named, DIMENSION_KINDS, POINT_COLUMNS, TICKER_TABLES
+```
+
+### The tickers in the database: `combupy.timeseries.store`
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.store
+   :members: transaction, TickerStore, TickerCounts
+```
+
+### Data tables: `combupy.timeseries.data_tables` and `combupy.timeseries.tables`
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.data_tables
+   :members:
+
+.. automodule:: combupy.timeseries.tables
+   :members:
+```
+
+### Writing points: `combupy.timeseries.points`
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.points
+   :members: PointWriter
+```
+
+### DataFrames: `combupy.timeseries.frames`
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.frames
+   :members: is_frame, column_names, rows, Column, column_type, pandas_frame, polars_frame
+```
+
+### The query model: `combupy.timeseries.query_model`
+
+The {doc}`query model reference <query-model>` describes its JSON shape.
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.query_model
+   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, KNOWN_AT_NOW, ISSUE_WORDS, ISSUE_MODES
+```
+
+### Building, compiling and reading queries
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.builder
+
+.. automodule:: combupy.timeseries.compiler
+   :members: compile_query, Compiled
+
+.. automodule:: combupy.timeseries.reads
+   :members: INSTANT_COLUMNS
+```
+
+### The ticker files: `combupy.timeseries.ticker_files`
+
+The {doc}`ticker files reference <ticker-files>` describes the files.
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.ticker_files
+   :members:
+```
+
+### The ticker plan: `combupy.timeseries.ticker_plan`
+
+```{eval-rst}
+.. automodule:: combupy.timeseries.ticker_plan
+   :members:
 ```
 
 ## Instants and periods: `combupy.periods`

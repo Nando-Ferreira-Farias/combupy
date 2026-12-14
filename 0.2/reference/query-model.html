@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>The query model &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'reference/query-model';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/reference/query-model.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Ticker files" href="ticker-files.html" />
+    <link rel="prev" title="Settings" href="settings.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.2.0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="commands.html">Commands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">The query model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">The query model</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="the-query-model">
+<h1>The query model<a class="headerlink" href="#the-query-model" title="Link to this heading">#</a></h1>
+<p>A query of a ticker’s points is a JSON object, which the query model (<code class="docutils literal notranslate"><span class="pre">combupy.timeseries.Query</span></code>,
+a Pydantic model) reads and checks. The Python builder, <code class="docutils literal notranslate"><span class="pre">combupy.timeseries.query</span></code>, builds the
+same model, so a query reads the same whichever way it is written. The
+<a class="reference internal" href="../topics/queries.html"><span class="doc">query model topic guide</span></a> explains what each part does, with examples.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"ticker"</span><span class="p">:</span><span class="w"> </span><span class="s2">"POWERGEN"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-01-15"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"until"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-01-16"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"dimensions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"power_plant"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"reduce"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sum"</span><span class="p">,</span><span class="w"> </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cl.region.biobio"</span><span class="p">,</span><span class="w"> </span><span class="nt">"hierarchy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"geo_admin"</span><span class="p">}}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"resample"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"every"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1 day"</span><span class="p">,</span><span class="w"> </span><span class="nt">"agg"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sum"</span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>From Python, <code class="docutils literal notranslate"><span class="pre">Query.model_validate_json(text)</span></code> reads a query from JSON, <code class="docutils literal notranslate"><span class="pre">read_points(query)</span></code> reads
+its points, and <code class="docutils literal notranslate"><span class="pre">query.model_dump_json(exclude_defaults=True)</span></code> writes it back as JSON:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">combupy.timeseries</span><span class="w"> </span><span class="kn">import</span> <span class="n">Query</span><span class="p">,</span> <span class="n">read_points</span>
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">read_points</span><span class="p">(</span><span class="n">Query</span><span class="o">.</span><span class="n">model_validate_json</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>Reading JSON checks the query’s shape, and raises <code class="docutils literal notranslate"><span class="pre">pydantic.ValidationError</span></code> with every mistake,
+each located in the query. Reading the query’s points then checks it against the ticker’s
+definition, and raises <code class="docutils literal notranslate"><span class="pre">combupy.timeseries.QueryError</span></code> with every problem: a dimension without an
+operation or one the ticker lacks, an operation unfit for its dimension, an issue mode on a
+single-axis ticker, or a reduction or resampling of values that aren’t numbers.</p>
+<section id="objects-and-fields">
+<h2>Objects and fields<a class="headerlink" href="#objects-and-fields" title="Link to this heading">#</a></h2>
+<p>This section is generated from the query model. A field left out of its object takes its
+default, and None in a description is JSON’s <code class="docutils literal notranslate"><span class="pre">null</span></code>. Instants are ISO timestamps, or plain dates,
+such as <code class="docutils literal notranslate"><span class="pre">2026-01-15</span></code>: a plain date or a timestamp without an offset is local to the query’s time
+zone. Unknown fields are refused, in every object.</p>
+<section id="query-model-query">
+<h3><code class="docutils literal notranslate"><span class="pre">Query</span></code><a class="headerlink" href="#query-model-query" title="Link to this heading">#</a></h3>
+<p>A query of a ticker’s points: the ticker, a <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> range, a time zone, and one
+operation for each of the ticker’s dimensions.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">ticker</span></code> (string, required)</dt><dd><p>The code of the ticker to read.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">from</span></code> (string or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The first <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> to read (included), or None for no lower bound. Written <code class="docutils literal notranslate"><span class="pre">from</span></code> in
+JSON.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">until</span></code> (string or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> to read until (excluded), or None for no upper bound.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> (boolean, default <code class="docutils literal notranslate"><span class="pre">false</span></code>)</dt><dd><p>Whether <code class="docutils literal notranslate"><span class="pre">until</span></code> itself is read.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">time_zone</span></code> (string or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The IANA time zone of plain dates and naive timestamps, and of the result’s timestamps,
+or None for TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">dimensions</span></code> (object of <a class="reference internal" href="#query-model-writtenoperation"><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code></a>, default <code class="docutils literal notranslate"><span class="pre">{}</span></code>)</dt><dd><p>The operation of each dimension, by the dimension’s name.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">issue</span></code> (<a class="reference internal" href="#query-model-issuemode"><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>How a double-axis ticker’s issues are read, or None for known at now, as <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code>
+reads them. A single-axis ticker takes none.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">resample</span></code> (<a class="reference internal" href="#query-model-resample"><code class="docutils literal notranslate"><span class="pre">Resample</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The buckets of <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> the points are resampled into, after the dimension operations
+and before pivot, or None to keep each <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-writtenoperation">
+<h3><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code><a class="headerlink" href="#query-model-writtenoperation" title="Link to this heading">#</a></h3>
+<p>A dimension operation as a query may write it: a value or a list of values to filter by, the
+word <code class="docutils literal notranslate"><span class="pre">keep</span></code> or <code class="docutils literal notranslate"><span class="pre">pivot</span></code> for the operation over every value, or an operation’s object.</p>
+<p><strong>Type: </strong><a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#query-model-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a>, one of <code class="docutils literal notranslate"><span class="pre">&quot;keep&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;pivot&quot;</span></code> or <a class="reference internal" href="#query-model-operation"><code class="docutils literal notranslate"><span class="pre">Operation</span></code></a></p>
+</section>
+<section id="query-model-operation">
+<h3><code class="docutils literal notranslate"><span class="pre">Operation</span></code><a class="headerlink" href="#query-model-operation" title="Link to this heading">#</a></h3>
+<p>A dimension operation, in its object form.</p>
+<p><strong>Type: </strong><a class="reference internal" href="#query-model-filter"><code class="docutils literal notranslate"><span class="pre">Filter</span></code></a>, <a class="reference internal" href="#query-model-keep"><code class="docutils literal notranslate"><span class="pre">Keep</span></code></a>, <a class="reference internal" href="#query-model-reduce"><code class="docutils literal notranslate"><span class="pre">Reduce</span></code></a> or <a class="reference internal" href="#query-model-pivot"><code class="docutils literal notranslate"><span class="pre">Pivot</span></code></a></p>
+</section>
+<section id="query-model-filter">
+<h3><code class="docutils literal notranslate"><span class="pre">Filter</span></code><a class="headerlink" href="#query-model-filter" title="Link to this heading">#</a></h3>
+<p>The filter operation: only the series whose value of the dimension is one of <code class="docutils literal notranslate"><span class="pre">filter</span></code>.
+The dimension stays as a column.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">filter</span></code> (<a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a> or <a class="reference internal" href="#query-model-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a>, required)</dt><dd><p>The values to keep: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#query-model-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-keep">
+<h3><code class="docutils literal notranslate"><span class="pre">Keep</span></code><a class="headerlink" href="#query-model-keep" title="Link to this heading">#</a></h3>
+<p>The keep operation: each of the dimension’s values stays as its own rows.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">keep</span></code> (<a class="reference internal" href="#query-model-values"><code class="docutils literal notranslate"><span class="pre">Values</span></code></a>, required)</dt><dd><p>The values to keep: all of them, unless it includes or excludes some.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#query-model-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-reduce">
+<h3><code class="docutils literal notranslate"><span class="pre">Reduce</span></code><a class="headerlink" href="#query-model-reduce" title="Link to this heading">#</a></h3>
+<p>The reduce operation: the dimension is aggregated away. Points that differ only by the
+dimension’s value become one point, whose value aggregates theirs with <code class="docutils literal notranslate"><span class="pre">reduce</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">include</span></code> and <code class="docutils literal notranslate"><span class="pre">exclude</span></code> say which of the dimension’s values are aggregated, as <code class="docutils literal notranslate"><span class="pre">Values</span></code>
+does. Dimensions reduced with one aggregation are reduced in one step, over all their points;
+with different ones, one at a time, in the ticker’s dimension order.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">include</span></code> (<a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#query-model-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The only values to apply the operation to: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">exclude</span></code> (<a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, array of <a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The values not to apply the operation to: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">reduce</span></code> (<a class="reference internal" href="#query-model-aggregation"><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code></a>, required)</dt><dd><p>How the points’ values are aggregated.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#query-model-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-pivot">
+<h3><code class="docutils literal notranslate"><span class="pre">Pivot</span></code><a class="headerlink" href="#query-model-pivot" title="Link to this heading">#</a></h3>
+<p>The pivot operation: each of the dimension’s values becomes a column of the result, which
+is then in the wide format.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">pivot</span></code> (<a class="reference internal" href="#query-model-values"><code class="docutils literal notranslate"><span class="pre">Values</span></code></a>, required)</dt><dd><p>The values that become columns: all of them, unless it includes or excludes some.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#query-model-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-values">
+<h3><code class="docutils literal notranslate"><span class="pre">Values</span></code><a class="headerlink" href="#query-model-values" title="Link to this heading">#</a></h3>
+<p>Which of a dimension’s values an operation applies to: all of them, only those <code class="docutils literal notranslate"><span class="pre">include</span></code>
+lists, or all but those <code class="docutils literal notranslate"><span class="pre">exclude</span></code> lists.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">include</span></code> (<a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#query-model-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The only values to apply the operation to: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">exclude</span></code> (<a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, array of <a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The values not to apply the operation to: one value, or a list of them.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-under">
+<h3><code class="docutils literal notranslate"><span class="pre">Under</span></code><a class="headerlink" href="#query-model-under" title="Link to this heading">#</a></h3>
+<p>The under selector of an entity dimension: the entities below <code class="docutils literal notranslate"><span class="pre">entity</span></code> in the tree of
+<code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>, to which the dimension’s operation then applies. <code class="docutils literal notranslate"><span class="pre">entity</span></code> itself is
+not one of them.</p>
+<p>The tree is the one the hierarchy’s reads give at that instant, with each child’s edge from
+the dataset that ranks first. An entity that nothing places in the hierarchy then has
+nothing under it.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">entity</span></code> (<a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, required)</dt><dd><p>The entity whose descendants are selected: its id, or its key.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> (string, required)</dt><dd><p>The code of the hierarchy.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (<a class="reference internal" href="#query-model-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The instant whose tree is read, or None for now.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-issuemode">
+<h3><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code><a class="headerlink" href="#query-model-issuemode" title="Link to this heading">#</a></h3>
+<p>How a query reads a double-axis ticker’s issues: <code class="docutils literal notranslate"><span class="pre">{&quot;known_at&quot;:</span> <span class="pre">&lt;instant&gt;}</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code>
+(known at now), <code class="docutils literal notranslate"><span class="pre">{&quot;at&quot;:</span> <span class="pre">&lt;instant&gt;}</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code>.</p>
+<p><strong>Type: </strong><a class="reference internal" href="#query-model-knownat"><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code></a>, <a class="reference internal" href="#query-model-issuedat"><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code></a>, <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code></p>
+</section>
+<section id="query-model-knownat">
+<h3><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code><a class="headerlink" href="#query-model-knownat" title="Link to this heading">#</a></h3>
+<p>The known-at issue mode at an instant: for each series and <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, the point with the
+latest <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> at or before <code class="docutils literal notranslate"><span class="pre">known_at</span></code>. <code class="docutils literal notranslate"><span class="pre">KNOWN_AT_NOW</span></code> is the same at now, as a query of a
+double-axis ticker without an issue mode reads it.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">known_at</span></code> (<a class="reference internal" href="#query-model-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a>, required)</dt><dd><p>The instant the points were known at.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-issuedat">
+<h3><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code><a class="headerlink" href="#query-model-issuedat" title="Link to this heading">#</a></h3>
+<p>The at issue mode: only the points issued at <code class="docutils literal notranslate"><span class="pre">at</span></code>, one run of a forecast.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">at</span></code> (<a class="reference internal" href="#query-model-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a>, required)</dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> of the points to read.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-resample">
+<h3><code class="docutils literal notranslate"><span class="pre">Resample</span></code><a class="headerlink" href="#query-model-resample" title="Link to this heading">#</a></h3>
+<p>Resampling: the points in buckets of <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, each <code class="docutils literal notranslate"><span class="pre">every</span></code> long. Points that differ
+only by their <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> within a bucket become one point, at the bucket’s start, whose value
+aggregates theirs with <code class="docutils literal notranslate"><span class="pre">agg</span></code>.</p>
+<p>Buckets follow the local calendar of the query’s time zone: a day’s bucket starts at local
+midnight and lasts 23 or 25 hours across a DST change.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">every</span></code> (string, required)</dt><dd><p>How long each bucket is: a number of minutes, hours, days, weeks, months or years, such
+as <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">day</span></code>, <code class="docutils literal notranslate"><span class="pre">15</span> <span class="pre">minutes</span></code> or <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">hour</span> <span class="pre">30</span> <span class="pre">minutes</span></code>. Months and years don’t mix with the other
+units. Weeks start on Mondays.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">agg</span></code> (<a class="reference internal" href="#query-model-aggregation"><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code></a>, required)</dt><dd><p>How the points’ values in a bucket are aggregated.</p>
+</dd>
+</dl>
+</section>
+<section id="query-model-dimensionvalue">
+<h3><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code><a class="headerlink" href="#query-model-dimensionvalue" title="Link to this heading">#</a></h3>
+<p>A dimension’s value in a query: text for a value dimension; for an entity dimension, an
+entity’s id (an integer) or its key (a string).</p>
+<p><strong>Type: </strong>integer or string</p>
+</section>
+<section id="query-model-dimensionvaluelist">
+<h3><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code><a class="headerlink" href="#query-model-dimensionvaluelist" title="Link to this heading">#</a></h3>
+<p>A list of at least one dimension value.</p>
+<p><strong>Type: </strong>array of <a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a></p>
+</section>
+<section id="query-model-instant">
+<h3><code class="docutils literal notranslate"><span class="pre">Instant</span></code><a class="headerlink" href="#query-model-instant" title="Link to this heading">#</a></h3>
+<p>An instant in a query: an ISO timestamp, or a plain date. Plain dates and naive timestamps are
+read in the query’s time zone.</p>
+<p><strong>Type: </strong>string</p>
+</section>
+<section id="query-model-aggregation">
+<h3><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code><a class="headerlink" href="#query-model-aggregation" title="Link to this heading">#</a></h3>
+<p><strong>Type: </strong>one of <code class="docutils literal notranslate"><span class="pre">&quot;sum&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;min&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;count&quot;</span></code></p>
+</section>
+</section>
+<section id="short-forms">
+<h2>Short forms<a class="headerlink" href="#short-forms" title="Link to this heading">#</a></h2>
+<p>Each operation has an object form, which names the operation by its key. A query may also write
+an operation in a shorter form, which the JSON Schema describes too, and the query model reads
+each as its object form, so the query reads back the same however it was written:</p>
+<ul class="simple">
+<li><p>a value, or a list of values, is a filter;</p></li>
+<li><p>the words <code class="docutils literal notranslate"><span class="pre">keep</span></code> and <code class="docutils literal notranslate"><span class="pre">pivot</span></code> are the operation over every value of the dimension. They are
+reserved: a filter by the value <code class="docutils literal notranslate"><span class="pre">keep</span></code> or <code class="docutils literal notranslate"><span class="pre">pivot</span></code> is written as a list, <code class="docutils literal notranslate"><span class="pre">[&quot;keep&quot;]</span></code>, or as an
+object;</p></li>
+<li><p>wherever a list of values goes, in <code class="docutils literal notranslate"><span class="pre">filter</span></code>, <code class="docutils literal notranslate"><span class="pre">include</span></code> and <code class="docutils literal notranslate"><span class="pre">exclude</span></code>, one value stands for a list
+of it.</p></li>
+</ul>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Written</p></th>
+<th class="head"><p>Read as</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;diesel&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;filter&quot;:</span> <span class="pre">[&quot;diesel&quot;]}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">23234</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;filter&quot;:</span> <span class="pre">[23234]}</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">[&quot;diesel&quot;,</span> <span class="pre">&quot;fuel_oil&quot;]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;filter&quot;:</span> <span class="pre">[&quot;diesel&quot;,</span> <span class="pre">&quot;fuel_oil&quot;]}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;keep&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;keep&quot;:</span> <span class="pre">{}}</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;pivot&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;pivot&quot;:</span> <span class="pre">{}}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">[&quot;keep&quot;]</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;filter&quot;:</span> <span class="pre">[&quot;keep&quot;]}</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">{&quot;filter&quot;:</span> <span class="pre">&quot;diesel&quot;}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;filter&quot;:</span> <span class="pre">[&quot;diesel&quot;]}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">{&quot;keep&quot;:</span> <span class="pre">{&quot;exclude&quot;:</span> <span class="pre">&quot;diesel&quot;}}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;keep&quot;:</span> <span class="pre">{&quot;exclude&quot;:</span> <span class="pre">[&quot;diesel&quot;]}}</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">{&quot;reduce&quot;:</span> <span class="pre">&quot;sum&quot;,</span> <span class="pre">&quot;include&quot;:</span> <span class="pre">[&quot;diesel&quot;,</span> <span class="pre">&quot;fuel_oil&quot;]}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;include&quot;:</span> <span class="pre">[&quot;diesel&quot;,</span> <span class="pre">&quot;fuel_oil&quot;],</span> <span class="pre">&quot;reduce&quot;:</span> <span class="pre">&quot;sum&quot;}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">{&quot;pivot&quot;:</span> <span class="pre">{&quot;include&quot;:</span> <span class="pre">&quot;avg&quot;}}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{&quot;pivot&quot;:</span> <span class="pre">{&quot;include&quot;:</span> <span class="pre">[&quot;avg&quot;]}}</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>An <code class="docutils literal notranslate"><span class="pre">under</span></code> selector goes beside the operation’s key, so only the object form carries one:
+<code class="docutils literal notranslate"><span class="pre">{&quot;keep&quot;:</span> <span class="pre">{},</span> <span class="pre">&quot;under&quot;:</span> <span class="pre">{&quot;entity&quot;:</span> <span class="pre">&quot;cl.region.nuble&quot;,</span> <span class="pre">&quot;hierarchy&quot;:</span> <span class="pre">&quot;geo_admin&quot;}}</span></code>.</p>
+<p>An entity dimension’s value is the entity’s key, a string, or its id, an integer. A value
+dimension’s values are strings: filtering one by a number is refused.</p>
+</section>
+<section id="the-json-schema">
+<h2>The JSON Schema<a class="headerlink" href="#the-json-schema" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Query.model_json_schema()</span></code> gives the query model’s JSON Schema:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"$defs"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"Aggregation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"enum"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"sum"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"mean"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"min"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"max"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"count"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"DimensionValue"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"integer"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"DimensionValueList"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"items"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"minItems"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"array"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Filter"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The filter operation: only the series whose value of the dimension is one of `filter`.\nThe dimension stays as a column."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"filter"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValueList"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Filter"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Under"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"filter"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Filter"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Instant"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"IssueMode"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"oneOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/KnownAt"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/IssuedAt"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"const"</span><span class="p">:</span><span class="w"> </span><span class="s2">"known_at"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"const"</span><span class="p">:</span><span class="w"> </span><span class="s2">"all"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"IssuedAt"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The at issue mode: only the points issued at `at`, one run of a forecast."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"at"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"at"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"IssuedAt"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Keep"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The keep operation: each of the dimension's values stays as its own rows."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"keep"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Values"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Under"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"keep"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Keep"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"KnownAt"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The known-at issue mode at an instant: for each series and `ref_ts`, the point with the\nlatest `issue_ts` at or before `known_at`. `KNOWN_AT_NOW` is the same at now, as a query of a\ndouble-axis ticker without an issue mode reads it."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"known_at"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"known_at"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"KnownAt"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Operation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Filter"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Keep"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Reduce"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Pivot"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Pivot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The pivot operation: each of the dimension's values becomes a column of the result, which\nis then in the wide format."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"pivot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Values"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Under"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"pivot"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Pivot"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Reduce"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The reduce operation: the dimension is aggregated away. Points that differ only by the\ndimension's value become one point, whose value aggregates theirs with `reduce`.\n\n`include` and `exclude` say which of the dimension's values are aggregated, as `Values`\ndoes. Dimensions reduced with one aggregation are reduced in one step, over all their points;\nwith different ones, one at a time, in the ticker's dimension order."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"include"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValueList"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Include"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"exclude"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"items"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">              </span><span class="p">},</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"array"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Exclude"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"reduce"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Aggregation"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Under"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"reduce"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Reduce"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Resample"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Resampling: the points in buckets of `ref_ts`, each `every` long. Points that differ\nonly by their `ref_ts` within a bucket become one point, at the bucket's start, whose value\naggregates theirs with `agg`.\n\nBuckets follow the local calendar of the query's time zone: a day's bucket starts at local\nmidnight and lasts 23 or 25 hours across a DST change."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"every"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"pattern"</span><span class="p">:</span><span class="w"> </span><span class="s2">"^\\s*(\\d+)\\s*(minute|hour|day|week|month|year)s?(?:\\s+(\\d+)\\s*(minute|hour|day|week|month|year)s?)*\\s*$"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Every"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"agg"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Aggregation"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"every"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"agg"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Resample"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The under selector of an entity dimension: the entities below `entity` in the tree of\n`hierarchy` at `as_of`, to which the dimension's operation then applies. `entity` itself is\nnot one of them.\n\nThe tree is the one the hierarchy's reads give at that instant, with each child's edge from\nthe dataset that ranks first. An entity that nothing places in the hierarchy then has\nnothing under it."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"hierarchy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"minLength"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hierarchy"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"as_of"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"entity"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"hierarchy"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Under"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"Values"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Which of a dimension's values an operation applies to: all of them, only those `include`\nlists, or all but those `exclude` lists."</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"include"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValueList"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Include"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"exclude"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"items"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">              </span><span class="p">},</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"array"</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Exclude"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Values"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"WrittenOperation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValueList"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"enum"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="s2">"keep"</span><span class="p">,</span>
+<span class="w">            </span><span class="s2">"pivot"</span>
+<span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Operation"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A query of a ticker's points: the ticker, a `ref_ts` range, a time zone, and one\noperation for each of the ticker's dimensions."</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"ticker"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"minLength"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Ticker"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"from"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"From"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"until"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Until"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"until_inclusive"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Until Inclusive"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"time_zone"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Time Zone"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"dimensions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/WrittenOperation"</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Dimensions"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"issue"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/IssueMode"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"resample"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Resample"</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="s2">"ticker"</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Query"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="settings.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Settings</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="ticker-files.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Ticker files</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#objects-and-fields">Objects and fields</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-query"><code class="docutils literal notranslate"><span class="pre">Query</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-writtenoperation"><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-operation"><code class="docutils literal notranslate"><span class="pre">Operation</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-filter"><code class="docutils literal notranslate"><span class="pre">Filter</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-keep"><code class="docutils literal notranslate"><span class="pre">Keep</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-reduce"><code class="docutils literal notranslate"><span class="pre">Reduce</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-pivot"><code class="docutils literal notranslate"><span class="pre">Pivot</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-values"><code class="docutils literal notranslate"><span class="pre">Values</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-issuemode"><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-knownat"><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-issuedat"><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-resample"><code class="docutils literal notranslate"><span class="pre">Resample</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#query-model-aggregation"><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#short-forms">Short forms</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-json-schema">The JSON Schema</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/reference/query-model.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

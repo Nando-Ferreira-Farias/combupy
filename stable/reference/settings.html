@@ -37,27 +37,27 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference/settings';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.1/reference/settings.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/reference/settings.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Python API" href="api.html" />
+    <link rel="next" title="The query model" href="query-model.html" />
     <link rel="prev" title="Commands" href="commands.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -352,6 +352,8 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="commands.html">Commands</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="query-model.html">The query model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
 </ul>
 </div>
@@ -505,6 +507,41 @@ the database need it.</p>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">commands</span></code></p></li>
 </ul>
 </section>
+<section id="setting-timeseries">
+<h2><code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code><a class="headerlink" href="#setting-timeseries" title="Link to this heading">#</a></h2>
+<p>Whether the project has time series (default off). They need <code class="docutils literal notranslate"><span class="pre">combupy[timeseries]</span></code> and
+a database with TimescaleDB.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">False</span></code></p></li>
+<li><p><strong>Value:</strong> <code class="docutils literal notranslate"><span class="pre">True</span></code> or <code class="docutils literal notranslate"><span class="pre">False</span></code> (<code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code> in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>).</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_TIMESERIES</span></code>. <code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">no</span></code>, or <code class="docutils literal notranslate"><span class="pre">on</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code>, in any case.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">timeseries</span></code></p></li>
+</ul>
+</section>
+<section id="setting-timeseries-schema">
+<h2><code class="docutils literal notranslate"><span class="pre">TIMESERIES_SCHEMA</span></code><a class="headerlink" href="#setting-timeseries-schema" title="Link to this heading">#</a></h2>
+<p>The PostgreSQL schema that holds the time series (default <code class="docutils literal notranslate"><span class="pre">timeseries</span></code>).</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">timeseries</span></code></p></li>
+<li><p><strong>Value:</strong> A string.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_TIMESERIES_SCHEMA</span></code></p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">TIMESERIES_SCHEMA</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">timeseries_schema</span></code></p></li>
+</ul>
+</section>
+<section id="setting-timeseries-chunk-interval">
+<h2><code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code><a class="headerlink" href="#setting-timeseries-chunk-interval" title="Link to this heading">#</a></h2>
+<p>The length of time each chunk of a data table covers (default 7 days).</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">7</span> <span class="pre">days</span></code></p></li>
+<li><p><strong>Value:</strong> A length of time: a <code class="docutils literal notranslate"><span class="pre">datetime.timedelta</span></code>, or a text such as <code class="docutils literal notranslate"><span class="pre">7</span> <span class="pre">days</span></code>, <code class="docutils literal notranslate"><span class="pre">12</span> <span class="pre">hours</span></code> or
+<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">day</span> <span class="pre">12</span> <span class="pre">hours</span></code>, in weeks, days, hours and minutes.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_TIMESERIES_CHUNK_INTERVAL</span></code></p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">timeseries_chunk_interval</span></code></p></li>
+</ul>
+</section>
 <section id="setting-settings-module">
 <h2><code class="docutils literal notranslate"><span class="pre">SETTINGS_MODULE</span></code><a class="headerlink" href="#setting-settings-module" title="Link to this heading">#</a></h2>
 <p>The setting that names the settings module. It can’t be set in the settings module itself.</p>
@@ -538,11 +575,11 @@ the database need it.</p>
       </div>
     </a>
     <a class="right-next"
-       href="api.html"
+       href="query-model.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Python API</p>
+        <p class="prev-next-title">The query model</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -572,6 +609,9 @@ the database need it.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-migrations-dir"><code class="docutils literal notranslate"><span class="pre">MIGRATIONS_DIR</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-registry-schema"><code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-commands"><code class="docutils literal notranslate"><span class="pre">COMMANDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-timeseries"><code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-timeseries-schema"><code class="docutils literal notranslate"><span class="pre">TIMESERIES_SCHEMA</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-timeseries-chunk-interval"><code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-settings-module"><code class="docutils literal notranslate"><span class="pre">SETTINGS_MODULE</span></code></a></li>
 </ul>
   </nav></div>

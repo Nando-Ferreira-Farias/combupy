@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tutorial/index';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.1/tutorial/index.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/index.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Part 1: Starting a project" href="project.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -354,6 +354,7 @@
 <li class="toctree-l1"><a class="reference internal" href="catalog.html">Part 2: Declaring the catalog</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset.html">Part 3: Applying a curated dataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reads.html">Part 4: Reading the registry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Part 5: Adding time series</a></li>
 </ul>
 </div>
 </nav></div>
@@ -415,7 +416,9 @@
 <h1>Tutorial<a class="headerlink" href="#tutorial" title="Link to this heading">#</a></h1>
 <p>This tutorial builds <code class="docutils literal notranslate"><span class="pre">grid</span></code>, a small registry of Chile’s regions, communes and power plants. It
 takes you through the whole loop of combupy: you start a project, declare its catalog, migrate a
-database, apply a curated dataset, and read the registry as it stood at an instant.</p>
+database, apply a curated dataset, and read the registry as it stood at an instant. Then you add
+time series: the hourly generation of the power plants, which you load and query through the
+registry’s hierarchy.</p>
 <p>The data tells of a real change. On 6 September 2018, Chile created the Ñuble region out of part
 of the Biobío region, and communes such as Chillán moved from one region to the other. The
 registry keeps both versions of where Chillán was, so you can ask where it was at any instant. The
@@ -429,6 +432,8 @@ environment;</p></li>
 <li><p>a PostgreSQL database, version 15 or later, on your machine or on a managed service, that you
 own. combupy creates the <code class="docutils literal notranslate"><span class="pre">btree_gist</span></code> extension in it if it isn’t there yet.</p></li>
 </ul>
+<p>The last part, on time series, also needs the <code class="docutils literal notranslate"><span class="pre">timeseries</span></code> extra, <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;combupy[timeseries]&quot;</span></code>, and a database with TimescaleDB available, such as the
+<code class="docutils literal notranslate"><span class="pre">timescale/timescaledb-ha</span></code> Docker image or Timescale’s own service.</p>
 <p>Every step of the tutorial runs in combupy’s continuous integration, so what you read here is what
 combupy does.</p>
 <div class="toctree-wrapper compound">
@@ -437,6 +442,7 @@ combupy does.</p>
 <li class="toctree-l1"><a class="reference internal" href="catalog.html">Part 2: Declaring the catalog</a></li>
 <li class="toctree-l1"><a class="reference internal" href="dataset.html">Part 3: Applying a curated dataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reads.html">Part 4: Reading the registry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Part 5: Adding time series</a></li>
 </ul>
 </div>
 </section>

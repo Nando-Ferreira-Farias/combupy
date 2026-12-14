@@ -5,9 +5,14 @@
     "url": "https://nando-ferreira-farias.github.io/combupy/dev/"
   },
   {
-    "name": "0.1 (stable)",
-    "version": "0.1",
+    "name": "0.2 (stable)",
+    "version": "0.2",
     "url": "https://nando-ferreira-farias.github.io/combupy/stable/",
     "preferred": true
+  },
+  {
+    "name": "0.1",
+    "version": "0.1",
+    "url": "https://nando-ferreira-farias.github.io/combupy/0.1/"
   }
 ]

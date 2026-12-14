@@ -1,0 +1,51 @@
+# combupy
+
+> combupy is a Django-style Python framework for a temporal, multi-source registry of real-world entities on PostgreSQL, with time series of those entities on TimescaleDB. Readers ask what was true at an instant, according to the best source.
+
+The documentation of combupy 0.2.0 starts at its [home page](https://nando-ferreira-farias.github.io/combupy/0.2/index.html).
+
+## Tutorial
+
+- [Tutorial](https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/index.html): A step-by-step walk from `combupy startproject` through declaring a catalog, migrating, applying a curated dataset, reading the registry as of an instant, and loading and querying time series on its entities.
+- [Part 1: Starting a project](https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/project.html): Part 1 of the tutorial - create a project with `combupy startproject`, set its time zone, and give it a PostgreSQL database.
+- [Part 2: Declaring the catalog](https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/catalog.html): Part 2 of the tutorial - declare entity types, attributes, a code table and a hierarchy as Python classes, then create their tables with `makemigrations` and `migrate`.
+- [Part 3: Applying a curated dataset](https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/dataset.html): Part 3 of the tutorial - write a curated dataset as a folder of TSV files, check it with `combupy validate`, and apply it with `combupy apply --execute`.
+- [Part 4: Reading the registry](https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/reads.html): Part 4 of the tutorial - read the registry as of an instant, with `combupy show` and from Python, through entity types, hierarchies and `combupy.as_of`.
+- [Part 5: Adding time series](https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/timeseries.html): Part 5 of the tutorial - turn time series on, declare a ticker in the ticker files, load its points from Python, and query them through the registry's hierarchy.
+
+## Topic guides
+
+- [Topic guides](https://nando-ferreira-farias.github.io/combupy/0.2/topics/index.html): Explanations of combupy's concepts in depth - the registry, reading it, datasets and sync, the TSV data contract, time series and their queries, and settings.
+- [The registry and its catalog](https://nando-ferreira-farias.github.io/combupy/0.2/topics/registry.html): The registry's concepts - entities and keys, entity types, attributes, code tables, relations, hierarchies and aliases - and how a project declares its catalog and migrates it.
+- [Reading the registry](https://nando-ferreira-farias.github.io/combupy/0.2/topics/reads.html): Reading the registry as of an instant - entities with their attributes, filters and ordering, which dataset readers see, hierarchies, aliases, relations and every dataset's versions.
+- [Datasets and sync](https://nando-ferreira-farias.github.io/combupy/0.2/topics/sync.html): Datasets, claims and priority, facts and their versions, the registry's rules, and how a sync plans and carries out a dataset's changes - from Python with sync, sync_all and Writer.
+- [The TSV data contract](https://nando-ferreira-farias.github.io/combupy/0.2/topics/data-contract.html): The TSV data contract - the files of a dataset folder, their columns and cells, how periods are written, the problems reading reports, and how validate and apply use folders.
+- [Time series](https://nando-ferreira-farias.github.io/combupy/0.2/topics/timeseries.html): Time series in combupy - turning them on, tickers and their dimensions, series and points, single and double time axes, data tables, changing and deleting tickers, writing and deleting points, the entities series use, and what the database holds.
+- [Querying time series](https://nando-ferreira-farias.github.io/combupy/0.2/topics/queries.html): How combupy reads time series - the query model, built in Python or written as JSON; ranges and time zones; filter, keep, reduce and pivot; entities under a hierarchy node; issue modes; resampling into local-time buckets; and the result's formats.
+- [Settings](https://nando-ferreira-farias.github.io/combupy/0.2/topics/settings.html): Where a combupy project's settings live - the settings module, pyproject.toml and environment variables - which one wins, the time zone, time series, and how a project adds its own commands.
+
+## How-to guides
+
+- [How-to guides](https://nando-ferreira-farias.github.io/combupy/0.2/howto/index.html): Recipes for common changes to a catalog, its data and its time series - correcting a source with a curated dataset, splitting an entity type into subtypes, inserting a level in a hierarchy, loading forecasts, recording revisions, adding a dimension to a ticker, and sharing a data table between tickers.
+- [How to correct a source with a curated dataset](https://nando-ferreira-farias.github.io/combupy/0.2/howto/correct-a-source.html): How to correct what a source dataset states, with a curated dataset of a higher priority, so that readers see the correction while the source's data stays as it is.
+- [How to split an entity type into subtypes](https://nando-ferreira-farias.github.io/combupy/0.2/howto/split-an-entity-type.html): How to split an entity type into subtypes - declare and migrate them, claim the existing entities with their subtypes so that their keys and ids stay, then make the parent type abstract.
+- [How to insert a level in a hierarchy](https://nando-ferreira-farias.github.io/combupy/0.2/howto/insert-a-level.html): How to insert a level in a hierarchy - declare the new entity type and its rules, add its entities, and move the edges under them, without breaking reads that ask for ancestors by type.
+- [How to load forecasts](https://nando-ferreira-farias.github.io/combupy/0.2/howto/load-forecasts.html): How to load forecasts with `issue_ts` - declare a double-axis ticker, write each forecast run with its issue time, and read the forecast as known at an instant, one run, or every run.
+- [How to record revisions](https://nando-ferreira-farias.github.io/combupy/0.2/howto/record-revisions.html): How to record revisions - keep every published value of a series on a double-axis ticker, write a revision with its publication time, and read the values as published at any instant, or their whole history.
+- [How to add a dimension to a ticker](https://nando-ferreira-farias.github.io/combupy/0.2/howto/add-a-dimension.html): How to add a dimension to a ticker that has series - append it in the ticker files with a default that every existing series takes, apply it, load the new series, and state the dimension in every query.
+- [How to share a data table between tickers](https://nando-ferreira-farias.github.io/combupy/0.2/howto/share-a-data-table.html): How to share a data table between tickers - name the same data table for related tickers whose points are of one kind, see a ticker of another kind refused, and read each ticker on its own.
+
+## Reference
+
+- [Reference](https://nando-ferreira-farias.github.io/combupy/0.2/reference/index.html): The exact behaviour of every combupy command, every setting, the query model, the ticker files and the Python API.
+- [Commands](https://nando-ferreira-farias.github.io/combupy/0.2/reference/commands.html): Every combupy command, its arguments, its output and its exit codes, generated from the command registry.
+- [Settings](https://nando-ferreira-farias.github.io/combupy/0.2/reference/settings.html): Every combupy setting, its default, its value and where it can be written, generated from the settings table.
+- [The query model](https://nando-ferreira-farias.github.io/combupy/0.2/reference/query-model.html): The query model's JSON shape - every object and field of a query, its short forms, and its JSON Schema, generated from the model.
+- [Ticker files](https://nando-ferreira-farias.github.io/combupy/0.2/reference/ticker-files.html): The ticker files, tickers.tsv and ticker_dimensions.tsv - their columns and cells, the problems validate reports, the ticker plan that apply shows and carries out, in text and JSON, and the changes it refuses.
+- [Python API](https://nando-ferreira-farias.github.io/combupy/0.2/reference/api.html): combupy's Python API, from its docstrings - the catalog's classes, reads, sync and versioned writes, the data contract, time series and their queries, settings and commands.
+
+## Release notes
+
+- [Release notes](https://nando-ferreira-farias.github.io/combupy/0.2/releases/index.html): What changed in each combupy release.
+- [combupy 0.2 release notes](https://nando-ferreira-farias.github.io/combupy/0.2/releases/0.2.html): What combupy 0.2 adds - time series on TimescaleDB, with tickers, their points and the query model, ticker files in validate and apply, and the time-series agent skills.
+- [combupy 0.1 release notes](https://nando-ferreira-farias.github.io/combupy/0.2/releases/0.1.html): What combupy 0.1, its first release, holds - the registry, its catalog and migrations, datasets and sync, the TSV data contract, the commands, the reads and the agent skills.

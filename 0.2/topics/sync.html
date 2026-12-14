@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Datasets and sync &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'topics/sync';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/topics/sync.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="The TSV data contract" href="data-contract.html" />
+    <link rel="prev" title="Reading the registry" href="reads.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.2.0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="registry.html">The registry and its catalog</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reads.html">Reading the registry</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Datasets and sync</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Topic guides</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Datasets and sync</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="datasets-and-sync">
+<h1>Datasets and sync<a class="headerlink" href="#datasets-and-sync" title="Link to this heading">#</a></h1>
+<p>Every fact in the registry comes from a dataset, and several datasets may state facts about the
+same entity. This guide describes datasets, how the registry resolves what they say, and how a
+sync changes a dataset’s facts. <a class="reference internal" href="data-contract.html"><span class="doc">The TSV data contract</span></a> describes the folders that the <code class="docutils literal notranslate"><span class="pre">combupy</span></code>
+commands sync.</p>
+<section id="datasets">
+<h2>Datasets<a class="headerlink" href="#datasets" title="Link to this heading">#</a></h2>
+<p>A <strong>dataset</strong> is a source of facts: a folder curated by hand, a loader that reads another system,
+or a derivation. In Python it is a <code class="docutils literal notranslate"><span class="pre">combupy.sync.Dataset</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">combupy.sync</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dataset</span>
+
+<span class="n">Dataset</span><span class="p">(</span><span class="s2">"cen.plants"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"source"</span><span class="p">,</span> <span class="n">priority</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">"The grid operator's plants."</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">key</span></code> names the dataset, and is unique in the registry.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">kind</span></code> is <code class="docutils literal notranslate"><span class="pre">curated</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code> or <code class="docutils literal notranslate"><span class="pre">derived</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">priority</span></code> ranks the dataset, 0 by default. When datasets disagree, readers see the dataset with
+the lowest priority number; ties go to the dataset key that sorts first.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">timezone</span></code>, when given, is the time zone of the dataset’s plain dates, instead of <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">description</span></code> says what the dataset holds.</p></li>
+</ul>
+<p>A dataset keeps its own versions of every fact it states, and owns exactly those: a sync of one
+dataset never changes another dataset’s facts.</p>
+</section>
+<section id="claims-names-and-lifetimes">
+<h2>Claims, names and lifetimes<a class="headerlink" href="#claims-names-and-lifetimes" title="Link to this heading">#</a></h2>
+<p>A <strong>claim</strong> is a dataset’s statement that an entity exists, with the name and the lifetime that
+dataset gives it. Several datasets may claim the same key, and then share one entity:</p>
+<ul class="simple">
+<li><p>the entity’s name comes from its highest-priority claim;</p></li>
+<li><p>its entity type is the most specific type its claims give it;</p></li>
+<li><p>its lifetime runs from the earliest start of its claims to the latest end, gaps included;</p></li>
+<li><p>the entity goes when its last claim goes.</p></li>
+</ul>
+<p>A key never means two kinds of thing: the types that its claims give it, and the type the entity
+already has, lie on one lineage, a type and the types above it. So a claim may narrow an entity to
+a subtype of its type, as <a class="reference internal" href="../howto/split-an-entity-type.html"><span class="doc">How to split an entity type into subtypes</span></a> does, and the entity keeps its key, its
+id and its facts, but no claim may give it a type off that lineage, such as another subtype.</p>
+</section>
+<section id="facts-and-versions">
+<h2>Facts and versions<a class="headerlink" href="#facts-and-versions" title="Link to this heading">#</a></h2>
+<p>A <strong>fact</strong> is anything a dataset states about entities for a validity period: a claim, a version of
+an entity’s attributes, an edge of a hierarchy, a version of a relation, or an alias. A
+<strong>validity period</strong> is the half-open interval <code class="docutils literal notranslate"><span class="pre">[from,</span> <span class="pre">to)</span></code>, where an open end means “since always”
+or “until further notice”.</p>
+<p>A <strong>version</strong> is a fact’s value over one validity period. A change closes the current version and
+opens a new one, so the registry keeps the history: readers can still ask what was true before.</p>
+</section>
+<section id="the-rules">
+<h2>The rules<a class="headerlink" href="#the-rules" title="Link to this heading">#</a></h2>
+<p>combupy checks the registry’s rules on every write, against the registry as the write would leave
+it, and reports every violation together rather than stopping at the first:</p>
+<ul class="simple">
+<li><p>a dataset claims a key once, of an entity type of the catalog; the types of a key’s claims, and
+the type the entity already has, lie on one lineage; and no entity’s own type is abstract;</p></li>
+<li><p>one dataset’s versions of a fact never overlap;</p></li>
+<li><p>every fact lies within the lifetimes of the entities it names, which some dataset must claim;</p></li>
+<li><p>a reference, whether a <code class="docutils literal notranslate"><span class="pre">Reference</span></code> attribute or a relation’s entity column, names an entity of
+the required type or a subtype of it, and a <code class="docutils literal notranslate"><span class="pre">Code</span></code> attribute a code of its code table;</p></li>
+<li><p>an edge follows its hierarchy’s rules, a child has one parent at a time in each dataset, and no
+loop of edges, from any datasets, shares an instant;</p></li>
+<li><p>an alias means one entity at a time, across all datasets;</p></li>
+<li><p>with <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> on, no entity that series use loses its last claim: delete those series, or
+their tickers, first. A sync that removes entities reads the series table to find those
+series, so <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">migrate</span></code> must have made it (see <a class="reference internal" href="timeseries.html"><span class="doc">Time series</span></a>).</p></li>
+</ul>
+<p>A rule broken because another dataset changed, such as an edge under an entity whose last claim a
+sync removes, names both datasets. So a dataset can’t remove an entity, or shorten its lifetime,
+while another dataset’s facts still need it.</p>
+</section>
+<section id="desired-state-plan-and-sync">
+<h2>Desired state, plan and sync<a class="headerlink" href="#desired-state-plan-and-sync" title="Link to this heading">#</a></h2>
+<p>A <strong>desired state</strong> is everything one dataset states, as it should stand in the registry: its
+claims, attribute versions, edges, aliases and relation versions. References are keys, which may
+name entities that only other datasets claim, and instants may be written as reads take them.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">combupy.sync</span><span class="w"> </span><span class="kn">import</span> <span class="n">AttributeVersion</span><span class="p">,</span> <span class="n">Claim</span><span class="p">,</span> <span class="n">Dataset</span><span class="p">,</span> <span class="n">DesiredState</span><span class="p">,</span> <span class="n">Edge</span><span class="p">,</span> <span class="n">sync</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">grid.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">GeoAdmin</span><span class="p">,</span> <span class="n">PowerPlant</span>
+
+<span class="n">desired</span> <span class="o">=</span> <span class="n">DesiredState</span><span class="p">(</span>
+    <span class="n">Dataset</span><span class="p">(</span><span class="s2">"cen.plants"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"source"</span><span class="p">,</span> <span class="n">priority</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span>
+    <span class="n">claims</span><span class="o">=</span><span class="p">[</span><span class="n">Claim</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="n">PowerPlant</span><span class="p">,</span> <span class="s2">"PFV Chillán"</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="s2">"2016-04-01"</span><span class="p">)],</span>
+    <span class="n">attributes</span><span class="o">=</span><span class="p">[</span>
+        <span class="n">AttributeVersion</span><span class="p">(</span>
+            <span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span>
+            <span class="n">PowerPlant</span><span class="p">,</span>
+            <span class="p">{</span><span class="s2">"capacity_mw"</span><span class="p">:</span> <span class="mi">9</span><span class="p">,</span> <span class="s2">"technology"</span><span class="p">:</span> <span class="s2">"solar"</span><span class="p">},</span>
+            <span class="n">start</span><span class="o">=</span><span class="s2">"2016-04-01"</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">],</span>
+    <span class="n">edges</span><span class="o">=</span><span class="p">[</span><span class="n">Edge</span><span class="p">(</span><span class="n">GeoAdmin</span><span class="p">,</span> <span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="s2">"cl.commune.chillan"</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="s2">"2016-04-01"</span><span class="p">)],</span>
+<span class="p">)</span>
+<span class="n">plan</span> <span class="o">=</span> <span class="n">sync</span><span class="p">(</span><span class="n">desired</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>An <code class="docutils literal notranslate"><span class="pre">AttributeVersion</span></code> holds the attributes of the one entity type that declares them, given as its
+class or its code. <code class="docutils literal notranslate"><span class="pre">Alias(key,</span> <span class="pre">scheme,</span> <span class="pre">code,</span> <span class="pre">start,</span> <span class="pre">end)</span></code> and
+<code class="docutils literal notranslate"><span class="pre">RelationVersion(relation,</span> <span class="pre">entities,</span> <span class="pre">columns,</span> <span class="pre">start,</span> <span class="pre">end)</span></code> state the other kinds of fact.</p>
+<p>A <strong>sync</strong> makes the dataset’s facts in the registry match its desired state exactly. It compares
+them version by version, and its <strong>plan</strong> lists what it does:</p>
+<ul class="simple">
+<li><p>a version that stays the same: nothing;</p></li>
+<li><p>a version whose start and values stay, and whose end moves: a <strong>close</strong>, to an earlier end, a
+later one or an open one;</p></li>
+<li><p>anything else: a <strong>delete</strong> of the old version and an <strong>insert</strong> of the new one.</p></li>
+</ul>
+<p>The plan, a <code class="docutils literal notranslate"><span class="pre">combupy.sync.Plan</span></code>, also lists the entities the sync creates and removes, and any
+change of the dataset’s priority, which may change what readers see.</p>
+<p>A sync runs in one transaction. It takes a lock that makes syncs of the registry run one at a time,
+while reads carry on; loads the registry’s state; plans; resolves every entity as the plan would
+leave it; and checks the rules on that state. With no violation, it writes the plan and the
+resolved names and lifetimes, and returns the plan. Otherwise it changes nothing and raises
+<code class="docutils literal notranslate"><span class="pre">combupy.sync.RuleViolationError</span></code>, whose <code class="docutils literal notranslate"><span class="pre">violations</span></code> lists every one.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">sync(desired,</span> <span class="pre">dry_run=True)</span></code> changes nothing, and returns the plan with its violations.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sync(desired,</span> <span class="pre">no_delete=True)</span></code> keeps the versions the desired state leaves out, instead of
+deleting them. A version that the desired state replaces, with a version of the same fact that
+overlaps it (or another claim of the key), still goes.</p></li>
+<li><p>Syncing a dataset’s empty desired state, <code class="docutils literal notranslate"><span class="pre">DesiredState(dataset)</span></code>, removes all its facts.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">sync_all(desired_states)</span></code> syncs several datasets as one write: one lock, one check of the rules on
+the registry as they all leave it, and one transaction. Datasets that reference each other’s
+entities, such as a source placing its plants in a curated dataset’s communes, then sync in any
+order, and a broken rule in any of them changes none. It returns each dataset’s plan, in the order
+given. <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span></code> syncs every folder it applies this way.</p>
+</section>
+<section id="versioned-writes">
+<h2>Versioned writes<a class="headerlink" href="#versioned-writes" title="Link to this heading">#</a></h2>
+<p>A loader or a test often changes a few facts rather than stating a dataset’s whole desired state.
+<code class="docutils literal notranslate"><span class="pre">combupy.sync.Writer</span></code> changes a dataset fact by fact:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">combupy.sync</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dataset</span><span class="p">,</span> <span class="n">Writer</span>
+
+<span class="n">writer</span> <span class="o">=</span> <span class="n">Writer</span><span class="p">(</span><span class="n">Dataset</span><span class="p">(</span><span class="s2">"cen.plants"</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"source"</span><span class="p">,</span> <span class="n">priority</span><span class="o">=</span><span class="mi">100</span><span class="p">))</span>
+<span class="n">writer</span><span class="o">.</span><span class="n">claim</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="n">PowerPlant</span><span class="p">,</span> <span class="s2">"PFV Chillán"</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="s2">"2016-04-01"</span><span class="p">)</span>
+<span class="n">writer</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="s2">"2024-06-01"</span><span class="p">,</span> <span class="n">capacity_mw</span><span class="o">=</span><span class="mi">15</span><span class="p">)</span>
+<span class="n">writer</span><span class="o">.</span><span class="n">move</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="n">GeoAdmin</span><span class="p">,</span> <span class="s2">"cl.commune.chillan"</span><span class="p">,</span> <span class="s2">"2016-04-01"</span><span class="p">)</span>
+<span class="n">writer</span><span class="o">.</span><span class="n">add_alias</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="s2">"cen.id"</span><span class="p">,</span> <span class="s2">"PFV-0042"</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="s2">"2016-04-01"</span><span class="p">)</span>
+<span class="n">writer</span><span class="o">.</span><span class="n">end_alias</span><span class="p">(</span><span class="s2">"cen.id"</span><span class="p">,</span> <span class="s2">"PFV-0042"</span><span class="p">,</span> <span class="s2">"2024-01-01"</span><span class="p">)</span>
+<span class="n">writer</span><span class="o">.</span><span class="n">retire</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="s2">"2040-01-01"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Each write is a sync of the dataset, with its facts as they stand and the write’s change: it plans
+the same inserts, closes and deletes, checks the same rules, runs in one transaction and returns
+its plan. <code class="docutils literal notranslate"><span class="pre">Writer(dataset,</span> <span class="pre">dry_run=True)</span></code> changes nothing.</p>
+<p>A change from an instant closes the dataset’s version in force then, and opens a new one that runs
+to the old version’s end; later versions stay as they are. With no version in force, <code class="docutils literal notranslate"><span class="pre">set</span></code> and
+<code class="docutils literal notranslate"><span class="pre">move</span></code> open one that runs until the next version, or the end of the entity’s lifetime. <code class="docutils literal notranslate"><span class="pre">retire</span></code>
+ends the dataset’s claim at the instant, with its versions of every fact about the entity, and
+removes their later versions.</p>
+<p>The writer stores its dataset as it is given, as a sync does: give the dataset’s priority, time
+zone and description as they should stand.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="reads.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Reading the registry</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="data-contract.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">The TSV data contract</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#datasets">Datasets</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#claims-names-and-lifetimes">Claims, names and lifetimes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#facts-and-versions">Facts and versions</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-rules">The rules</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#desired-state-plan-and-sync">Desired state, plan and sync</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#versioned-writes">Versioned writes</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/topics/sync.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

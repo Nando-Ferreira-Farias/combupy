@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'howto/split-an-entity-type';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.1/howto/split-an-entity-type.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/howto/split-an-entity-type.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="How to insert a level in a hierarchy" href="insert-a-level.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -353,6 +353,10 @@
 <li class="toctree-l1"><a class="reference internal" href="correct-a-source.html">How to correct a source with a curated dataset</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">How to split an entity type into subtypes</a></li>
 <li class="toctree-l1"><a class="reference internal" href="insert-a-level.html">How to insert a level in a hierarchy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="load-forecasts.html">How to load forecasts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="record-revisions.html">How to record revisions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="add-a-dimension.html">How to add a dimension to a ticker</a></li>
+<li class="toctree-l1"><a class="reference internal" href="share-a-data-table.html">How to share a data table between tickers</a></li>
 </ul>
 </div>
 </nav></div>
@@ -541,6 +545,7 @@ cl.plant.chillan_solar	2021-01-01		true
 <p>Check the folder, then apply it:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>combupy<span class="w"> </span>validate
 <span class="go">data/cl.curated: 17 facts, 0 errors, 0 warnings</span>
+<span class="go">data: 1 ticker, 0 errors, 0 warnings</span>
 <span class="gp">$ </span>combupy<span class="w"> </span>apply<span class="w"> </span>--execute
 <span class="go">cl.curated: 3 inserts, 2 deletes</span>
 <span class="go">  claims:</span>
@@ -550,6 +555,7 @@ cl.plant.chillan_solar	2021-01-01		true
 <span class="go">    + cl.plant.chillan_solar  Chillán Solar (solar_plant)  [2016-04-01, ∞)</span>
 <span class="go">  attributes:</span>
 <span class="go">    + cl.plant.chillan_solar  solar_plant: tracking=true  [2021-01-01, ∞)</span>
+<span class="go">tickers: nothing to change</span>
 
 <span class="go">The plan is carried out.</span>
 </pre></div>

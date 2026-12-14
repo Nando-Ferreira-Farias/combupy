@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference/commands';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.1/reference/commands.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/reference/commands.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Settings" href="settings.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -352,6 +352,8 @@
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Commands</a></li>
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="query-model.html">The query model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
 </ul>
 </div>
@@ -433,38 +435,52 @@ problem or a plan that breaks a rule;</p></li>
 <h2><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span></code><a class="headerlink" href="#command-apply" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span> <span class="pre">[FOLDER...]</span> <span class="pre">[--execute]</span> <span class="pre">[--no-delete]</span> <span class="pre">[--json]</span></code>: the plan that makes the registry
 match dataset folders, carried out with <code class="docutils literal notranslate"><span class="pre">--execute</span></code>.</p>
-<p>With no folder, the command applies every dataset folder in DATA_DIR (none there is a usage error,
-exit 2). It reads every folder (<code class="docutils literal notranslate"><span class="pre">combupy.data_contract.read_folder</span></code>) and refuses them all, with
-exit 1 and every problem listed, if any folder has a problem or two folders are the same dataset.
-Then it syncs their desired states as one write (<code class="docutils literal notranslate"><span class="pre">combupy.sync.sync_all</span></code>): the rules check the
-registry as all the folders leave it, so folders may reference each other’s entities, in any
-order. Without <code class="docutils literal notranslate"><span class="pre">--execute</span></code> nothing changes; <code class="docutils literal notranslate"><span class="pre">--no-delete</span></code> keeps the versions the folders leave
-out, but for those a folder replaces with a version of the same fact that overlaps them.
-A plan that breaks a rule changes nothing and exits 1 with every violation, each under the dataset
-that holds the broken fact (which may be a dataset the command doesn’t apply).</p>
+<p>With no folder, the command applies every dataset folder in DATA_DIR, and the ticker files there
+(<code class="docutils literal notranslate"><span class="pre">tickers.tsv</span></code> and <code class="docutils literal notranslate"><span class="pre">ticker_dimensions.tsv</span></code>, see <code class="docutils literal notranslate"><span class="pre">combupy.timeseries.ticker_files</span></code>), if any; with
+neither, it is a usage error (exit 2), as ticker files are while time series are off. Given
+folders, it applies only those, and leaves the tickers alone. It reads every folder
+(<code class="docutils literal notranslate"><span class="pre">combupy.data_contract.read_folder</span></code>) and the ticker files, and refuses them all, with exit 1 and
+every problem listed, if any of them has a problem or two folders are the same dataset. Then it
+syncs their desired states as one write (<code class="docutils literal notranslate"><span class="pre">combupy.sync.sync_all</span></code>): the rules check the registry as
+all the folders leave it, so folders may reference each other’s entities, in any order. Then, in
+the same transaction, it makes the tickers match the ticker files
+(<code class="docutils literal notranslate"><span class="pre">combupy.timeseries.ticker_plan</span></code>), so that an entity dimension’s default may name a key that a
+folder claims. Without <code class="docutils literal notranslate"><span class="pre">--execute</span></code> nothing changes; <code class="docutils literal notranslate"><span class="pre">--no-delete</span></code> keeps the versions the folders
+leave out, but for those a folder replaces with a version of the same fact that overlaps them,
+and the tickers that the ticker files leave out. A plan that breaks a rule changes nothing and
+exits 1 with every violation, each under the dataset that holds the broken fact (which may be a
+dataset the command doesn’t apply), or under its ticker’s code for a change of a ticker that the
+ticker plan can’t make.</p>
 <p>The text output gives each dataset’s plan: a line counting its inserts, closes and deletes, with
 its priority change, then its entries kind of fact by kind, <code class="docutils literal notranslate"><span class="pre">+</span></code> an insert, <code class="docutils literal notranslate"><span class="pre">~</span></code> a close (the old
-period, then the new one) and <code class="docutils literal notranslate"><span class="pre">-</span></code> a delete, then the entities it creates and removes. Violations go
-to stderr. The JSON output is <code class="docutils literal notranslate"><span class="pre">{&quot;executed&quot;,</span> <span class="pre">&quot;plans&quot;,</span> <span class="pre">&quot;violations&quot;}</span></code>: each plan holds its dataset,
-its <code class="docutils literal notranslate"><span class="pre">inserts</span></code>, <code class="docutils literal notranslate"><span class="pre">closes</span></code> and <code class="docutils literal notranslate"><span class="pre">deletes</span></code> by kind of fact (versions as <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span></code> prints them, a
-close with its new <code class="docutils literal notranslate"><span class="pre">end</span></code>), <code class="docutils literal notranslate"><span class="pre">created</span></code>, <code class="docutils literal notranslate"><span class="pre">removed</span></code> and <code class="docutils literal notranslate"><span class="pre">priority_change</span></code> (<code class="docutils literal notranslate"><span class="pre">{&quot;old&quot;,</span> <span class="pre">&quot;new&quot;}</span></code> or null);
-each violation its <code class="docutils literal notranslate"><span class="pre">dataset</span></code> and <code class="docutils literal notranslate"><span class="pre">message</span></code>.</p>
+period, then the new one) and <code class="docutils literal notranslate"><span class="pre">-</span></code> a delete, then the entities it creates and removes. The ticker
+plan follows: a line counting its entries, then a line per entry, <code class="docutils literal notranslate"><span class="pre">+</span></code> a ticker created or a
+dimension added (with its default), <code class="docutils literal notranslate"><span class="pre">~</span></code> a ticker’s fields updated (old → new) and <code class="docutils literal notranslate"><span class="pre">-</span></code> a ticker
+deleted, with how many series and points go with it. Violations go to stderr. The JSON output is
+<code class="docutils literal notranslate"><span class="pre">{&quot;executed&quot;,</span> <span class="pre">&quot;plans&quot;,</span> <span class="pre">&quot;tickers&quot;,</span> <span class="pre">&quot;violations&quot;}</span></code>: each plan holds its dataset, its <code class="docutils literal notranslate"><span class="pre">inserts</span></code>,
+<code class="docutils literal notranslate"><span class="pre">closes</span></code> and <code class="docutils literal notranslate"><span class="pre">deletes</span></code> by kind of fact (versions as <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span></code> prints them, a close with its
+new <code class="docutils literal notranslate"><span class="pre">end</span></code>), <code class="docutils literal notranslate"><span class="pre">created</span></code>, <code class="docutils literal notranslate"><span class="pre">removed</span></code> and <code class="docutils literal notranslate"><span class="pre">priority_change</span></code> (<code class="docutils literal notranslate"><span class="pre">{&quot;old&quot;,</span> <span class="pre">&quot;new&quot;}</span></code> or null); <code class="docutils literal notranslate"><span class="pre">tickers</span></code>
+(null when the command doesn’t cover the ticker files) holds the ticker plan’s <code class="docutils literal notranslate"><span class="pre">creates</span></code>,
+<code class="docutils literal notranslate"><span class="pre">updates</span></code>, <code class="docutils literal notranslate"><span class="pre">added_dimensions</span></code> and <code class="docutils literal notranslate"><span class="pre">deletes</span></code> (see <code class="docutils literal notranslate"><span class="pre">combupy.cli.tickers</span></code>); each violation its
+<code class="docutils literal notranslate"><span class="pre">dataset</span></code>, or its <code class="docutils literal notranslate"><span class="pre">ticker</span></code>, and <code class="docutils literal notranslate"><span class="pre">message</span></code>.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>usage: combupy apply [-h] [--settings MODULE] [--execute] [--no-delete] [--json]
                      [FOLDER ...]
 
-Show the plan that makes the registry match dataset folders (every dataset folder in the
-data folder by default); carry it out with --execute.
+Show the plan that makes the registry match dataset folders, and the tickers match the
+ticker files (every dataset folder in the data folder, and its ticker files, by
+default); carry it out with --execute.
 
 positional arguments:
-  FOLDER             a dataset folder (default: every dataset folder in DATA_DIR)
+  FOLDER             a dataset folder (default: every dataset folder in DATA_DIR, and
+                     the ticker files there)
 
 options:
   -h, --help         show this help message and exit
   --settings MODULE  the settings module, e.g. myproject.settings (default:
                      COMBUPY_SETTINGS_MODULE, else settings_module in [tool.combupy])
   --execute          carry out the plan
-  --no-delete        keep the versions the folders no longer state, instead of deleting
-                     them
+  --no-delete        keep the versions the folders no longer state, and the tickers the
+                     ticker files no longer declare, instead of deleting them
   --json             print JSON
 </pre></div>
 </div>
@@ -498,7 +514,8 @@ run <code class="docutils literal notranslate"><span class="pre">combupy</span> 
 <p>With <code class="docutils literal notranslate"><span class="pre">--check</span></code>, it writes nothing: it prints the changes that no migration holds and exits 1, or
 prints <code class="docutils literal notranslate"><span class="pre">No</span> <span class="pre">changes</span> <span class="pre">detected.</span></code> and exits 0, so that CI catches a forgotten migration.</p>
 <p>It needs a database, though not an up-to-date one: it migrates a throwaway schema to compare, then
-rolls it back.</p>
+rolls it back. It compares the registry schema only: time series (TIMESERIES_SCHEMA) are data, so
+they need no migration of the project’s.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>usage: combupy makemigrations [-h] [--settings MODULE] [-m MESSAGE] [--check]
 
 Write a migration for the catalog's changes, or check that there are none.
@@ -522,6 +539,10 @@ own core migrations, then the project’s, from MIGRATIONS_DIR. A fresh database
 preparation: the registry schema (REGISTRY_SCHEMA) and the <code class="docutils literal notranslate"><span class="pre">btree_gist</span></code> extension are created when
 they are missing. It prints <code class="docutils literal notranslate"><span class="pre">Applied</span> <span class="pre">&lt;revision&gt;:</span> <span class="pre">&lt;message&gt;</span></code> for each migration it applies, or
 <code class="docutils literal notranslate"><span class="pre">No</span> <span class="pre">migrations</span> <span class="pre">to</span> <span class="pre">apply.</span></code></p>
+<p>With TIMESERIES on, it first creates the <code class="docutils literal notranslate"><span class="pre">timescaledb</span></code> extension when it is missing, and after
+combupy’s core migrations applies combupy’s time-series migrations, which make the time-series
+catalog (tickers, their dimensions and their series) in TIMESERIES_SCHEMA. When the database can’t
+have TimescaleDB, it stops with a message saying why, changes nothing, and exits 1.</p>
 <p>With a TARGET, the project’s migrations go to that migration instead, as Django’s <code class="docutils literal notranslate"><span class="pre">migrate</span></code> does
 with a migration’s name: the target is a project migration’s revision, or the start of one (as
 <code class="docutils literal notranslate"><span class="pre">makemigrations</span></code> names the migration’s file). Migrations up to it that the database lacks are
@@ -642,14 +663,19 @@ options:
 problem of reading the folder (<code class="docutils literal notranslate"><span class="pre">path:line:</span> <span class="pre">column:</span> <span class="pre">message</span></code>), each rule its facts break among
 themselves (<code class="docutils literal notranslate"><span class="pre">folder:</span> <span class="pre">message</span></code>), a warning for each key the folder references but doesn’t claim,
 and a count of the facts, errors and warnings. It exits 1 if any folder has an error; warnings
-alone exit 0. With no folder, it checks every dataset folder in DATA_DIR.</p>
+alone exit 0. With no folder, it checks every dataset folder in DATA_DIR, and the ticker files
+there (see <code class="docutils literal notranslate"><span class="pre">combupy.timeseries.ticker_files</span></code>): their problems, the entity dimensions’ defaults that
+the dataset folders claim as entities of another type, a warning for each default that none of
+them claims, and a count of the tickers, errors and warnings, under DATA_DIR. Ticker files need
+time series on.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>usage: combupy validate [-h] [--settings MODULE] [FOLDER ...]
 
-Check dataset folders offline, without a database: their files, values, overlaps,
-lifetimes, hierarchy rules and codes.
+Check dataset folders, and the ticker files, offline, without a database: their files,
+values, overlaps, lifetimes, hierarchy rules and codes.
 
 positional arguments:
-  FOLDER             a dataset folder (default: every dataset folder in DATA_DIR)
+  FOLDER             a dataset folder (default: every dataset folder in DATA_DIR, and
+                     the ticker files there)
 
 options:
   -h, --help         show this help message and exit

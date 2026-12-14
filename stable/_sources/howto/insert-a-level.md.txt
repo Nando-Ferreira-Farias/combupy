@@ -137,6 +137,7 @@ ones, in one transaction:
 ```console
 $ combupy validate
 data/cl.curated: 22 facts, 0 errors, 0 warnings
+data: 1 ticker, 0 errors, 0 warnings
 $ combupy apply --execute
 cl.curated: 9 inserts, 3 deletes
   claims:
@@ -154,6 +155,7 @@ cl.curated: 9 inserts, 3 deletes
     + cl.commune.chillan  geo_admin: under cl.province.nuble  [-∞, 2018-09-06)
     + cl.commune.chillan  geo_admin: under cl.province.diguillin  [2018-09-06, ∞)
   creates cl.province.biobio, cl.province.diguillin, cl.province.nuble
+tickers: nothing to change
 
 The plan is carried out.
 ```

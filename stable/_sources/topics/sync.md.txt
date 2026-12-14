@@ -68,7 +68,10 @@ it, and reports every violation together rather than stopping at the first:
   the required type or a subtype of it, and a `Code` attribute a code of its code table;
 - an edge follows its hierarchy's rules, a child has one parent at a time in each dataset, and no
   loop of edges, from any datasets, shares an instant;
-- an alias means one entity at a time, across all datasets.
+- an alias means one entity at a time, across all datasets;
+- with `TIMESERIES` on, no entity that series use loses its last claim: delete those series, or
+  their tickers, first. A sync that removes entities reads the series table to find those
+  series, so `combupy migrate` must have made it (see {doc}`timeseries`).
 
 A rule broken because another dataset changed, such as an edge under an entity whose last claim a
 sync removes, names both datasets. So a dataset can't remove an entity, or shorten its lifetime,

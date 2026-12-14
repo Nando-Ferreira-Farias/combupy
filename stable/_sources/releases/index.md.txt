@@ -9,5 +9,6 @@ The release notes list what changed in each combupy release.
 ```{toctree}
 :maxdepth: 1
 
+0.2
 0.1
 ```

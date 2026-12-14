@@ -37,27 +37,27 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'topics/settings';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.1/topics/settings.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/topics/settings.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="How-to guides" href="../howto/index.html" />
-    <link rel="prev" title="The TSV data contract" href="data-contract.html" />
+    <link rel="prev" title="Querying time series" href="queries.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.1.0" />
+  <meta name="docsearch:version" content="0.2.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -354,6 +354,8 @@
 <li class="toctree-l1"><a class="reference internal" href="reads.html">Reading the registry</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sync.html">Datasets and sync</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Settings</a></li>
 </ul>
 </div>
@@ -473,6 +475,21 @@ date.</p>
 of it that holds the registry, <code class="docutils literal notranslate"><span class="pre">registry</span></code> by default. Several projects can share a database, each
 in a schema of its own. combupy connects with psycopg, whatever driver the URL names.</p>
 </section>
+<section id="time-series">
+<h2>Time series<a class="headerlink" href="#time-series" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> turns time series on, <code class="docutils literal notranslate"><span class="pre">false</span></code> by default; its environment variable takes <code class="docutils literal notranslate"><span class="pre">true</span></code> or
+<code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">no</span></code>, or <code class="docutils literal notranslate"><span class="pre">on</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code>. They need the <code class="docutils literal notranslate"><span class="pre">combupy[timeseries]</span></code> extra,
+and with <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> on, combupy stops, naming it, when it is missing. <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">migrate</span></code> then
+creates the <code class="docutils literal notranslate"><span class="pre">timescaledb</span></code> extension and the ticker and series tables (see <a class="reference internal" href="timeseries.html"><span class="doc">Time series</span></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">TIMESERIES_SCHEMA</span></code> names the schema that holds the time series, <code class="docutils literal notranslate"><span class="pre">timeseries</span></code> by default: their
+catalog and their data tables. It can be neither <code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code> nor <code class="docutils literal notranslate"><span class="pre">public</span></code>, since the
+registry’s migrations compare every table on those schemas with the catalog. Several projects
+sharing a database each give it a schema of their own, as they do <code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code> is the length of time that each chunk of a data table covers, 7 days by
+default: a <code class="docutils literal notranslate"><span class="pre">datetime.timedelta</span></code>, or a text such as <code class="docutils literal notranslate"><span class="pre">7</span> <span class="pre">days</span></code>, <code class="docutils literal notranslate"><span class="pre">12</span> <span class="pre">hours</span></code> or <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">day</span> <span class="pre">12</span> <span class="pre">hours</span></code>, in
+weeks, days, hours and minutes. It applies to the data tables created after it is set; TimescaleDB
+keeps the interval each data table was created with.</p>
+</section>
 <section id="the-catalog-s-modules">
 <h2>The catalog’s modules<a class="headerlink" href="#the-catalog-s-modules" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">MODELS</span></code> lists the modules that declare the catalog, <code class="docutils literal notranslate"><span class="pre">[&quot;&lt;project&gt;.models&quot;]</span></code> in a new project. A
@@ -540,12 +557,12 @@ commands that run without reading the project’s settings, such as <code class=
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="data-contract.html"
+       href="queries.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">The TSV data contract</p>
+        <p class="prev-next-title">Querying time series</p>
       </div>
     </a>
     <a class="right-next"
@@ -581,6 +598,7 @@ commands that run without reading the project’s settings, such as <code class=
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mistakes-in-settings">Mistakes in settings</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-zones">Time zones</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-registry-s-database">The registry’s database</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-series">Time series</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-catalog-s-modules">The catalog’s modules</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-project-s-own-commands">The project’s own commands</a></li>
 </ul>

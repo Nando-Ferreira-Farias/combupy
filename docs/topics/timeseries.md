@@ -19,11 +19,11 @@ Time series are off until a project turns them on:
    them, `timeseries` by default, and `TIMESERIES_CHUNK_INTERVAL` the length of each chunk of a
    data table, 7 days by default (see {doc}`settings`).
 3. Run `combupy migrate` on a database whose server has TimescaleDB. It creates the `timescaledb`
-   extension, then applies combupy's time-series migration, which makes the time-series catalog:
+   extension, then applies combupy's time-series migration, which makes the ticker and series tables:
 
    ```console
    $ combupy migrate
-   Applied timeseries_0001: the time-series catalog
+   Applied timeseries_0001: the ticker and series tables
    ```
 
 With time series on, combupy stops if Pydantic is missing, naming `combupy[timeseries]`, and
@@ -65,8 +65,8 @@ create_ticker(
 
 Dimensions and data tables are named in lower-case letters, digits and underscores, starting with a
 letter, in at most 63 characters. A dimension can't be named `series_id`, `ref_ts`, `issue_ts` or
-`value`, the columns of a ticker's points, and a data table can't take the name of a table of the
-time-series catalog: `ticker`, `ticker_dimension`, `series`, `series_entity` or
+`value`, the columns of a ticker's points, and a data table can't take the name of a ticker or series
+table: `ticker`, `ticker_dimension`, `series`, `series_entity` or
 `alembic_version`.
 
 Tickers are data, not catalog: they are created at runtime, and need no migration. A project
@@ -243,7 +243,7 @@ A series named wrongly, by a dimension missing or unknown, raises `SeriesError`,
 doesn't exist `LookupError`:
 
 ```text
-combupy.timeseries.catalog.SeriesError: the series of POWERGEN is refused:
+combupy.timeseries.store.SeriesError: the series of POWERGEN is refused:
   the dimension power_plant is missing
   POWERGEN has no dimension plant
 ```
@@ -261,13 +261,13 @@ combupy: error: the plan breaks a rule, so nothing has changed:
 
 Delete those series, or their tickers, then apply the dataset again. A ticker that the same
 `combupy apply` deletes doesn't free the entity, since the datasets are synced before the ticker
-files. With time series on, a sync that removes entities reads the time-series catalog to find the
-series that use them, so `combupy migrate` must have made it first. A point outside an entity's
+files. With time series on, a sync that removes entities reads the series tables to find the
+series that use them, so `combupy migrate` must have made them first. A point outside an entity's
 lifetime is not refused: only the entity's removal is.
 
 ## Locks and transactions
 
-Each function of `combupy.timeseries` runs in a transaction of its own. `TickerCatalog` does the
+Each function of `combupy.timeseries` runs in a transaction of its own. `TickerStore` does the
 same on a connection that the caller's transaction owns, so that one transaction changes several
 tickers, or changes tickers and writes points.
 
@@ -280,7 +280,7 @@ their codes, before it changes any. Queries take no lock.
 
 Time series live in one PostgreSQL schema, `TIMESERIES_SCHEMA`:
 
-- the time-series catalog, which combupy's time-series migration creates: `ticker`,
+- the ticker and series tables, which combupy's time-series migration creates: `ticker`,
   `ticker_dimension`, `series` and `series_entity`, which links each series to the entities it
   uses, with foreign keys to the registry's `entity`, and the migration chain's own
   `alembic_version`;

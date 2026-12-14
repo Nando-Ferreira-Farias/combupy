@@ -6,7 +6,7 @@ compression or retention policy. Later tickers that name it must store the same 
 same value type, on the same time axis. A data table stays when its last ticker goes, so what it
 holds is read from the table itself, not from the tickers that name it.
 
-Everything here runs on the connection of a change to the time-series catalog, inside its
+Everything here runs on the connection of a change to the tickers, inside its
 transaction. Creating a data table takes a lock that serializes the creation of data tables in the
 schema until the transaction ends. Take it after every ticker lock the transaction needs.
 """

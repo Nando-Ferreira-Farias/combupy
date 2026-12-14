@@ -35,8 +35,8 @@ from combupy.timeseries import (
     update_ticker,
     write_points,
 )
-from combupy.timeseries.catalog import TickerCatalog, TickerCounts
 from combupy.timeseries.points import PointWriter
+from combupy.timeseries.store import TickerCounts, TickerStore
 from tests.test_points import (
     GENERATION,
     NEW_YEARS_EVE_23H,
@@ -529,7 +529,7 @@ def test_a_deletion_waits_for_a_write_of_the_tickers_points_and_deletes_them_too
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        PointWriter(TickerCatalog(connection, registry)).write(
+        PointWriter(TickerStore(connection, registry)).write(
             "FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 10.0)]
         )
         deletion = in_another_session(registry, lambda: delete_ticker("FPOWERGEN", cascade=True))
@@ -544,7 +544,7 @@ def test_one_transaction_counts_a_tickers_series_and_points_and_changes_it_sever
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        catalog = TickerCatalog(connection, registry)
+        catalog = TickerStore(connection, registry)
         assert catalog.counts("FPOWERGEN") == TickerCounts(series=2, points=10)
 
         catalog.add_dimension("FPOWERGEN", SOURCE, default="cen")
@@ -564,7 +564,7 @@ def test_one_transaction_counts_a_tickers_series_and_points_and_changes_it_sever
 
 def test_a_ticker_without_series_counts_none(registry: Registry) -> None:
     with registry.engine.begin() as connection:
-        assert TickerCatalog(connection, registry).counts("FPOWERGEN") == TickerCounts(0, 0)
+        assert TickerStore(connection, registry).counts("FPOWERGEN") == TickerCounts(0, 0)
 
 
 def test_deleting_a_double_axis_series_points_over_a_range_deletes_every_issue_of_them() -> None:

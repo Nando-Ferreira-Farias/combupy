@@ -1,8 +1,8 @@
 """What a ticker is: its code and labels, value type, time axis mode, dimensions and data table.
 
-A `Ticker` is both what a data engineer asks for and what the time-series catalog gives back. An
-entity dimension's entity type may be written as its class or its code. A definition read from
-the catalog holds codes, and its dimensions as a tuple, so that it compares equal to one written
+A `Ticker` is both what a data engineer asks for and what the database gives back. An entity
+dimension's entity type may be written as its class or its code. A definition read from the
+database holds codes, and its dimensions as a tuple, so that it compares equal to one written
 with codes.
 
 `problems` checks a definition against the entity catalog without the database: everything about
@@ -38,7 +38,7 @@ DIMENSION_KINDS: tuple[DimensionKind, ...] = ("entity", "value")
 POINT_COLUMNS = ("series_id", "ref_ts", "issue_ts", "value")
 """The columns of a data table, which no dimension may be named after."""
 
-CATALOG_TABLES = ("ticker", "ticker_dimension", "series", "series_entity", "alembic_version")
+TICKER_TABLES = ("ticker", "ticker_dimension", "series", "series_entity", "alembic_version")
 """The tables of the time-series schema that are not data tables."""
 
 _NAME = re.compile(r"[a-z][a-z0-9_]*")
@@ -173,7 +173,7 @@ def time_axis_mode_problem(time_axis_mode: str) -> str | None:
 
 def data_table_problem(name: str) -> str | None:
     """What is wrong with `name` as the name of a data table, if anything."""
-    return _name_problem("the data table", name, CATALOG_TABLES)
+    return _name_problem("the data table", name, TICKER_TABLES)
 
 
 def dimension_name_problem(name: str) -> str | None:

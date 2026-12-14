@@ -9,7 +9,7 @@ folders, it applies only those, and leaves the tickers alone. It reads every fol
 every problem listed, if any of them has a problem or two folders are the same dataset. Then it
 syncs their desired states as one write (`combupy.sync.sync_all`): the rules check the registry as
 all the folders leave it, so folders may reference each other's entities, in any order. Then, in
-the same transaction, it makes the time-series catalog match the ticker files
+the same transaction, it makes the tickers match the ticker files
 (`combupy.timeseries.ticker_plan`), so that an entity dimension's default may name a key that a
 folder claims. Without `--execute` nothing changes; `--no-delete` keeps the versions the folders
 leave out, but for those a folder replaces with a version of the same fact that overlaps them,
@@ -169,8 +169,8 @@ def apply(
     execute: bool,
     no_delete: bool,
 ) -> tuple[list[Plan], TickerPlan | None, list[Violation | TickerViolation]]:
-    """Sync the datasets' desired `states`, then make the time-series catalog match `tickers`
-    (unless None), in one transaction that changes nothing unless `execute`. Returns the datasets'
+    """Sync the datasets' desired `states`, then make the tickers match `tickers` (unless
+    None), in one transaction that changes nothing unless `execute`. Returns the datasets'
     plans, the ticker plan, and every violation, which leaves everything unchanged."""
     if tickers is None:
         try:

@@ -37,8 +37,8 @@ from combupy.timeseries import (
     update_ticker,
     write_points,
 )
-from combupy.timeseries.catalog import TickerCatalog
 from combupy.timeseries.points import PointWriter
+from combupy.timeseries.store import TickerStore
 from tests.test_tickers import in_another_session
 from tests.testproject.models import Machine, Site, SolarPark
 
@@ -124,7 +124,7 @@ def test_points_written_from_rows_read_back_through_a_filter_query() -> None:
 
 
 def series_of(registry: Registry, code: str) -> list[list[str]]:
-    """The dimension values of the ticker `code`'s series, as the time-series catalog holds them.
+    """The dimension values of the ticker `code`'s series, as the series table holds them.
 
     No public read lists series yet, so this reads the catalog's tables."""
     tables = registry.timeseries_tables
@@ -744,7 +744,7 @@ def test_a_query_reads_its_points_in_one_sql_statement_however_many_series_it_re
 
 def test_a_change_to_a_ticker_waits_for_a_write_of_its_points(plants: Registry) -> None:
     with plants.engine.begin() as connection:
-        PointWriter(TickerCatalog(connection, plants)).write(
+        PointWriter(TickerStore(connection, plants)).write(
             "FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 1.0)]
         )
         change = in_another_session(plants, lambda: update_ticker("FPOWERGEN", unit="GWh"))
@@ -758,7 +758,7 @@ def test_one_transaction_may_write_points_several_times_even_after_a_refused_wri
     plants: Registry,
 ) -> None:
     with plants.engine.begin() as connection:
-        writer = PointWriter(TickerCatalog(connection, plants))
+        writer = PointWriter(TickerStore(connection, plants))
         writer.write("FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 1.0)])
         with pytest.raises(PointError):
             writer.write("FPOWERGEN", [point("cl.site.x", "diesel", at(1, 1), 2.0)])

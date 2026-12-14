@@ -34,7 +34,7 @@ from combupy.timeseries import (
     tickers,
     update_ticker,
 )
-from combupy.timeseries.catalog import TickerCatalog
+from combupy.timeseries.store import TickerStore
 from tests.testproject.models import Site
 
 pytestmark = pytest.mark.usefixtures("timeseries", "registry")
@@ -467,7 +467,7 @@ def test_a_ticker_created_while_another_session_creates_it_is_refused_once_that_
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        TickerCatalog(connection, registry).create(GENERATION)
+        TickerStore(connection, registry).create(GENERATION)
         second = in_another_session(
             registry, lambda: create_ticker(dataclasses.replace(GENERATION, data_table="gen"))
         )
@@ -481,7 +481,7 @@ def test_a_data_table_created_while_another_session_creates_it_is_checked_once_t
     registry: Registry,
 ) -> None:
     with registry.engine.begin() as connection:
-        TickerCatalog(connection, registry).create(SPOT_PRICE)
+        TickerStore(connection, registry).create(SPOT_PRICE)
         other = dataclasses.replace(MARGINAL_COST, value_type="float")
         second = in_another_session(registry, lambda: create_ticker(other))
 
@@ -496,7 +496,7 @@ def test_an_edit_waits_for_another_sessions_change_to_the_ticker(registry: Regis
     create_ticker(GENERATION)
 
     with registry.engine.begin() as connection:
-        catalog = TickerCatalog(connection, registry)
+        catalog = TickerStore(connection, registry)
         catalog.update("FPOWERGEN", unit="GWh")
         second = in_another_session(
             registry, lambda: update_ticker("FPOWERGEN", description="Gross")

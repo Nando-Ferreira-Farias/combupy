@@ -1,4 +1,4 @@
-"""the time-series catalog
+"""the ticker and series tables
 
 Revision ID: timeseries_0001
 Revises:

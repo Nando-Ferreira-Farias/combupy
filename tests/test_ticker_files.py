@@ -1,6 +1,6 @@
 """The ticker files: a data curator declares the project's tickers in `tickers.tsv` and their
 dimensions in `ticker_dimensions.tsv`, at the root of the data folder, checks them with
-`validate`, and brings the time-series catalog in line with them with `apply`.
+`validate`, and brings the project's tickers in line with them with `apply`.
 
 The story is the generation ticker of `test_points` (hourly power generation by plant, fuel and
 scenario) and an hourly spot price, beside a dataset folder, test.plants, that claims the plants.

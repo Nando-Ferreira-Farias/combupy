@@ -38,25 +38,15 @@ table creates it, as a hypertable in TIMESERIES_SCHEMA. They need TIMESERIES on,
 run since. Once a ticker has series, its code, value type, time axis mode and data table are
 frozen, and its dimensions can only be appended.
 
-The modules: `definitions` (what a ticker is, checked without the database), `catalog` (the
-tickers as the database holds them, and their locks), `data_tables` (creating and inspecting data
-tables), `tables` (the SQLAlchemy tables), `points` (the point writer), `query_model` (the query
-model), `builder` (the Python builder of queries), `compiler` (queries as SQL), `reads`
-(running queries, and their results) and `frames` (pandas and polars DataFrames, in and out).
+The modules: `definitions` (what a ticker is, checked without the database), `store` (the
+tickers and series as the database holds them, and their locks), `data_tables` (creating and
+inspecting data tables), `tables` (the SQLAlchemy tables), `points` (the point writer),
+`query_model` (the query model), `builder` (the Python builder of queries), `compiler` (queries as
+SQL), `reads` (running queries, and their results) and `frames` (pandas and polars DataFrames, in
+and out).
 """
 
 from combupy.timeseries.builder import QueryBuilder, query
-from combupy.timeseries.catalog import (
-    SeriesError,
-    add_dimension,
-    create_ticker,
-    delete_points,
-    delete_series,
-    delete_ticker,
-    get_ticker,
-    tickers,
-    update_ticker,
-)
 from combupy.timeseries.definitions import (
     TIME_AXIS_MODES,
     VALUE_TYPES,
@@ -86,6 +76,17 @@ from combupy.timeseries.query_model import (
     Values,
 )
 from combupy.timeseries.reads import QueryResult, read_points
+from combupy.timeseries.store import (
+    SeriesError,
+    add_dimension,
+    create_ticker,
+    delete_points,
+    delete_series,
+    delete_ticker,
+    get_ticker,
+    tickers,
+    update_ticker,
+)
 
 __all__ = [
     "AGGREGATIONS",

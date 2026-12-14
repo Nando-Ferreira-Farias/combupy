@@ -168,9 +168,9 @@ def _series_tickers(
     the sync's transaction: none when time series are off."""
     if not keys or not registry.settings.TIMESERIES:
         return {}
-    from combupy.timeseries.catalog import TickerCatalog  # Only time series need its packages.
+    from combupy.timeseries.store import TickerStore  # Only time series need its packages.
 
-    return TickerCatalog(connection, registry).tickers_using(keys)
+    return TickerStore(connection, registry).tickers_using(keys)
 
 
 def _claimed(desired: DesiredState | None) -> set[str]:

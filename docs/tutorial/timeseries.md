@@ -58,7 +58,7 @@ the `timeseries` schema:
 
 ```console
 $ combupy migrate
-Applied timeseries_0001: the time-series catalog
+Applied timeseries_0001: the ticker and series tables
 ```
 
 When the database can't have TimescaleDB, `migrate` says why and changes nothing.

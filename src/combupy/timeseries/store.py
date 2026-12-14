@@ -1,8 +1,8 @@
-"""The time-series catalog: the tickers, with their dimensions, and their series, as the
-database holds them.
+"""The ticker store: the tickers, with their dimensions, and their series, as the database holds
+them.
 
 `create_ticker`, `get_ticker`, `tickers`, `update_ticker`, `add_dimension`, `delete_ticker`,
-`delete_series` and `delete_points` each run in a transaction of their own. `TickerCatalog` does
+`delete_series` and `delete_points` each run in a transaction of their own. `TickerStore` does
 the same on a connection that the caller's transaction owns, so that one transaction can change
 several tickers, or change tickers and write points.
 
@@ -10,7 +10,7 @@ Once a ticker has series, its code, value type, time axis mode and data table ar
 dimensions can only be appended, with a default that every series takes. Data tables have no
 foreign key to `series`, so whatever deletes series here deletes their points too.
 
-Ticker changes serialize on a lock per ticker (`TickerCatalog.lock`), taken by code, so that a
+Ticker changes serialize on a lock per ticker (`TickerStore.lock`), taken by code, so that a
 ticker can be locked before it exists. A transaction that changes several tickers locks them in
 the order of their codes before anything else it does to them. Reads take no lock.
 """
@@ -49,26 +49,26 @@ from combupy.timeseries.tables import data_table
 
 
 def create_ticker(ticker: Ticker) -> Ticker:
-    """Create `ticker`, and return its definition as the catalog holds it.
+    """Create `ticker`, and return its definition as the database holds it.
 
     The first ticker that names a data table creates it. Raises `TickerError` with every problem,
     creating nothing, if the definition is wrong, if a ticker has the code already, or if the data
     table exists and holds another kind of point.
     """
-    with transaction() as catalog:
-        return catalog.create(ticker)
+    with transaction() as store:
+        return store.create(ticker)
 
 
 def get_ticker(code: str) -> Ticker:
     """The definition of the ticker `code`. Raises `LookupError` if there is none."""
-    with transaction() as catalog:
-        return catalog.get(code)
+    with transaction() as store:
+        return store.get(code)
 
 
 def tickers() -> list[Ticker]:
     """The definitions of every ticker, ordered by code."""
-    with transaction() as catalog:
-        return catalog.all()
+    with transaction() as store:
+        return store.all()
 
 
 def update_ticker(
@@ -98,8 +98,8 @@ def update_ticker(
     Raises `LookupError` if there is no ticker `ticker`, and `TickerError` with every problem,
     changing nothing, if a change is wrong or refused.
     """
-    with transaction() as catalog:
-        return catalog.update(
+    with transaction() as store:
+        return store.update(
             ticker,
             code=code,
             name=name,
@@ -124,8 +124,8 @@ def add_dimension(ticker: str, dimension: Dimension, *, default: object = None) 
     Raises `LookupError` if there is no ticker `ticker`, and `TickerError` with every problem,
     changing nothing, if the dimension or its default is wrong.
     """
-    with transaction() as catalog:
-        return catalog.add_dimension(ticker, dimension, default=default)
+    with transaction() as store:
+        return store.add_dimension(ticker, dimension, default=default)
 
 
 def delete_ticker(ticker: str, *, cascade: bool = False) -> None:
@@ -135,8 +135,8 @@ def delete_ticker(ticker: str, *, cascade: bool = False) -> None:
     points too. Raises `LookupError` if there is no ticker `ticker`, and `TickerError` if it has
     series and `cascade` is false.
     """
-    with transaction() as catalog:
-        catalog.delete(ticker, cascade=cascade)
+    with transaction() as store:
+        store.delete(ticker, cascade=cascade)
 
 
 def delete_series(ticker: str, series: Mapping[str, object]) -> None:
@@ -146,8 +146,8 @@ def delete_series(ticker: str, series: Mapping[str, object]) -> None:
     dimension's value may be an entity, an id or a key. Raises `LookupError` if there is no
     ticker `ticker` or no such series, and `SeriesError` if `series` names it wrongly.
     """
-    with transaction() as catalog:
-        catalog.delete_series(ticker, series)
+    with transaction() as store:
+        store.delete_series(ticker, series)
 
 
 def delete_points(
@@ -163,21 +163,21 @@ def delete_points(
     `series` names the series as in `delete_series`, which raises the same errors. Raises
     `combupy.periods.PeriodError` if `from_` or `until` isn't an instant.
     """
-    with transaction() as catalog:
-        catalog.delete_points(ticker, series, from_, until)
+    with transaction() as store:
+        store.delete_points(ticker, series, from_, until)
 
 
 @contextmanager
-def transaction() -> Iterator[TickerCatalog]:
-    """The current registry's time-series catalog, in a transaction of its own: what the
-    public functions of the time-series API each run in.
+def transaction() -> Iterator[TickerStore]:
+    """A ticker store on the current registry, in a transaction of its own: what the public
+    functions of the time-series API each run in.
 
     Raises `SettingsError` if time series are off."""
     registry = current()
     if not registry.settings.TIMESERIES:
         raise SettingsError("time series are off: turn TIMESERIES on, then run migrate")
     with registry.engine.begin() as connection:
-        yield TickerCatalog(connection, registry)
+        yield TickerStore(connection, registry)
 
 
 class SeriesError(ValueError):
@@ -199,8 +199,8 @@ class TickerCounts:
     points: int
 
 
-class TickerCatalog:
-    """The time-series catalog of a registry, on a connection, inside its transaction."""
+class TickerStore:
+    """The tickers and series of a registry, on a connection, inside its transaction."""
 
     def __init__(self, connection: sa.Connection, registry: Registry) -> None:
         self.connection = connection

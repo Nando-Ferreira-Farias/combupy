@@ -14,10 +14,10 @@ REGISTRY_SCHEMA stays configurable and how each test gets a schema of its own.
 
 With TIMESERIES on, `migrate` first creates the `timescaledb` extension (ADR-0003), and after the
 core chain applies the time-series chain, from `environment/timeseries/` (branch label
-`timeseries`): the time-series catalog's tables, which depend on the core's. That chain keeps its
+`timeseries`): the ticker and series tables, which depend on the core's. That chain keeps its
 own version table in TIMESERIES_SCHEMA, so that turning time series off leaves the other chains as
 they were, and its files never name a schema either: the environment puts TIMESERIES_SCHEMA first
-on the search path, then the registry schema, whose tables the time-series catalog references.
+on the search path, then the registry schema, whose tables the ticker and series tables reference.
 
 `make_migrations` and `pending_changes` compare the catalog with the migrations, as Django does,
 whatever state the registry's own schema is in: they apply every migration to a throwaway schema,

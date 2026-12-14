@@ -22,10 +22,10 @@ import sqlalchemy as sa
 
 from combupy.text import listed
 from combupy.timeseries import frames
-from combupy.timeseries.catalog import TickerCatalog, transaction
 from combupy.timeseries.compiler import compile_query
 from combupy.timeseries.definitions import Ticker
 from combupy.timeseries.query_model import Query, QueryError
+from combupy.timeseries.store import TickerStore, transaction
 
 if TYPE_CHECKING:
     import pandas
@@ -112,13 +112,13 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
     the registry doesn't have.
     """
     model = query if isinstance(query, Query) else query.model
-    with transaction() as catalog:
-        ticker = catalog.get(model.ticker)
+    with transaction() as store:
+        ticker = store.get(model.ticker)
         model.check(ticker)
-        time_zone = model.time_zone or catalog.registry.settings.TIME_ZONE
-        compiled = compile_query(model, ticker, catalog.registry, time_zone)
-        rows = catalog.connection.execute(compiled.statement).all()
-        if not rows and (unknown := _unknown_under(model, ticker, catalog)):
+        time_zone = model.time_zone or store.registry.settings.TIME_ZONE
+        compiled = compile_query(model, ticker, store.registry, time_zone)
+        rows = store.connection.execute(compiled.statement).all()
+        if not rows and (unknown := _unknown_under(model, ticker, store)):
             raise QueryError(ticker.code, unknown)
     zone = ZoneInfo(time_zone)
     instants = [i for i, name in enumerate(compiled.names) if name in TIMESTAMP_COLUMNS]
@@ -129,7 +129,7 @@ def read_points(query: Query | QueryBuilder) -> QueryResult:
     return QueryResult(ticker, time_zone, compiled.names, records)
 
 
-def _unknown_under(query: Query, ticker: Ticker, catalog: TickerCatalog) -> list[str]:
+def _unknown_under(query: Query, ticker: Ticker, store: TickerStore) -> list[str]:
     """What the `under` selectors of `query` name that the registry doesn't have, in the order
     of `ticker`'s dimensions: an entity (by id or key), or a hierarchy."""
     selectors = [
@@ -139,12 +139,12 @@ def _unknown_under(query: Query, ticker: Ticker, catalog: TickerCatalog) -> list
     ]
     if not selectors:
         return []
-    registry = catalog.registry
+    registry = store.registry
     entity = registry.tables.entity
     given = [under.entity for _, under in selectors]
     ids = [value for value in given if isinstance(value, int)]
     keys = [value for value in given if isinstance(value, str)]
-    found = catalog.connection.execute(
+    found = store.connection.execute(
         sa.select(entity.c.id, entity.c.key).where(
             sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
         )

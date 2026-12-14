@@ -6,8 +6,8 @@ description: The ticker files, tickers.tsv and ticker_dimensions.tsv - their col
 
 The **ticker files** declare a project's tickers and their dimensions, beside its dataset folders:
 `tickers.tsv` and `ticker_dimensions.tsv`, at the root of the data folder (`DATA_DIR`, `data/` by
-default). `combupy apply` makes the time-series catalog match them, as it makes the registry match
-the dataset folders. {doc}`/topics/timeseries` describes tickers, and
+default). `combupy apply` makes the project's tickers match them, as it makes the registry
+match the dataset folders. {doc}`/topics/timeseries` describes tickers, and
 {doc}`/topics/data-contract` the dataset folders.
 
 The files follow the data contract's TSV format: UTF-8 text, a header line, then a row per line,
@@ -96,19 +96,19 @@ Offline, `validate` doesn't know which tickers have series, so it checks every d
 entity default that a dataset folder claims must be an entity of the dimension's entity type or a
 subtype; one that no folder claims is a warning, as another dataset must claim it. `validate` exits
 with 1 if the files have an error, as it does for a folder. It can't tell which changes `apply`
-would refuse: those need the catalog, as the next sections describe.
+would refuse: those need the database, as the next sections describe.
 
 `apply` refuses the files, and every folder with them, if they have a problem.
 
 ## The ticker plan
 
-`combupy apply` compares the tickers the files declare with the time-series catalog's, ticker by
-ticker, in the order of their codes. The **ticker plan** is what makes the catalog match:
+`combupy apply` compares the tickers the files declare with the database's, ticker by ticker, in
+the order of their codes. The **ticker plan** is what makes the database's tickers match:
 
 - a ticker only the files declare is created;
 - a ticker both hold has the fields that differ updated, and each dimension the files append added,
   with its default;
-- a ticker only the catalog holds is deleted, with its series and their points. With `--no-delete`,
+- a ticker only the database holds is deleted, with its series and their points. With `--no-delete`,
   it stays.
 
 A ticker whose code changes in the files is a delete of the old ticker, its points included, and a

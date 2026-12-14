@@ -38,8 +38,8 @@ from combupy.periods import PeriodError, instant
 from combupy.registry import Registry
 from combupy.text import listed
 from combupy.timeseries import frames
-from combupy.timeseries.catalog import TickerCatalog, transaction
 from combupy.timeseries.definitions import EntityDimension, Ticker, ValueType
+from combupy.timeseries.store import TickerStore, transaction
 from combupy.timeseries.tables import TIMESTAMP, VALUE_COLUMN_TYPES, data_table
 
 type Column = sa.ColumnElement[Any]
@@ -73,22 +73,22 @@ def write_points(ticker: str, rows: Points) -> None:
     the new value. Raises `LookupError` if there is no ticker `ticker`, and `PointError`, writing
     nothing, if a row or an entity is wrong.
     """
-    with transaction() as catalog:
-        PointWriter(catalog).write(ticker, rows)
+    with transaction() as store:
+        PointWriter(store).write(ticker, rows)
 
 
 class PointWriter:
-    """Writes points on the connection of a time-series catalog, inside its transaction."""
+    """Writes points on the connection of a ticker store, inside its transaction."""
 
-    def __init__(self, catalog: TickerCatalog) -> None:
-        self.catalog = catalog
-        self.connection = catalog.connection
-        self.registry = catalog.registry
+    def __init__(self, store: TickerStore) -> None:
+        self.store = store
+        self.connection = store.connection
+        self.registry = store.registry
 
     def write(self, code: str, rows: Points) -> None:
         """See `write_points`."""
-        self.catalog.lock(code, shared=True)
-        ticker = self.catalog.get(code)
+        self.store.lock(code, shared=True)
+        ticker = self.store.get(code)
         staging = Staging(ticker, self.registry.settings.TIME_ZONE)
         staging.table.create(self.connection)
         problems = self._load(staging, rows) or self._entity_problems(staging)

@@ -70,7 +70,7 @@ in a schema of its own. combupy connects with psycopg, whatever driver the URL n
 `TIMESERIES` turns time series on, `false` by default; its environment variable takes `true` or
 `false`, `1` or `0`, `yes` or `no`, or `on` or `off`. They need the `combupy[timeseries]` extra,
 and with `TIMESERIES` on, combupy stops, naming it, when it is missing. `combupy migrate` then
-creates the `timescaledb` extension and the time-series catalog (see {doc}`timeseries`).
+creates the `timescaledb` extension and the ticker and series tables (see {doc}`timeseries`).
 
 `TIMESERIES_SCHEMA` names the schema that holds the time series, `timeseries` by default: their
 catalog and their data tables. It can be neither `REGISTRY_SCHEMA` nor `public`, since the

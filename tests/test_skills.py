@@ -291,12 +291,15 @@ def test_the_time_series_skills_examples_run_in_a_project_built_from_the_skills(
     capsys.readouterr()
 
     assert main(["migrate"]) == 0
-    assert "Applied timeseries_0001: the time-series catalog\n" in capsys.readouterr().out
+    assert "Applied timeseries_0001: the ticker and series tables\n" in capsys.readouterr().out
     assert main(["apply", "--execute"]) == 0
     applied = capsys.readouterr().out
     for shown in ("tickers: 2 creates\n", "The plan is carried out.\n"):
         assert shown in applied
-    for quoted in ("Applied timeseries_0001: the time-series catalog", "The plan is carried out."):
+    for quoted in (
+        "Applied timeseries_0001: the ticker and series tables",
+        "The plan is carried out.",
+    ):
         assert f"`{quoted}`" in steps
     loader: dict[str, object] = {}
     for block in python_blocks(skills["combupy-timeseries/points.md"]):

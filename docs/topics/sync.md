@@ -70,7 +70,8 @@ it, and reports every violation together rather than stopping at the first:
   loop of edges, from any datasets, shares an instant;
 - an alias means one entity at a time, across all datasets;
 - with `TIMESERIES` on, no entity that series use loses its last claim: delete those series, or
-  their tickers, first.
+  their tickers, first. A sync that removes entities reads the time-series catalog to find those
+  series, so `combupy migrate` must have made it (see {doc}`timeseries`).
 
 A rule broken because another dataset changed, such as an edge under an entity whose last claim a
 sync removes, names both datasets. So a dataset can't remove an entity, or shorten its lifetime,

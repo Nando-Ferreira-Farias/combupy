@@ -37,8 +37,8 @@ write_points(
   local to TIME_ZONE; one with a UTC offset keeps it.
 - `value` is of the ticker's value type. None is a **point** known to be missing (NULL), which
   reductions skip.
-- Every column of the ticker, and only those: a missing or unknown column refuses the write, and the
-  message lists the ticker's columns.
+- A row gives every column of the ticker, and only those: a missing or unknown column refuses the
+  write.
 
 ## What a write does
 
@@ -51,9 +51,9 @@ write_points(
 ## DataFrames
 
 A pandas or a polars DataFrame in the same long format writes as rows do:
-`write_points("FPOWERGEN", frame)`. Its index is ignored, and its missing values (NaN, NaT, NA,
-null) are NULL points. In pandas, an int column with gaps becomes float64, which an `int` ticker
-refuses: give it the `Int64` dtype.
+`write_points("FPOWERGEN", frame)`. Its index is ignored. A missing value (NaN, NaT, NA, null) is a
+NULL point in `value`, and refuses the write in any other column. In pandas, an int column with
+gaps becomes float64, which an `int` ticker refuses: give it the `Int64` dtype.
 
 ## Forecasts and revisions
 

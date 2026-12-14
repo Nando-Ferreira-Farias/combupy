@@ -27,7 +27,14 @@ import combupy.skills
 import combupy.timeseries
 from combupy.cli import main
 from combupy.conf import ENV_PREFIX, KNOWN
-from combupy.timeseries import VALUE_TYPES, Query, QueryBuilder, QueryError, QueryResult
+from combupy.timeseries import (
+    VALUE_TYPES,
+    Query,
+    QueryBuilder,
+    QueryError,
+    QueryResult,
+    read_points,
+)
 from combupy.timeseries.definitions import POINT_COLUMNS
 from combupy.timeseries.ticker_files import read_ticker_files
 from tests.support import Project
@@ -272,6 +279,43 @@ def test_the_skills_examples_make_a_project_whose_data_and_tickers_validate(
     }
 
 
+@pytest.mark.usefixtures("timeseries")
+def test_the_time_series_skills_examples_run_in_a_project_built_from_the_skills(
+    skills: dict[str, str], chile: dict[str, str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """On a database, the project of the skills' examples migrates and applies as the timeseries
+    skill's steps say, its points examples write, and each of the query skill's queries reads,
+    the Python one reading what its JSON form reads."""
+    steps = skills["combupy-timeseries/SKILL.md"]
+    assert main(["makemigrations", "-m", "Chile"]) == 0
+    capsys.readouterr()
+
+    assert main(["migrate"]) == 0
+    assert "Applied timeseries_0001: the time-series catalog\n" in capsys.readouterr().out
+    assert main(["apply", "--execute"]) == 0
+    applied = capsys.readouterr().out
+    for shown in ("tickers: 2 creates\n", "The plan is carried out.\n"):
+        assert shown in applied
+    for quoted in ("Applied timeseries_0001: the time-series catalog", "The plan is carried out."):
+        assert f"`{quoted}`" in steps
+    loader: dict[str, object] = {}
+    for block in python_blocks(skills["combupy-timeseries/points.md"]):
+        exec(block, loader)
+    reader: dict[str, object] = {}
+    for block in python_blocks(skills["combupy-query/SKILL.md"]):
+        exec(block, reader)
+    query, *other_queries = json_blocks(skills["combupy-query/SKILL.md"])
+    assert other_queries == []
+    assert reader["result"] == read_points(Query.model_validate_json(query))
+    for block in json_blocks(skills["combupy-query/query-model.md"]):
+        assert read_points(Query.model_validate_json(block)).records, block
+
+
+def python_blocks(text: str) -> list[str]:
+    """The Python code blocks of `text`."""
+    return re.findall(r"^```python\n(.*?)^```", text, re.DOTALL | re.MULTILINE)
+
+
 def test_every_json_query_the_skills_show_is_one_the_query_model_reads_for_its_ticker(
     skills: dict[str, str], chile: dict[str, str]
 ) -> None:
@@ -424,7 +468,7 @@ def test_every_function_and_method_the_time_series_skills_call_is_combupys_with_
 def python_code(text: str) -> Iterator[ast.Module]:
     """The Python code of `text`: each of its Python code blocks, and each of its code spans that
     is Python, such as `get_ticker("FPOWERGEN")` or a builder method's call, `.pivot("fuel")`."""
-    for block in re.findall(r"^```python\n(.*?)^```", text, re.DOTALL | re.MULTILINE):
+    for block in python_blocks(text):
         yield ast.parse(block)
     for span in re.findall(r"`([^`\n]+)`", text):
         try:

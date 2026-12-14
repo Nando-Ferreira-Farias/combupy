@@ -100,15 +100,15 @@ query's time zone.
 
 - Long format, when no dimension is pivoted: a column per filtered or kept dimension, in the
   ticker's order, then `ref_ts`, `issue_ts` (with `all`) and `value`. An entity dimension's column
-  holds keys.
+  holds keys. Rows are ordered by the dimensions' values, then by `ref_ts`.
 - Wide format, when any dimension is pivoted: the other dimensions left, `ref_ts` (and `issue_ts`),
   then a column per combination of pivoted values that has points, named by joining the values
   with `|` in the ticker's dimension order, such as `diesel|avg`. A cell with no point is None.
   `result.columns` maps each column to its values, by dimension:
   `result.columns["diesel|avg"] == {"fuel": "diesel", "scenario": "avg"}`.
 - On an `int` ticker, sum, min, max and count stay whole numbers and mean is a float.
-- A local `ref_ts` in a repeated autumn hour compares unequal to the same instant in another zone
-  in Python: compare such values in UTC.
+- In Python, a local `ref_ts` in the hour repeated when the clocks go back compares unequal to the
+  same instant in another zone: compare such values in UTC.
 
 ## Refusals
 

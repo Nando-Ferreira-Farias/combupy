@@ -9,8 +9,9 @@ A **query** reads one **ticker**'s **points** over a half-open `ref_ts` range, a
 one operation for every **dimension** of the ticker. A query that leaves a dimension out, or names
 one the ticker lacks, is refused: so a dimension added to the ticker later never changes what a
 query means. There is one query model, built in Python or written as JSON: both give the same model
-and the same result, and the JSON form is the contract. Each query runs as one SQL statement. Run
-Python from the project's folder, so that combupy finds the project's settings.
+and the same result, and the JSON form is the contract. Each query runs as one SQL statement, so
+aggregate and pivot in the query rather than in Python afterwards. Run Python from the project's
+folder, so that combupy finds the project's settings.
 
 ## Steps
 

@@ -21,10 +21,13 @@ that combupy finds the project's settings.
    `combupy migrate` prints `Applied timeseries_0001: the time-series catalog`, or
    `No migrations to apply.` once it has.
 2. Design each ticker (see Designing a ticker below). Done when each series the task loads is named
-   by one value per dimension, and you can say why each frozen field is right for good.
+   by one value per dimension, and the code, value type, time axis mode and data table are ones to
+   keep: they freeze with the ticker's first series.
 3. Declare the tickers in the ticker files, as [tickers.md](tickers.md) lays them out, then run
    `combupy validate`. Done when it ends with `data: N tickers, 0 errors, W warnings`, where each
-   warning names an entity default that another dataset claims.
+   warning names an entity default that another dataset claims. A project without `tickers.tsv`,
+   whose loaders make their own tickers, calls `create_ticker` instead ([tickers.md](tickers.md)
+   too), and goes on from step 6.
 4. Read the plan: `combupy apply`. After the datasets' plans it prints `tickers: <counts>`, then a
    line per entry: `+` a ticker created or a dimension added, `~` a ticker's fields changed, `-` a
    ticker deleted, with the series and points that go with it. Add `--json` to read it as data.
@@ -38,8 +41,8 @@ that combupy finds the project's settings.
 
 `combupy validate` and `combupy apply` cover the ticker files only when given no folder. Once
 `tickers.tsv` exists, it lists every ticker of the project: `combupy apply` deletes any other
-ticker, such as one created from Python, with its series and points. Keep a project's tickers in
-the files, or keep them all in Python ([tickers.md](tickers.md) shows both).
+ticker, such as one created from Python, with its series and points. Keep a project's tickers all
+in the files, or all in Python.
 
 ## Designing a ticker
 
@@ -68,9 +71,9 @@ the files, or keep them all in Python ([tickers.md](tickers.md) shows both).
 - Deleting. A ticker with series is deleted only in a cascade, which deletes its series and points.
   Its data table stays.
 - Entities. An **entity** that series use keeps its last **claim**: a sync that would remove it is
-  refused with `<key>: it can't be removed while series of <tickers> use it`. Delete those series,
-  or their tickers, then apply the dataset change in a later `combupy apply`: a ticker deleted in
-  the same run doesn't free the entity.
+  refused with `<key>: it can't be removed while series of <tickers> use it`. Delete those series
+  (`delete_series`) or their tickers first, then apply the dataset change: a ticker that the same
+  `combupy apply` deletes doesn't free the entity.
 - Lifetimes. Points are never compared with their entities' lifetimes: a point outside one is
   accepted, and keeping them consistent is the loader's job.
 

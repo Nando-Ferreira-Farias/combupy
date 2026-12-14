@@ -64,6 +64,7 @@ from combupy.timeseries.query_model import (
     Query,
     QueryError,
     Reduce,
+    Under,
     Values,
 )
 from combupy.timeseries.reads import QueryResult, read_points
@@ -90,6 +91,7 @@ __all__ = [
     "Ticker",
     "TickerError",
     "TimeAxisMode",
+    "Under",
     "ValueDimension",
     "ValueType",
     "Values",

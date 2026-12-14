@@ -38,6 +38,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
+from combupy.hierarchies import descendant_ids
 from combupy.periods import instant
 from combupy.registry import Registry
 from combupy.timeseries.definitions import EntityDimension, Ticker
@@ -51,6 +52,7 @@ from combupy.timeseries.query_model import (
     Pivot,
     Query,
     Reduce,
+    Under,
     Values,
 )
 from combupy.timeseries.tables import data_table
@@ -253,9 +255,29 @@ class Compiler:
         return frame.where(issue_ts <= known_at, ~superseded)
 
     def under(self, frame: Frame) -> Frame:
-        """The points of the entities that the entity dimensions' `under` selectors select. No
-        operation has a selector yet."""
+        """The points of the entities that the entity dimensions' `under` selectors select: for
+        each, the entities below its entity in its hierarchy's tree at its as-of instant (by
+        default now, by the database's clock)."""
+        for position, dimension in enumerate(self.ticker.dimensions, start=1):
+            selector = self.query.dimensions[dimension.name].under
+            if selector is not None:
+                below = self.below(selector, name=f"under_{position}")
+                frame = frame.where(self.entities[dimension.name].c.id.in_(below))
         return frame
+
+    def below(self, selector: Under, name: str) -> sa.Select[tuple[int]]:
+        """The ids of the entities that `selector` selects, as a statement whose common table
+        expressions are named after `name`. The entity's key is looked up inside it."""
+        entity = self.registry.tables.entity
+        start: int | Column
+        if isinstance(selector.entity, int):
+            start = selector.entity
+        else:
+            start = sa.select(entity.c.id).where(entity.c.key == selector.entity).scalar_subquery()
+        as_of: datetime | Column = (
+            sa.func.now() if selector.as_of is None else instant(selector.as_of, self.time_zone)
+        )
+        return descendant_ids(self.registry, selector.hierarchy, start, as_of, name=name)
 
     def dimension_operations(self, frame: Frame) -> Frame:
         """Each dimension's operation applied to the points. First, the points of the values

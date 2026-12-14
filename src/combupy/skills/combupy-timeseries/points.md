@@ -95,7 +95,7 @@ A series is named by its value of each of the ticker's dimensions, as a mapping:
 | --- | --- |
 | `delete_points("FPOWERGEN", series, "2026-01-01", "2026-01-02")` | deletes the series' points from `ref_ts` 2026-01-01 (included) until 2026-01-02 (excluded), every issue on a double axis; the series stays |
 | `delete_series("FPOWERGEN", series)` | deletes the series and its points: an entity that no other series uses can then be removed |
-| `delete_ticker("FPOWERGEN", cascade=True)` | deletes the ticker, with every series and point |
 
 where `series = {"power_plant": "cl.plant.nuble_solar", "fuel": "solar", "scenario": "avg"}`. A
-range left open (None) reaches that end. A series named wrongly raises `SeriesError`.
+range left open (None) reaches that end. A series named wrongly raises `SeriesError`. Deleting a
+whole ticker is in [tickers.md](tickers.md).

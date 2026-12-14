@@ -23,10 +23,10 @@ checks the query at once; a dimension's later operation replaces its earlier one
 ## Operations
 
 Each operation has an object form, named by its key, and the model always holds that form:
-`{"filter": ["diesel"]}`, `{"keep": {}}`, `{"reduce": "sum"}` and `{"pivot": {}}`. The shorter
-forms of the table in SKILL.md stand for these: a value or a list of values is a filter, and the
-words `keep` and `pivot` are the operation over every value. `include` and `exclude` sit inside
-keep's and pivot's object, and beside `reduce`: `{"keep": {"include": ["diesel"]}}`,
+`{"filter": ["diesel"]}`, `{"keep": {}}`, `{"reduce": "sum"}` and `{"pivot": {}}`. The skill's
+shorter forms stand for these: a value or a list of values is a filter, and the words `keep` and
+`pivot` are the operation over every value. `include` and `exclude` sit inside keep's and pivot's
+object, and beside `reduce`: `{"keep": {"include": ["diesel"]}}`,
 `{"reduce": "mean", "exclude": "coal"}`.
 
 ## Under
@@ -95,7 +95,7 @@ the bucket's start, with the aggregations reduce takes.
 ## Results
 
 `read_points(query)` and `built.read()` give a `QueryResult`: its column names `names`, its
-`records`, `rows()` (a dict per row), `to_pandas()` and `to_polars()`. Timestamps are in the
+`records`, `.rows()` (a dict per row), `.to_pandas()` and `.to_polars()`. Timestamps are in the
 query's time zone.
 
 - Long format, when no dimension is pivoted: a column per filtered or kept dimension, in the

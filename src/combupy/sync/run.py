@@ -13,12 +13,12 @@ rule in any of them changes none.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 import sqlalchemy as sa
 
 from combupy.facts import Dataset, DesiredState
-from combupy.registry import current
+from combupy.registry import Registry, current
 from combupy.rules import RuleViolationError, Violation, check
 from combupy.state import RegistryState, ResolvedEntity
 from combupy.sync.normalize import normalize
@@ -120,10 +120,15 @@ def _sync(
                 normalized = normalized.with_facts([*kept, *normalized.facts()])
             result = result.replace(normalized)
             changes.append((before, normalized, entries))
-        violations += check(result, registry.catalog, before=state)
         resolved = result.entities(registry.catalog)
         created = resolved.keys() - stored.keys()
         removed = stored.keys() - resolved.keys()
+        violations += check(
+            result,
+            registry.catalog,
+            before=state,
+            series_tickers=_series_tickers(connection, registry, removed),
+        )
         plans = [
             Plan(
                 dataset=normalized.dataset.key,
@@ -154,6 +159,18 @@ def _sync(
             transaction.rollback()
             return plans
     return [dataclasses.replace(plan, executed=True) for plan in plans]
+
+
+def _series_tickers(
+    connection: sa.Connection, registry: Registry, keys: Collection[str]
+) -> dict[str, list[str]]:
+    """The codes of the tickers whose series use each of the entities `keys`, by key, read in
+    the sync's transaction: none when time series are off."""
+    if not keys or not registry.settings.TIMESERIES:
+        return {}
+    from combupy.timeseries.catalog import TickerCatalog  # Only time series need its packages.
+
+    return TickerCatalog(connection, registry).tickers_using(keys)
 
 
 def _claimed(desired: DesiredState | None) -> set[str]:

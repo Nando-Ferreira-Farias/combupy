@@ -136,7 +136,7 @@ The {doc}`query model reference <query-model>` describes its JSON shape.
 
 ```{eval-rst}
 .. automodule:: combupy.timeseries.query_model
-   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, ISSUE_MODES
+   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, KNOWN_AT_NOW, ISSUE_WORDS, ISSUE_MODES
 ```
 
 ### Building, compiling and reading queries

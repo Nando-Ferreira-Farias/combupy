@@ -65,7 +65,8 @@ refuses every issue mode.
 
 | `issue` | Python | Reads |
 | --- | --- | --- |
-| left out, or `{"known_at": "2026-01-01T12:00"}` | `.known_at("2026-01-01T12:00")` | for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant (now, by the database's clock, when left out): the forecast current then |
+| `{"known_at": "2026-01-01T12:00"}` | `.known_at("2026-01-01T12:00")` | for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant: the forecast current then |
+| left out, or `"known_at"` | `.known_at()` | the same at now, by the database's clock: the latest forecast |
 | `{"at": "2026-01-02T06:00"}` | `.issued_at("2026-01-02T06:00")` | only the points issued at that instant: one forecast run |
 | `"all"` | `.all_issues()` | every issue, with `issue_ts` as a column |
 

@@ -280,10 +280,11 @@ which it reads:
 | Issue mode | Reads | Python | JSON `issue` |
 | --- | --- | --- | --- |
 | known at an instant | for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant | `.known_at("2026-01-01T12:00")` | `{"known_at": "2026-01-01T12:00"}` |
+| known at now | the same at now, by the database's clock: the latest figures | `.known_at()` | `"known_at"` |
 | at an instant | only the points issued at exactly that instant, such as one forecast run | `.issued_at("2026-01-01T20:00")` | `{"at": "2026-01-01T20:00"}` |
 | all | every point, with `issue_ts` as a column | `.all_issues()` | `"all"` |
 
-A query that states none reads known at now, by the database's clock: the latest figures. So
+A query of a double-axis ticker that states none reads known at now. So
 `GENFUEL_FC` reads Antuco's gas at midnight as 90.0, from the evening run, and as 100.0 known at
 noon on 1 January, before that run. With `all`, the result has an `issue_ts` column between
 `ref_ts` and the values, in both formats, and its rows are ordered by `issue_ts` within each
@@ -296,10 +297,9 @@ noon on 1 January, before that run. With `all`, the result has an `issue_ts` col
 | cl.plant.antuco_thermal | gas | avg | 2026-01-02 01:00 | 2026-01-01 08:00 | 110.0 |
 | cl.plant.antuco_thermal | gas | avg | 2026-01-02 01:00 | 2026-01-01 20:00 | 95.0 |
 
-A single-axis ticker has one point per `ref_ts`, and a query of it that states an issue mode is
-refused: "POWERGEN is a single-axis ticker, so a query of it takes no issue mode". The builder's
-`.known_at()` with no instant states none, and so works on any ticker. Each of the three methods
-replaces the issue mode the query had. {doc}`/howto/load-forecasts` and
+A single-axis ticker has one point per `ref_ts`, and a query of it that states an issue mode, known
+at now included, is refused: "POWERGEN is a single-axis ticker, so a query of it takes no issue
+mode". Each of the three methods replaces the issue mode the query had. {doc}`/howto/load-forecasts` and
 {doc}`/howto/record-revisions` show the modes at work.
 
 ## Resampling
@@ -391,7 +391,7 @@ read or only NULLs, is typed as the ticker's values, or as text for a dimension.
 - `pydantic.ValidationError`: the query is malformed, whether read from JSON or built in Python,
   where the builder raises it at the method that made the mistake: an operation's object that names
   no operation or two, `include` with `exclude`, an empty list, an unknown time zone, a timestamp
-  it can't read, an `every` it can't read, an issue mode other than the three.
+  it can't read, an `every` it can't read, an issue mode other than the four.
 - `QueryError`: the query doesn't fit its ticker. Its `problems` list every reason: dimensions
   missing or unknown, a number for a value dimension, `under` on a value dimension, a reduction or a
   resampling of a ticker that doesn't hold numbers, an issue mode on a single-axis ticker, an

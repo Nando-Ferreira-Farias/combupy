@@ -29,7 +29,7 @@ folder, so that combupy finds the project's settings.
    meant to sit side by side share their boundary.
 5. On a double-axis ticker, pick the **issue mode**: left out, the query reads **known at** now; see
    [query-model.md](query-model.md) for `known_at`, `at` and `all`. A single-axis ticker takes
-   none. Done when the mode reads the issue the task means: the forecast current at an instant, one
+   none, not even `"known_at"`. Done when the mode reads the issue the task means: the forecast current at an instant, one
    run, or every run side by side.
 6. **Resample** when the task asks for coarser time than the points, such as daily totals:
    `{"every": "1 day", "agg": "sum"}`. Done when the bucket length and aggregation are the task's,

@@ -231,7 +231,7 @@ class Compiler:
                 frame = frame.where(issue_ts == instant(at, self.time_zone))
             case KnownAt(known_at=known_at):
                 frame = self.known_at(frame, issue_ts, instant(known_at, self.time_zone))
-            case None:
+            case "known_at" | None:
                 frame = self.known_at(frame, issue_ts, sa.func.now())
         return dataclasses.replace(frame, issue_ts=None)
 

@@ -16,9 +16,10 @@ A query states:
   and `issue_ts` (default: TIME_ZONE);
 - one operation for each of the ticker's dimensions (ADR-0006), in `dimensions`;
 - on a double-axis ticker, `issue`, the issue mode: `{"known_at": <instant>}` reads, for each
-  series and `ref_ts`, the point with the latest `issue_ts` at or before the instant (left out,
-  the query reads known at now); `{"at": <instant>}` reads one `issue_ts`; `"all"` reads every
-  issue, with `issue_ts` as a column;
+  series and `ref_ts`, the point with the latest `issue_ts` at or before the instant, and
+  `"known_at"` the same at now, by the database's clock, as a query that leaves `issue` out does;
+  `{"at": <instant>}` reads one `issue_ts`; `"all"` reads every issue, with `issue_ts` as a
+  column. A query of a single-axis ticker states no issue mode at all;
 - optionally, `resample`: buckets of `ref_ts` that the points are aggregated into, after the
   dimension operations and before pivot (`{"every": "1 day", "agg": "sum"}`).
 
@@ -312,9 +313,9 @@ def _operation(value: Any) -> Any:
 
 
 class KnownAt(_Strict):
-    """The known-at issue mode: for each series and `ref_ts`, the point with the latest
-    `issue_ts` at or before `known_at`. A query without an issue mode reads a double-axis ticker
-    known at now."""
+    """The known-at issue mode at an instant: for each series and `ref_ts`, the point with the
+    latest `issue_ts` at or before `known_at`. `KNOWN_AT_NOW` is the same at now, as a query of a
+    double-axis ticker without an issue mode reads it."""
 
     known_at: Instant
     """The instant the points were known at."""
@@ -330,6 +331,12 @@ class IssuedAt(_Strict):
 ALL_ISSUES = "all"
 """The all issue mode: every point, with `issue_ts` as a column."""
 
+KNOWN_AT_NOW = "known_at"
+"""The known-at issue mode at now, by the database's clock: what a query of a double-axis ticker
+that states no issue mode reads."""
+
+ISSUE_WORDS = (KNOWN_AT_NOW, ALL_ISSUES)
+"""The issue modes that a word stands for."""
 
 ISSUE_MODES = ("known_at", "at")
 """The keys that name an issue mode in its object form."""
@@ -341,8 +348,8 @@ def _issue_mode(value: Any) -> str | None:
         return "known_at"
     if isinstance(value, IssuedAt):
         return "at"
-    if value == ALL_ISSUES:
-        return ALL_ISSUES
+    if isinstance(value, str) and value in ISSUE_WORDS:
+        return f"word {value}"
     if isinstance(value, dict):
         named = [key for key in ISSUE_MODES if key in value]
         return named[0] if len(named) == 1 else None
@@ -352,17 +359,18 @@ def _issue_mode(value: Any) -> str | None:
 type IssueMode = Annotated[
     Annotated[KnownAt, Tag("known_at")]
     | Annotated[IssuedAt, Tag("at")]
-    | Annotated[Literal["all"], Tag(ALL_ISSUES)],
+    | Annotated[Literal["known_at"], Tag(f"word {KNOWN_AT_NOW}")]
+    | Annotated[Literal["all"], Tag(f"word {ALL_ISSUES}")],
     Discriminator(
         _issue_mode,
         custom_error_type="issue_mode",
         custom_error_message=(
-            'an issue mode is "all", or an object that names one of known_at or at'
+            'an issue mode is "known_at" or "all", or an object that names one of known_at or at'
         ),
     ),
 ]
-"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`,
-`{"at": <instant>}` or `"all"`."""
+"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`, `"known_at"`
+(known at now), `{"at": <instant>}` or `"all"`."""
 
 
 _EVERY_UNITS = ("minute", "hour", "day", "week", "month", "year")
@@ -450,7 +458,8 @@ class Query(_Strict):
     )
     """The operation of each dimension, by the dimension's name."""
     issue: IssueMode | None = None
-    """How a double-axis ticker's issues are read, or None for known at now."""
+    """How a double-axis ticker's issues are read, or None for known at now, as `"known_at"`
+    reads them. A single-axis ticker takes none."""
     resample: Resample | None = None
     """The buckets of `ref_ts` the points are resampled into, after the dimension operations
     and before pivot, or None to keep each `ref_ts`."""

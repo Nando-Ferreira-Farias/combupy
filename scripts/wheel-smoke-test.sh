@@ -21,7 +21,19 @@ for skill in "$repo"/src/combupy/skills/*/SKILL.md; do
   name="$(basename "$(dirname "$skill")")"
   diff -r --exclude=.combupy-installed.json "$(dirname "$skill")" "demo/.claude/skills/$name"
 done
-test -f demo/.claude/skills/combupy-modeling/SKILL.md && test -f demo/.claude/skills/combupy-data/SKILL.md
+# Every skill combupy ships is inside the wheel, and installed in the new project.
+skills=(combupy-data combupy-modeling combupy-query combupy-timeseries)
+"$work/venv/bin/python" - "$work"/dist/*.whl "${skills[@]}" <<'EOF'
+import sys
+import zipfile
+
+names = set(zipfile.ZipFile(sys.argv[1]).namelist())
+missing = [skill for skill in sys.argv[2:] if f"combupy/skills/{skill}/SKILL.md" not in names]
+sys.exit(f"the wheel lacks the skills {', '.join(missing)}" if missing else 0)
+EOF
+for name in "${skills[@]}"; do
+  test -f "demo/.claude/skills/$name/SKILL.md"
+done
 cd demo
 "$work/venv/bin/combupy" --help
 "$work/venv/bin/combupy" skills install

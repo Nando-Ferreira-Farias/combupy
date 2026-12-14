@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from combupy.conf import SettingsError, load_settings
@@ -105,6 +107,136 @@ def test_folders_default_to_data_and_migrations_in_the_project_root(
 
 def test_registry_schema_defaults_to_registry(project: Project) -> None:
     assert load_settings().REGISTRY_SCHEMA == "registry"
+
+
+def test_time_series_are_off_by_default_with_a_timeseries_schema_and_chunks_of_7_days(
+    project: Project,
+) -> None:
+    settings = load_settings()
+
+    assert settings.TIMESERIES is False
+    assert settings.TIMESERIES_SCHEMA == "timeseries"
+    assert settings.TIMESERIES_CHUNK_INTERVAL == timedelta(days=7)
+
+
+def test_environment_variables_turn_time_series_on_and_set_their_schema_and_chunks(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_TIMESERIES", "true")
+    monkeypatch.setenv("COMBUPY_TIMESERIES_SCHEMA", "series")
+    monkeypatch.setenv("COMBUPY_TIMESERIES_CHUNK_INTERVAL", "12 hours")
+
+    settings = load_settings()
+
+    assert settings.TIMESERIES is True
+    assert settings.TIMESERIES_SCHEMA == "series"
+    assert settings.TIMESERIES_CHUNK_INTERVAL == timedelta(hours=12)
+
+
+@pytest.mark.parametrize(
+    ("written", "on"),
+    [("true", True), ("false", False), ("1", True), ("0", False), ("Yes", True), ("off", False)],
+)
+def test_an_environment_variable_turns_time_series_on_or_off(
+    project: Project, monkeypatch: pytest.MonkeyPatch, written: str, on: bool
+) -> None:
+    monkeypatch.setenv("COMBUPY_TIMESERIES", written)
+
+    assert load_settings().TIMESERIES is on
+
+
+@pytest.mark.parametrize(
+    ("written", "length"),
+    [
+        ("7 days", timedelta(days=7)),
+        ("1 day", timedelta(days=1)),
+        ("2 weeks", timedelta(weeks=2)),
+        ("1 day 12 hours", timedelta(hours=36)),
+        ("30 minutes", timedelta(minutes=30)),
+    ],
+)
+def test_tool_combupy_gives_the_chunk_interval_as_text(
+    project: Project, written: str, length: timedelta
+) -> None:
+    project.write(
+        "pyproject.toml",
+        f"""
+        [tool.combupy]
+        timeseries = true
+        timeseries_chunk_interval = "{written}"
+        """,
+    )
+
+    settings = load_settings()
+
+    assert settings.TIMESERIES is True
+    assert settings.TIMESERIES_CHUNK_INTERVAL == length
+
+
+def test_the_settings_module_gives_the_chunk_interval_as_a_timedelta(project: Project) -> None:
+    project.write("demo/__init__.py", "")
+    project.write(
+        "demo/settings.py",
+        """
+        from datetime import timedelta
+
+        TIMESERIES_CHUNK_INTERVAL = timedelta(days=1)
+        """,
+    )
+
+    assert load_settings("demo.settings").TIMESERIES_CHUNK_INTERVAL == timedelta(days=1)
+
+
+@pytest.mark.parametrize(
+    ("variable", "written", "problem"),
+    [
+        ("TIMESERIES", "maybe", "'maybe' is not true or false"),
+        ("TIMESERIES_CHUNK_INTERVAL", "soon", "'soon' is not a length of time"),
+        ("TIMESERIES_CHUNK_INTERVAL", "7", "'7' is not a length of time"),
+        ("TIMESERIES_CHUNK_INTERVAL", "0 days", "'0 days' is not a length of time"),
+    ],
+)
+def test_an_unreadable_time_series_setting_is_an_error(
+    project: Project, monkeypatch: pytest.MonkeyPatch, variable: str, written: str, problem: str
+) -> None:
+    monkeypatch.setenv(f"COMBUPY_{variable}", written)
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == f"{variable} (from COMBUPY_{variable}): {problem}"
+
+
+def test_time_series_need_a_schema_other_than_the_registry_s(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_REGISTRY_SCHEMA", "timeseries")
+    assert load_settings().REGISTRY_SCHEMA == "timeseries"  # While time series are off.
+    monkeypatch.setenv("COMBUPY_TIMESERIES", "on")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == (
+        "TIMESERIES_SCHEMA is 'timeseries', but time series need a schema of their own, neither"
+        " REGISTRY_SCHEMA nor public"
+    )
+
+
+def test_time_series_can_t_be_in_the_public_schema(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """public is on every search path, where makemigrations would see the data tables."""
+    monkeypatch.setenv("COMBUPY_TIMESERIES", "on")
+    monkeypatch.setenv("COMBUPY_TIMESERIES_SCHEMA", "public")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == (
+        "TIMESERIES_SCHEMA is 'public', but time series need a schema of their own, neither"
+        " REGISTRY_SCHEMA nor public"
+    )
 
 
 def test_an_unknown_key_in_tool_combupy_is_an_error(project: Project) -> None:

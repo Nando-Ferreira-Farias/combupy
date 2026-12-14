@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import importlib
+
 import pytest
 
 from combupy.cli import main
-from combupy.conf import load_settings
+from combupy.conf import SETTINGS, load_settings
 from tests.support import Project
 
 
@@ -21,6 +23,22 @@ def test_combupy_runs_inside_a_new_project_with_its_settings_found(
     assert [module.__name__ for module in settings.import_models()] == ["demo.models"]
     assert settings.DATA_DIR.is_dir()
     assert settings.MIGRATIONS_DIR.is_dir()
+
+
+def test_a_new_project_s_settings_module_writes_every_setting_but_the_database_url_at_its_default(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    defaults = load_settings()
+    assert main(["startproject", "demo"]) == 0
+    monkeypatch.chdir(project.root / "demo")
+
+    settings = load_settings()
+    module = importlib.import_module("demo.settings")
+
+    written = {name for name in vars(module) if name.isupper()}
+    assert written == {setting.name for setting in SETTINGS} - {"DATABASE_URL"}
+    for name in written - {"MODELS", "DATA_DIR", "MIGRATIONS_DIR"}:
+        assert getattr(settings, name) == getattr(defaults, name), name
 
 
 def test_startproject_writes_the_project_into_the_directory_given(

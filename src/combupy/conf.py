@@ -18,10 +18,13 @@ import sys
 import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from combupy.periods import length_parts
 
 ENV_PREFIX = "COMBUPY_"
 SETTINGS_MODULE = "SETTINGS_MODULE"
@@ -62,6 +65,38 @@ def module_names(value: Any) -> tuple[str, ...]:
     return tuple(value)
 
 
+def boolean(value: Any) -> bool:
+    """`True` or `False` (`true` or `false` in `pyproject.toml`)."""
+    if not isinstance(value, bool):
+        raise ValueError(f"{value!r} is not true or false")
+    return value
+
+
+_INTERVAL_UNITS = ("week", "day", "hour", "minute")
+
+
+def interval(value: Any) -> timedelta:
+    """A length of time: a `datetime.timedelta`, or a text such as `7 days`, `12 hours` or
+    `1 day 12 hours`, in weeks, days, hours and minutes."""
+    length = value
+    parts = length_parts(value, _INTERVAL_UNITS) if isinstance(value, str) else None
+    if parts is not None:
+        length = sum((timedelta(**{f"{unit}s": number}) for number, unit in parts), timedelta(0))
+    if not isinstance(length, timedelta) or length <= timedelta(0):
+        raise ValueError(f"{value!r} is not a length of time")
+    return length
+
+
+def yes_or_no(variable: str) -> bool | str:
+    """`true` or `false`, `1` or `0`, `yes` or `no`, or `on` or `off`, in any case."""
+    word = variable.strip().lower()
+    if word in ("true", "1", "yes", "on"):
+        return True
+    if word in ("false", "0", "no", "off"):
+        return False
+    return variable  # `boolean` says why it isn't one.
+
+
 def comma_separated(variable: str) -> list[str]:
     """Its items separated by commas, such as `grid.models,grid.more_models`."""
     return [item.strip() for item in variable.split(",") if item.strip()]
@@ -87,6 +122,9 @@ SETTINGS = (
     Setting("MIGRATIONS_DIR", Path("migrations"), folder),
     Setting("REGISTRY_SCHEMA", "registry", text),
     Setting("COMMANDS", (), module_names, comma_separated),
+    Setting("TIMESERIES", False, boolean, yes_or_no),
+    Setting("TIMESERIES_SCHEMA", "timeseries", text),
+    Setting("TIMESERIES_CHUNK_INTERVAL", timedelta(days=7), interval),
 )
 KNOWN = {setting.name: setting for setting in SETTINGS}
 
@@ -115,6 +153,13 @@ class Settings:
                 self._values[setting.name] = setting.check(written[setting.name].value)
             except ValueError as error:
                 raise self._error(setting.name, str(error)) from None
+        # makemigrations compares every table on the search path, where the registry schema and
+        # public are, and data tables are made at runtime, so it must not see them.
+        if self.TIMESERIES and self.TIMESERIES_SCHEMA in (self.REGISTRY_SCHEMA, "public"):
+            raise SettingsError(
+                f"TIMESERIES_SCHEMA is {self.TIMESERIES_SCHEMA!r}, but time series need a schema"
+                " of their own, neither REGISTRY_SCHEMA nor public"
+            )
 
     @property
     def DATABASE_URL(self) -> str:
@@ -158,6 +203,22 @@ class Settings:
     def COMMANDS(self) -> tuple[str, ...]:
         """The modules of the project's own `combupy` commands."""
         return cast(tuple[str, ...], self._values["COMMANDS"])
+
+    @property
+    def TIMESERIES(self) -> bool:
+        """Whether the project has time series (default off). They need `combupy[timeseries]` and
+        a database with TimescaleDB."""
+        return cast(bool, self._values["TIMESERIES"])
+
+    @property
+    def TIMESERIES_SCHEMA(self) -> str:
+        """The PostgreSQL schema that holds the time series (default `timeseries`)."""
+        return cast(str, self._values["TIMESERIES_SCHEMA"])
+
+    @property
+    def TIMESERIES_CHUNK_INTERVAL(self) -> timedelta:
+        """The length of time each chunk of a data table covers (default 7 days)."""
+        return cast(timedelta, self._values["TIMESERIES_CHUNK_INTERVAL"])
 
     def import_models(self) -> list[ModuleType]:
         """Import the MODELS modules."""

@@ -3,9 +3,16 @@
 `check` takes the registry's state as a write would leave it (every dataset's facts) and returns
 every violation, never stopping at the first one, so that a curator fixes their data in one pass.
 Sync checks the state its plan would produce, before writing anything. The database keeps only one
-rule itself: versions of a fact don't overlap (ADR-0002). `check_offline` checks datasets without
-the registry, as `combupy validate` does a folder: a key that none of them claims may be another
-dataset's, so a reference to it is reported apart, not as a violation.
+rule itself: versions of a fact don't overlap (ADR-0002). Its foreign keys backstop references
+(ADR-0001): `series_entity`'s foreign key to `entity` catches the removal of an entity that series
+use if a write gets past `entities_that_series_use_stay`, such as one that a point writer races.
+`check_offline` checks datasets without the registry, as `combupy validate` does a folder: a key
+that none of them claims may be another dataset's, so a reference to it is reported apart, not as
+a violation.
+
+Rules see states, never the database. The one thing a state doesn't hold is which entities series
+use: with time series on, sync reads the tickers whose series use the entities its write removes,
+in one statement, and gives them to the rules as `RuleContext.series_tickers`.
 
 To add a rule, write a function that takes a `RuleContext` and yields violations, and add it to
 `RULES`. A rule about facts that reference entities checks each reference with `EntityReferences`,
@@ -59,6 +66,9 @@ class RuleContext:
     """None when the state holds every dataset of the registry. Otherwise (offline, see
     `check_offline`) a dataset outside the state may claim a key that no dataset in it claims:
     a reference to such a key breaks no rule, and `EntityReferences` adds it here instead."""
+    series_tickers: Mapping[str, Sequence[str]] = field(default_factory=dict)
+    """The codes of the tickers whose series use each entity, by key: at least for every entity
+    the write removes. Empty when time series are off, and offline."""
 
 
 @dataclass(frozen=True, order=True)
@@ -557,6 +567,31 @@ def one_relation_version_at_a_time(context: RuleContext) -> Iterable[Violation]:
         )
 
 
+def entities_that_series_use_stay(context: RuleContext) -> Iterable[Violation]:
+    """An entity that series use is never removed: its last claim can't go while they use it, so
+    that every point belongs to an entity that exists. Deleting the series, or their tickers,
+    frees it.
+
+    Each such entity is one violation, which names the tickers whose series use it, and goes to
+    the dataset that ranks first among those whose claims of it the write drops. The rule finds
+    nothing unless the sync gives it `RuleContext.series_tickers`, as it does with time series
+    on.
+    """
+    if not context.series_tickers:
+        return
+    entities = context.state.entities(context.catalog)
+    dropping: dict[str, list[Dataset]] = {}
+    for dataset, claim in context.before.claims():
+        if claim.key in context.series_tickers and claim.key not in entities:
+            dropping.setdefault(claim.key, []).append(dataset)
+    for key, datasets in sorted(dropping.items()):
+        tickers = listed(sorted(context.series_tickers[key]))
+        yield Violation(
+            min(datasets, key=rank).key,
+            f"{key}: it can't be removed while series of {tickers} use it",
+        )
+
+
 RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     one_claim_per_key,
     known_entity_types,
@@ -573,14 +608,23 @@ RULES: list[Callable[[RuleContext], Iterable[Violation]]] = [
     attribute_references,
     relation_references,
     one_relation_version_at_a_time,
+    entities_that_series_use_stay,
 ]
 
 
 def check(
-    state: RegistryState, catalog: Catalog, *, before: RegistryState | None = None
+    state: RegistryState,
+    catalog: Catalog,
+    *,
+    before: RegistryState | None = None,
+    series_tickers: Mapping[str, Sequence[str]] | None = None,
 ) -> list[Violation]:
-    """Every violation of the rules in `state`, which a write would make of `before`."""
-    context = RuleContext(state, catalog, before or RegistryState())
+    """Every violation of the rules in `state`, which a write would make of `before`.
+    `series_tickers` gives the tickers whose series use the entities the write removes (see
+    `RuleContext.series_tickers`)."""
+    context = RuleContext(
+        state, catalog, before or RegistryState(), series_tickers=series_tickers or {}
+    )
     return [violation for rule in RULES for violation in rule(context)]
 
 

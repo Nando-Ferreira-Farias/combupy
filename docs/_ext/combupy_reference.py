@@ -19,6 +19,7 @@ import inspect
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -165,6 +166,8 @@ def default_text(value: object) -> str:
         return f"`{list(value)!r}`"
     if isinstance(value, Path):
         return f"`{value}`"
+    if isinstance(value, timedelta) and value == timedelta(days=value.days):
+        return f"`{value.days} days`"  # As a project writes it.
     return f"`{value}`"
 
 

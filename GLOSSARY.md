@@ -113,6 +113,14 @@ _Avoid_: diff, changeset
 The file format a desired state is written in: one folder of TSV files per dataset.
 _Avoid_: import format
 
+**Ticker files**:
+A project's tickers and their dimensions, declared as TSV files beside its dataset folders.
+_Avoid_: ticker catalog
+
+**Ticker plan**:
+The tickers an apply would create, update, give new dimensions or delete to match the ticker files,
+shown before they are executed.
+
 ## Time series
 
 **Ticker**:
@@ -152,6 +160,16 @@ _Avoid_: vintage, publication date
 Whether a ticker's points carry `ref_ts` only (single axis) or `ref_ts` and `issue_ts` (double
 axis).
 
+**Revision**:
+A point of a series issued again for the same `ref_ts` at a later `issue_ts`, such as a corrected
+measurement. A double-axis ticker keeps it beside the earlier issues.
+_Avoid_: version (a registry fact's), correction
+
+**Data table**:
+Where a ticker's points are stored. Tickers whose points have the same value type and time axis
+mode may share one.
+_Avoid_: hypertable, point table
+
 ## Querying series
 
 **Query**:
@@ -177,6 +195,10 @@ instant.
 
 **Resample**:
 Aggregating points into regular buckets of `ref_ts`, such as hourly points into daily totals.
+
+**Issue mode**:
+How a query reads a double-axis ticker's issues: as known at an instant, at one `issue_ts`, or
+every issue.
 
 **Known at**:
 For a double-axis ticker, reading for each `ref_ts` the point with the latest `issue_ts` at or

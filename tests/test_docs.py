@@ -14,12 +14,14 @@ import re
 import shutil
 import subprocess
 import sys
+from html import unescape
 from pathlib import Path
 
 import pytest
 
 from combupy.cli.app import builtin_command_modules, command_name
 from combupy.conf import SETTINGS, SETTINGS_MODULE
+from combupy.timeseries import Query
 
 REPO = Path(__file__).resolve().parents[1]
 SITE_URL = "https://nando-ferreira-farias.github.io/combupy/"
@@ -137,6 +139,28 @@ def test_llms_txt_links_to_the_main_pages_of_the_dev_docs(site: Path) -> None:
         assert (site / "dev" / link.removeprefix(f"{SITE_URL}dev/")).is_file(), link
 
 
+TIME_SERIES_PAGES = [
+    "tutorial/timeseries.html",
+    "topics/timeseries.html",
+    "topics/queries.html",
+    "howto/load-forecasts.html",
+    "howto/record-revisions.html",
+    "howto/add-a-dimension.html",
+    "howto/share-a-data-table.html",
+    "reference/ticker-files.html",
+    "reference/query-model.html",
+    "releases/0.2.html",
+]
+"""The pages that 0.2 adds, for time series."""
+
+
+def test_llms_txt_links_to_the_time_series_pages(site: Path) -> None:
+    links = markdown_links((site / "dev" / "llms.txt").read_text())
+
+    for page in TIME_SERIES_PAGES:
+        assert f"{SITE_URL}dev/{page}" in links
+
+
 def test_the_command_reference_has_an_entry_for_every_command(dev_build: Path) -> None:
     """The entries are generated from the command registry, so a new command gets one."""
     page = (dev_build / "reference" / "commands.html").read_text()
@@ -156,6 +180,57 @@ def test_the_settings_reference_has_an_entry_for_every_setting(dev_build: Path) 
     for name in [*names, SETTINGS_MODULE]:
         assert f'id="setting-{name.lower().replace("_", "-")}"' in page, name
         assert f"COMBUPY_{name}" in page, name
+
+
+def page_text(html: str) -> str:
+    """What a reader sees of `html`: its text, without tags, on one line."""
+    return " ".join(unescape(re.sub(r"<[^>]+>", "", html)).split())
+
+
+def query_model_sections(build: Path) -> dict[str, str]:
+    """The text of each section of the query model reference up to the next one, by its id."""
+    html = (build / "reference" / "query-model.html").read_text()
+    parts = re.split(r'<section id="([a-z-]+)">', html)
+    return {name: page_text(text) for name, text in zip(parts[1::2], parts[2::2], strict=True)}
+
+
+def test_the_query_model_reference_has_an_entry_for_every_object_and_field_of_the_query_model(
+    dev_build: Path,
+) -> None:
+    """The entries are generated from the query model, so a new object or field gets one."""
+    sections = query_model_sections(dev_build)
+
+    schema = Query.model_json_schema()
+    objects = {"Query": schema, **schema["$defs"]}
+    assert {"Query", "Filter", "Under", "Resample"} <= objects.keys()
+    for name, definition in objects.items():
+        entry = sections[f"query-model-{name.lower()}"]
+        for field in definition.get("properties", {}):
+            assert f"{field} (" in entry, (name, field)
+    assert "from (string or null, default null)" in sections["query-model-query"]
+    assert (
+        "filter (DimensionValue or DimensionValueList, required)" in sections["query-model-filter"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("written", "read_as"),
+    [
+        ('"diesel"', '{"filter": ["diesel"]}'),
+        ("23234", '{"filter": [23234]}'),
+        ('"keep"', '{"keep": {}}'),
+        ('["keep"]', '{"filter": ["keep"]}'),
+        ('{"keep": {"exclude": "diesel"}}', '{"keep": {"exclude": ["diesel"]}}'),
+    ],
+)
+def test_the_query_model_reference_shows_the_object_form_of_each_short_form(
+    dev_build: Path, written: str, read_as: str
+) -> None:
+    """The model holds only the object forms: the reference shows what the query model reads
+    each short form as."""
+    sections = query_model_sections(dev_build)
+
+    assert f"{written} {read_as}" in sections["short-forms"]
 
 
 def test_the_site_root_leads_to_the_dev_docs(site: Path) -> None:

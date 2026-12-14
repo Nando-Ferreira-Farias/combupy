@@ -11,7 +11,8 @@ With `--check`, it writes nothing: it prints the changes that no migration holds
 prints `No changes detected.` and exits 0, so that CI catches a forgotten migration.
 
 It needs a database, though not an up-to-date one: it migrates a throwaway schema to compare, then
-rolls it back.
+rolls it back. It compares the registry schema only: time series (TIMESERIES_SCHEMA) are data, so
+they need no migration of the project's.
 """
 
 from __future__ import annotations

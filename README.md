@@ -1,7 +1,7 @@
 # combupy
 
 combupy is a Django-style Python framework for a temporal, multi-source registry of real-world
-entities on PostgreSQL. You declare your catalog (entity types, attributes, relations, code tables
+entities on PostgreSQL, with time series on TimescaleDB. You declare your catalog (entity types, attributes, relations, code tables
 and hierarchies) as Python classes, write each dataset as a folder of TSV files, and ask what was
 true at any instant, according to the best dataset.
 
@@ -13,8 +13,13 @@ true at any instant, according to the best dataset.
   readers see the dataset with the lowest priority number.
 - **Safe by default.** `combupy apply` shows the plan of a sync. `apply --execute` carries it out
   in one transaction, once every rule holds.
+- **Time series.** Tickers hold points by dimensions that can be the registry's entities, and
+  forecasts keep every issue. One query model, built in Python or written as JSON, filters,
+  reduces, pivots and resamples them, in one SQL statement.
 
-combupy 0.1 is the registry. Time series (0.2) and an HTTP API (0.3) are planned.
+combupy 0.2 adds the time series, which the
+[time-series tutorial](https://nando-ferreira-farias.github.io/combupy/stable/tutorial/timeseries.html)
+walks through. An HTTP API (0.3) is planned.
 
 ## Installation
 
@@ -23,6 +28,8 @@ combupy needs Python 3.12 or later.
 ```console
 pip install combupy
 ```
+
+Time series also need TimescaleDB, and the `timeseries` extra: `pip install "combupy[timeseries]"`.
 
 ## Quick start
 

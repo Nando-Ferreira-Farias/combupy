@@ -1,6 +1,6 @@
 [project]
 name = "combupy"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "A Django-style framework for a temporal, multi-source entity registry on PostgreSQL."
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,12 @@ Issues = "https://github.com/Nando-Ferreira-Farias/combupy/issues"
 [project.scripts]
 combupy = "combupy.cli:main"
 
+[project.optional-dependencies]
+# Time series, on TimescaleDB. The query model is a Pydantic model.
+timeseries = [
+    "pydantic>=2.12",
+]
+
 [build-system]
 requires = ["uv_build>=0.12.22,<0.14"]
 build-backend = "uv_build"
@@ -43,6 +49,13 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "mypy>=1.15",
+    # pandas and polars stay the user's to install (combupy imports them only when used), for
+    # the tests of points written from DataFrames and results read as DataFrames.
+    "pandas>=3.1",
+    "pandas-stubs>=3.1.2",
+    "polars>=2.2",
+    # combupy[timeseries]'s dependency, for the time-series tests.
+    "pydantic>=2.12",
     "pytest>=8.3",
     "ruff>=0.11",
     "testcontainers>=4.15",
@@ -70,6 +83,8 @@ ignore = ["SIM300"]
 [tool.mypy]
 strict = true
 files = ["src", "tests", "docs", "scripts"]
+# Pydantic's plugin lets models be built by field name where JSON uses an alias (`from_`).
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

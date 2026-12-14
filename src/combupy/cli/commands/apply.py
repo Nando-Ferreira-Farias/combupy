@@ -1,23 +1,35 @@
 """`combupy apply [FOLDER...] [--execute] [--no-delete] [--json]`: the plan that makes the registry
 match dataset folders, carried out with `--execute`.
 
-With no folder, the command applies every dataset folder in DATA_DIR (none there is a usage error,
-exit 2). It reads every folder (`combupy.data_contract.read_folder`) and refuses them all, with
-exit 1 and every problem listed, if any folder has a problem or two folders are the same dataset.
-Then it syncs their desired states as one write (`combupy.sync.sync_all`): the rules check the
-registry as all the folders leave it, so folders may reference each other's entities, in any
-order. Without `--execute` nothing changes; `--no-delete` keeps the versions the folders leave
-out, but for those a folder replaces with a version of the same fact that overlaps them.
-A plan that breaks a rule changes nothing and exits 1 with every violation, each under the dataset
-that holds the broken fact (which may be a dataset the command doesn't apply).
+With no folder, the command applies every dataset folder in DATA_DIR, and the ticker files there
+(`tickers.tsv` and `ticker_dimensions.tsv`, see `combupy.timeseries.ticker_files`), if any; with
+neither, it is a usage error (exit 2), as ticker files are while time series are off. Given
+folders, it applies only those, and leaves the tickers alone. It reads every folder
+(`combupy.data_contract.read_folder`) and the ticker files, and refuses them all, with exit 1 and
+every problem listed, if any of them has a problem or two folders are the same dataset. Then it
+syncs their desired states as one write (`combupy.sync.sync_all`): the rules check the registry as
+all the folders leave it, so folders may reference each other's entities, in any order. Then, in
+the same transaction, it makes the tickers match the ticker files
+(`combupy.timeseries.ticker_plan`), so that an entity dimension's default may name a key that a
+folder claims. Without `--execute` nothing changes; `--no-delete` keeps the versions the folders
+leave out, but for those a folder replaces with a version of the same fact that overlaps them,
+and the tickers that the ticker files leave out. A plan that breaks a rule changes nothing and
+exits 1 with every violation, each under the dataset that holds the broken fact (which may be a
+dataset the command doesn't apply), or under its ticker's code for a change of a ticker that the
+ticker plan can't make.
 
 The text output gives each dataset's plan: a line counting its inserts, closes and deletes, with
 its priority change, then its entries kind of fact by kind, `+` an insert, `~` a close (the old
-period, then the new one) and `-` a delete, then the entities it creates and removes. Violations go
-to stderr. The JSON output is `{"executed", "plans", "violations"}`: each plan holds its dataset,
-its `inserts`, `closes` and `deletes` by kind of fact (versions as `combupy show` prints them, a
-close with its new `end`), `created`, `removed` and `priority_change` (`{"old", "new"}` or null);
-each violation its `dataset` and `message`.
+period, then the new one) and `-` a delete, then the entities it creates and removes. The ticker
+plan follows: a line counting its entries, then a line per entry, `+` a ticker created or a
+dimension added (with its default), `~` a ticker's fields updated (old → new) and `-` a ticker
+deleted, with how many series and points go with it. Violations go to stderr. The JSON output is
+`{"executed", "plans", "tickers", "violations"}`: each plan holds its dataset, its `inserts`,
+`closes` and `deletes` by kind of fact (versions as `combupy show` prints them, a close with its
+new `end`), `created`, `removed` and `priority_change` (`{"old", "new"}` or null); `tickers`
+(null when the command doesn't cover the ticker files) holds the ticker plan's `creates`,
+`updates`, `added_dimensions` and `deletes` (see `combupy.cli.tickers`); each violation its
+`dataset`, or its `ticker`, and `message`.
 """
 
 from __future__ import annotations
@@ -26,8 +38,9 @@ import argparse
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from combupy.cli import tickers as ticker_output
 from combupy.cli.base import BaseCommand, CommandError
 from combupy.cli.commands.show import describe
 from combupy.cli.output import (
@@ -53,6 +66,10 @@ from combupy.sync import (
     sync_all,
 )
 
+if TYPE_CHECKING:
+    from combupy.timeseries.ticker_files import DesiredTickers, TickerFilesReading
+    from combupy.timeseries.ticker_plan import TickerPlan, TickerViolation, TickerViolationError
+
 DATA_ERROR = 1
 
 OPS: dict[type, str] = {Insert: "inserts", Close: "closes", Delete: "deletes"}
@@ -61,8 +78,9 @@ OPS: dict[type, str] = {Insert: "inserts", Close: "closes", Delete: "deletes"}
 
 class Command(BaseCommand):
     help = (
-        "Show the plan that makes the registry match dataset folders (every dataset folder in"
-        " the data folder by default); carry it out with --execute."
+        "Show the plan that makes the registry match dataset folders, and the tickers match the"
+        " ticker files (every dataset folder in the data folder, and its ticker files, by"
+        " default); carry it out with --execute."
     )
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
@@ -71,45 +89,58 @@ class Command(BaseCommand):
             metavar="FOLDER",
             nargs="*",
             type=Path,
-            help="a dataset folder (default: every dataset folder in DATA_DIR)",
+            help=(
+                "a dataset folder (default: every dataset folder in DATA_DIR, and the ticker"
+                " files there)"
+            ),
         )
         parser.add_argument("--execute", action="store_true", help="carry out the plan")
         parser.add_argument(
             "--no-delete",
             action="store_true",
-            help="keep the versions the folders no longer state, instead of deleting them",
+            help=(
+                "keep the versions the folders no longer state, and the tickers the ticker files"
+                " no longer declare, instead of deleting them"
+            ),
         )
         parser.add_argument("--json", action="store_true", help="print JSON")
 
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:
+        tickers_folder = ticker_output.ticker_files(args.folders, settings)
         folders = args.folders or [shown_path(f) for f in dataset_folders(settings.DATA_DIR)]
-        if not folders:
+        if not folders and tickers_folder is None:
             raise CommandError(
                 "there is no dataset folder (a folder with a _dataset.tsv) in"
                 f" {shown_path(settings.DATA_DIR)}: give the folders to apply, or set DATA_DIR"
             )
         readings = [read_folder(folder) for folder in folders]
-        if problems := [problem for reading in readings for problem in reading.problems]:
+        tickers = None if tickers_folder is None else read_tickers(tickers_folder)
+        problems = [problem for reading in readings for problem in reading.problems]
+        if tickers is not None and tickers.problems:
+            what = "the folders and the ticker files" if problems else "the ticker files"
+            problems += tickers.problems
+        else:
+            what = "the folders"
+        if problems:
             count = "a problem" if len(problems) == 1 else f"{len(problems)} problems"
             lines = "".join(f"\n  {problem}" for problem in problems)
-            raise CommandError(
-                f"the folders have {count}, so nothing has changed:{lines}", DATA_ERROR
-            )
+            raise CommandError(f"{what} have {count}, so nothing has changed:{lines}", DATA_ERROR)
         states = [reading.desired_state() for reading in readings]
         if repeated := repeated_datasets(readings):
             raise CommandError(f"{'; '.join(repeated)}, so nothing has changed", DATA_ERROR)
-        try:
-            plans = sync_all(states, dry_run=not args.execute, no_delete=args.no_delete)
-            violations: Sequence[Violation] = plans[0].violations if plans else ()
-        except RuleViolationError as error:
-            # Nothing changed: plan again, to show what the violations refuse.
-            plans = sync_all(states, dry_run=True, no_delete=args.no_delete)
-            violations = error.violations
-        executed = any(plan.executed for plan in plans)
+        desired = None if tickers is None else tickers.desired_tickers()
+        plans, ticker_plan, violations = apply(
+            states, desired, execute=args.execute, no_delete=args.no_delete
+        )
+        executed = any(plan.executed for plan in plans) or (
+            ticker_plan is not None and ticker_plan.executed
+        )
         if args.json:
-            print_json(as_json(plans, violations, executed, settings.TIME_ZONE))
+            print_json(as_json(plans, ticker_plan, violations, executed, settings.TIME_ZONE))
             return DATA_ERROR if violations else 0
         print_text(plans, settings.TIME_ZONE)
+        if ticker_plan is not None:
+            ticker_output.print_ticker_plan(ticker_plan)
         if violations:
             count = "a rule" if len(violations) == 1 else f"{len(violations)} rules"
             lines = "".join(f"\n  {violation}" for violation in violations)
@@ -122,6 +153,57 @@ class Command(BaseCommand):
         else:
             print("Nothing has changed: run apply with --execute to carry out the plan.")
         return 0
+
+
+def read_tickers(folder: Path) -> TickerFilesReading:
+    """Read the ticker files in `folder`, the data folder."""
+    from combupy.timeseries.ticker_files import read_ticker_files  # Needs Pydantic.
+
+    return read_ticker_files(folder)
+
+
+def apply(
+    states: Sequence[DesiredState],
+    tickers: DesiredTickers | None,
+    *,
+    execute: bool,
+    no_delete: bool,
+) -> tuple[list[Plan], TickerPlan | None, list[Violation | TickerViolation]]:
+    """Sync the datasets' desired `states`, then make the tickers match `tickers` (unless
+    None), in one transaction that changes nothing unless `execute`. Returns the datasets'
+    plans, the ticker plan, and every violation, which leaves everything unchanged."""
+    refusals: tuple[type[RuleViolationError | TickerViolationError], ...]
+    if tickers is None:
+        refusals = (RuleViolationError,)
+
+        def write(dry_run: bool) -> tuple[list[Plan], TickerPlan | None]:
+            return sync_all(states, dry_run=dry_run, no_delete=no_delete), None
+
+    else:
+        from combupy.timeseries.ticker_plan import (  # Needs Pydantic.
+            TickerViolationError,
+            sync_with_tickers,
+        )
+
+        refusals = (RuleViolationError, TickerViolationError)
+
+        def write(dry_run: bool) -> tuple[list[Plan], TickerPlan | None]:
+            return sync_with_tickers(states, tickers, dry_run=dry_run, no_delete=no_delete)
+
+    try:
+        plans, ticker_plan = write(dry_run=not execute)
+        refused = None
+    except refusals as error:
+        # Nothing changed: plan again, to show what the violations refuse.
+        plans, ticker_plan = write(dry_run=True)
+        refused = error
+    dataset_violations: Sequence[Violation] = plans[0].violations if plans else ()
+    ticker_violations: Sequence[TickerViolation] = ticker_plan.violations if ticker_plan else ()
+    if isinstance(refused, RuleViolationError):
+        dataset_violations = refused.violations
+    elif refused is not None:
+        ticker_violations = refused.violations
+    return plans, ticker_plan, [*dataset_violations, *ticker_violations]
 
 
 def repeated_datasets(readings: Sequence[FolderReading]) -> list[str]:
@@ -139,16 +221,27 @@ def repeated_datasets(readings: Sequence[FolderReading]) -> list[str]:
 
 
 def as_json(
-    plans: Sequence[Plan], violations: Sequence[Violation], executed: bool, time_zone: str
+    plans: Sequence[Plan],
+    ticker_plan: TickerPlan | None,
+    violations: Sequence[Violation | TickerViolation],
+    executed: bool,
+    time_zone: str,
 ) -> dict[str, object]:
-    """Each dataset's plan and the write's violations as a JSON object."""
+    """Each dataset's plan, the ticker plan and the write's violations as a JSON object."""
     return {
         "executed": executed,
         "plans": [plan_json(plan, time_zone) for plan in plans],
-        "violations": [
-            {"dataset": violation.dataset, "message": violation.message} for violation in violations
-        ],
+        "tickers": None if ticker_plan is None else ticker_output.ticker_plan_json(ticker_plan),
+        "violations": [violation_json(violation) for violation in violations],
     }
+
+
+def violation_json(violation: Violation | TickerViolation) -> dict[str, object]:
+    """A violation as a JSON object: the dataset holding the broken fact, or the ticker the
+    refused change is of, and the message."""
+    if isinstance(violation, Violation):
+        return {"dataset": violation.dataset, "message": violation.message}
+    return {"ticker": violation.ticker, "message": violation.message}
 
 
 def plan_json(plan: Plan, time_zone: str) -> dict[str, object]:

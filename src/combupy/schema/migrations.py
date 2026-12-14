@@ -1,4 +1,5 @@
-"""Migrations: combupy's core chain and the project's chain, run through Alembic.
+"""Migrations: combupy's core chain, its time-series chain and the project's chain, run through
+Alembic.
 
 combupy ships the core chain in `environment/versions/` (branch label `combupy`). A project's
 migrations live in its MIGRATIONS_DIR as a second chain (branch label `project`) that depends on
@@ -11,9 +12,17 @@ the search path for the length of the transaction and makes it the dialect's def
 the same files migrate any schema (Alembic's "schema-level multi-tenancy" recipe). That is how
 REGISTRY_SCHEMA stays configurable and how each test gets a schema of its own.
 
+With TIMESERIES on, `migrate` first creates the `timescaledb` extension (ADR-0003), and after the
+core chain applies the time-series chain, from `environment/timeseries/` (branch label
+`timeseries`): the ticker and series tables, which depend on the core's. That chain keeps its
+own version table in TIMESERIES_SCHEMA, so that turning time series off leaves the other chains as
+they were, and its files never name a schema either: the environment puts TIMESERIES_SCHEMA first
+on the search path, then the registry schema, whose tables the ticker and series tables reference.
+
 `make_migrations` and `pending_changes` compare the catalog with the migrations, as Django does,
 whatever state the registry's own schema is in: they apply every migration to a throwaway schema,
-compare there, and roll it all back.
+compare there, and roll it all back. They compare the registry schema only, so they ignore the
+time-series schema and its data tables.
 
 Every function here runs in one transaction on a connection of its own.
 """
@@ -48,6 +57,7 @@ if TYPE_CHECKING:
 
 ENVIRONMENT = Path(__file__).parent / "environment"
 CORE_VERSIONS = ENVIRONMENT / "versions"
+TIMESERIES_VERSIONS = ENVIRONMENT / "timeseries"
 CORE_BRANCH = "combupy"
 PROJECT_BRANCH = "project"
 
@@ -70,6 +80,10 @@ class MigrationTargetError(LookupError):
     """The target of `migrate` names no migration of the project, or several."""
 
 
+class TimescaleDBError(Exception):
+    """Time series are on, but the database can't have the timescaledb extension."""
+
+
 def migrate(registry: Registry, target: str | None = None) -> list[Migration]:
     """Bring the registry's database up to date: combupy's core migrations, then the project's.
 
@@ -78,6 +92,11 @@ def migrate(registry: Registry, target: str | None = None) -> list[Migration]:
     unapplies those after it. The target `ZERO` (`"zero"`) unapplies every project migration.
     combupy's core migrations are brought up to date whatever the target, and never unapplied.
     Raises `MigrationTargetError` when the target names no project migration, or several.
+
+    With TIMESERIES on, the `timescaledb` extension is created when missing, before anything
+    else, and combupy's time-series migrations are brought up to date after the core ones, in
+    TIMESERIES_SCHEMA, whatever the target. Raises `TimescaleDBError`, having changed nothing,
+    when the database can't have the extension.
 
     A fresh database needs no preparation: the registry schema and the `btree_gist` extension are
     created when missing. Returns the migrations applied and unapplied, in order.
@@ -89,12 +108,21 @@ def migrate(registry: Registry, target: str | None = None) -> list[Migration]:
         doc = script.doc if isinstance(script, Script) else ""
         changed.append(Migration(step.up_revision_id or "", doc, applied=step.is_upgrade))
 
+    settings = registry.settings
     with _transaction(registry, commit=True) as connection:
-        config = _config(registry, connection, registry.settings.REGISTRY_SCHEMA)
-        folder = registry.settings.MIGRATIONS_DIR
+        config = _config(registry, connection, settings.REGISTRY_SCHEMA)
+        folder = settings.MIGRATIONS_DIR
         destination = None if target is None else _destination(config, target, folder)
+        if settings.TIMESERIES:
+            _create_timescaledb(connection)
         config.attributes["on_version_apply"] = record
         command.upgrade(config, f"{CORE_BRANCH}@head")
+        if settings.TIMESERIES:
+            # The time-series chain depends on the core chain, but keeps a version table of its
+            # own, so Alembic can't know it: applying it after the core chain keeps the order.
+            timeseries = _timeseries_config(registry, connection)
+            timeseries.attributes["on_version_apply"] = record
+            command.upgrade(timeseries, "heads")
         if target is None:
             command.upgrade(config, "heads")
         elif destination is None:
@@ -208,18 +236,60 @@ def _transaction(registry: Registry, *, commit: bool) -> Iterator[sa.Connection]
         engine.dispose()
 
 
+def _create_timescaledb(connection: sa.Connection) -> None:
+    """Create the timescaledb extension, unless the database has it, or raise TimescaleDBError.
+
+    It goes in the database's usual schema for extensions, as `btree_gist` does.
+    """
+    try:
+        connection.execute(sa.text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
+    except sa.exc.DBAPIError as error:
+        raise TimescaleDBError(
+            "time series are on (TIMESERIES), but the database can't have TimescaleDB:"
+            f" {_problem(error)}. Install TimescaleDB on the database's server, or turn"
+            " TIMESERIES off."
+        ) from None
+
+
+def _problem(error: sa.exc.DBAPIError) -> str:
+    """What PostgreSQL says went wrong, in one line."""
+    diagnostic = getattr(error.orig, "diag", None)
+    message = getattr(diagnostic, "message_primary", None)
+    return str(message or error.orig).strip()
+
+
 def _config(registry: Registry, connection: sa.Connection, schema: str) -> Config:
-    config = Config(cmd_opts=argparse.Namespace(quiet=True))
-    config.set_main_option("script_location", str(ENVIRONMENT))
-    config.set_main_option("path_separator", "os")
-    locations = [CORE_VERSIONS, registry.settings.MIGRATIONS_DIR]
-    config.set_main_option(
-        "version_locations", os.pathsep.join(str(path) for path in locations if path.is_dir())
-    )
+    config = _alembic_config([CORE_VERSIONS, registry.settings.MIGRATIONS_DIR])
     config.attributes.update(
         connection=connection,
         schema=schema,
         metadata=RegistryTables(registry.catalog, schema=None).metadata,
+    )
+    return config
+
+
+def _timeseries_config(registry: Registry, connection: sa.Connection) -> Config:
+    """The configuration of the time-series chain: its migrations run in TIMESERIES_SCHEMA, which
+    keeps their own version table, with the registry schema next on the search path."""
+    settings = registry.settings
+    config = _alembic_config([TIMESERIES_VERSIONS])
+    config.attributes.update(
+        connection=connection,
+        schema=settings.TIMESERIES_SCHEMA,
+        search_path=[settings.TIMESERIES_SCHEMA, settings.REGISTRY_SCHEMA],
+        # Named, or the search path would find the registry's version table.
+        version_table_schema=settings.TIMESERIES_SCHEMA,
+    )
+    return config
+
+
+def _alembic_config(version_locations: list[Path]) -> Config:
+    config = Config(cmd_opts=argparse.Namespace(quiet=True))
+    config.set_main_option("script_location", str(ENVIRONMENT))
+    config.set_main_option("path_separator", "os")
+    config.set_main_option(
+        "version_locations",
+        os.pathsep.join(str(path) for path in version_locations if path.is_dir()),
     )
     return config
 
@@ -242,21 +312,33 @@ def _skip_empty(
         directives[:] = []
 
 
+ORIGINAL_SEARCH_PATH = "combupy_search_path"
+"""The key of the connection's search path, as it was before a migration environment changed it,
+in the connection's `info`."""
+
+
 def run_environment() -> None:
     """The body of the migration environment (`environment/env.py`)."""
     from alembic import context
 
     attributes = context.config.attributes
     connection: sa.Connection = attributes["connection"]
-    quoted = connection.dialect.identifier_preparer.quote_identifier(attributes["schema"])
-    connection.execute(sa.text(f"CREATE SCHEMA IF NOT EXISTS {quoted}"))
-    search_path = connection.execute(sa.text("SHOW search_path")).scalar_one()
-    if not search_path.startswith(f"{quoted},"):
-        connection.execute(sa.text(f"SET LOCAL search_path TO {quoted}, {search_path}"))
+    quote = connection.dialect.identifier_preparer.quote_identifier
+    connection.execute(sa.text(f"CREATE SCHEMA IF NOT EXISTS {quote(attributes['schema'])}"))
+    if ORIGINAL_SEARCH_PATH not in connection.info:
+        search_path = connection.execute(sa.text("SHOW search_path")).scalar_one()
+        connection.info[ORIGINAL_SEARCH_PATH] = search_path
+    first = ", ".join(
+        quote(schema) for schema in attributes.get("search_path", [attributes["schema"]])
+    )
+    connection.execute(
+        sa.text(f"SET LOCAL search_path TO {first}, {connection.info[ORIGINAL_SEARCH_PATH]}")
+    )
     connection.dialect.default_schema_name = attributes["schema"]
     context.configure(
         connection=connection,
-        target_metadata=attributes["metadata"],
+        target_metadata=attributes.get("metadata"),
+        version_table_schema=attributes.get("version_table_schema"),
         autogenerate_plugins=["alembic.autogenerate.*", PLUGIN],
         on_version_apply=attributes.get("on_version_apply"),
         process_revision_directives=_skip_empty if attributes.get("skip_empty") else None,

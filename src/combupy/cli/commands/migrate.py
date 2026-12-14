@@ -6,6 +6,11 @@ preparation: the registry schema (REGISTRY_SCHEMA) and the `btree_gist` extensio
 they are missing. It prints `Applied <revision>: <message>` for each migration it applies, or
 `No migrations to apply.`
 
+With TIMESERIES on, it first creates the `timescaledb` extension when it is missing, and after
+combupy's core migrations applies combupy's time-series migrations, which make the time-series
+catalog (tickers, their dimensions and their series) in TIMESERIES_SCHEMA. When the database can't
+have TimescaleDB, it stops with a message saying why, changes nothing, and exits 1.
+
 With a TARGET, the project's migrations go to that migration instead, as Django's `migrate` does
 with a migration's name: the target is a project migration's revision, or the start of one (as
 `makemigrations` names the migration's file). Migrations up to it that the database lacks are
@@ -22,7 +27,7 @@ import argparse
 from combupy.cli.base import BaseCommand, CommandError
 from combupy.conf import Settings
 from combupy.registry import current
-from combupy.schema import ZERO, MigrationTargetError, migrate
+from combupy.schema import ZERO, MigrationTargetError, TimescaleDBError, migrate
 
 
 class Command(BaseCommand):
@@ -45,6 +50,8 @@ class Command(BaseCommand):
             changed = migrate(current(), args.target)
         except MigrationTargetError as error:
             raise CommandError(str(error)) from None
+        except TimescaleDBError as error:
+            raise CommandError(str(error), exit_code=1) from None
         for migration in changed:
             verb = "Applied" if migration.applied else "Unapplied"
             print(f"{verb} {migration.revision}: {migration.message}")

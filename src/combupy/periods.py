@@ -7,10 +7,15 @@ offset is taken as written. Instants are kept in UTC.
 `Period` is the value type for lifetimes and validity periods. It is never empty. At the database
 boundary it becomes a `tstzrange` (`to_range` and `from_range`), so that the rest of combupy never
 handles ranges, whose hashes differ for equal values.
+
+`length_parts` reads a length of time written as text, such as `1 day 12 hours`, as settings and
+queries take one, and `length_pattern` is its regular expression.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
@@ -41,6 +46,25 @@ def instant(value: InstantLike, time_zone: str) -> datetime:
     if value.tzinfo is None:
         value = value.replace(tzinfo=ZoneInfo(time_zone))
     return value.astimezone(UTC)
+
+
+def length_pattern(units: Sequence[str]) -> str:
+    """The regular expression of a length of time in `units`: numbers, each followed by a unit
+    (which may be plural), separated by spaces, such as `1 day 12 hours`."""
+    part = _length_part(units)
+    return rf"\s*{part}(?:\s+{part})*\s*"
+
+
+def length_parts(text: str, units: Sequence[str]) -> list[tuple[int, str]] | None:
+    """The parts of the length of time `text` in `units`, each a number and its unit (singular),
+    or None if `text` isn't one (see `length_pattern`)."""
+    if not re.fullmatch(length_pattern(units), text):
+        return None
+    return [(int(number), unit) for number, unit in re.findall(_length_part(units), text)]
+
+
+def _length_part(units: Sequence[str]) -> str:
+    return rf"(\d+)\s*({'|'.join(units)})s?"
 
 
 def _format(value: datetime | None, open_end: str) -> str:

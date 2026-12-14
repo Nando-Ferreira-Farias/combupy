@@ -44,7 +44,7 @@ def tutorial(postgres: str, tmp_path_factory: pytest.TempPathFactory) -> Iterato
         yield reader
 
 
-def test_the_tutorial_goes_from_a_new_project_to_reading_the_registry_as_of_an_instant(
+def test_the_tutorial_goes_from_a_new_project_to_querying_time_series_on_its_entities(
     tutorial: Reader,
 ) -> None:
     steps = iter(tutorial.commands)
@@ -58,11 +58,25 @@ def test_the_tutorial_goes_from_a_new_project_to_reading_the_registry_as_of_an_i
         "combupy apply",
         "combupy apply --execute",
         "python",
+        # Time series, on the tutorial's entities: a ticker in the ticker files, then a load and
+        # queries.
+        "combupy migrate",
+        "combupy validate",
+        "combupy apply --execute",
+        "python",
     ]:
         assert any(command.startswith(step) for command in steps), step
 
 
-HOW_TO_GUIDES = ["correct-a-source", "split-an-entity-type", "insert-a-level"]
+HOW_TO_GUIDES = [
+    "correct-a-source",
+    "split-an-entity-type",
+    "insert-a-level",
+    "load-forecasts",
+    "record-revisions",
+    "add-a-dimension",
+    "share-a-data-table",
+]
 
 
 def test_the_how_to_guides_index_lists_the_guides_that_run() -> None:

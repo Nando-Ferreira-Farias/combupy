@@ -24,8 +24,8 @@ $ cd grid
 - `migrations/` holds the migrations that turn the catalog into tables.
 - `data/` holds the datasets, a folder each.
 - `.claude/skills/` holds combupy's agent skills, which teach a coding agent, such as Claude Code,
-  to change the catalog and the data as this tutorial does. `combupy skills install` updates them
-  after you upgrade combupy.
+  to do what this tutorial does: change the catalog and the data, load time series, and query
+  them. `combupy skills install` updates them after you upgrade combupy.
 
 Run the tutorial's commands from the project's root, the folder `grid` you are in now.
 
@@ -61,6 +61,12 @@ REGISTRY_SCHEMA = "registry"
 
 # The modules of the project's own combupy commands.
 COMMANDS: list[str] = []
+
+# Time series, on TimescaleDB: install combupy[timeseries] before you turn them on. Their schema,
+# and the length of time each chunk of a data table covers, such as "7 days" or "12 hours".
+TIMESERIES = False
+TIMESERIES_SCHEMA = "timeseries"
+TIMESERIES_CHUNK_INTERVAL = "7 days"
 ```
 
 combupy also prints instants in this time zone, and an instant at the start of a day as a plain

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from functools import cached_property
+from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
 
@@ -15,6 +16,9 @@ from combupy.catalog import Catalog, load_catalog
 from combupy.conf import Settings, SettingsError, load_settings
 from combupy.periods import InstantLike, instant
 from combupy.schema.tables import RegistryTables
+
+if TYPE_CHECKING:
+    from combupy.timeseries.tables import TimeseriesTables
 
 
 class Registry:
@@ -48,6 +52,13 @@ class Registry:
         """The registry's tables, in the registry schema."""
         return RegistryTables(self.catalog, self.settings.REGISTRY_SCHEMA)
 
+    @cached_property
+    def timeseries_tables(self) -> TimeseriesTables:
+        """The tables of tickers and series, in TIMESERIES_SCHEMA."""
+        from combupy.timeseries.tables import TimeseriesTables  # It imports this module.
+
+        return TimeseriesTables(self.settings.TIMESERIES_SCHEMA, self.tables)
+
     def instant(self, value: InstantLike | None) -> datetime:
         """The instant `value` means, in TIME_ZONE (None: now)."""
         if value is None:
@@ -67,16 +78,29 @@ def setup(settings: Settings | None = None) -> Registry:
     """Load the models of `settings` (default: the current project's), check the catalog, and make
     the registry current.
 
-    Raises `combupy.conf.SettingsError` for broken settings and `combupy.catalog.CatalogError` for
-    catalog mistakes.
+    Raises `combupy.conf.SettingsError` for broken settings, or for time series turned on without
+    `combupy[timeseries]`, and `combupy.catalog.CatalogError` for catalog mistakes.
     """
     global _current
     if settings is None:
         settings = load_settings()
+    if settings.TIMESERIES:
+        _check_timeseries_installed()
     registry = Registry(settings, load_catalog(settings.import_models()))
     teardown()
     _current = registry
     return registry
+
+
+def _check_timeseries_installed() -> None:
+    """Raise SettingsError unless `combupy[timeseries]`'s dependencies are installed."""
+    try:
+        import pydantic  # noqa: F401
+    except ImportError:
+        raise SettingsError(
+            "time series are on (TIMESERIES), but Pydantic, which they need, is missing:"
+            " install combupy[timeseries]"
+        ) from None
 
 
 def current() -> Registry:

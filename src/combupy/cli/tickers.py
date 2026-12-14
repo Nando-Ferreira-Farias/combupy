@@ -15,6 +15,7 @@ from combupy.cli.base import CommandError
 from combupy.cli.output import shown_path, value_text
 from combupy.conf import Settings
 from combupy.data_contract import has_ticker_files
+from combupy.text import listed
 
 if TYPE_CHECKING:
     from combupy.timeseries.definitions import Dimension, Ticker
@@ -131,41 +132,38 @@ def entry_text(entry: TickerPlanEntry) -> str:
             return ticker_text(entry.ticker)
         case "update":
             return ", ".join(
-                f"{name}: {_text(old)} → {_text(new)}" for name, (old, new) in entry.changes.items()
+                f"{name}: {value_text(old, 'UTC')} → {value_text(new, 'UTC')}"
+                for name, (old, new) in entry.changes.items()
             )
         case "add_dimension":
             default = "no default" if entry.default is None else f"default {entry.default}"
             return f"dimension {dimension_text(entry.dimension)}, {default}"
         case "delete":
-            series, points = entry.counts.series, entry.counts.points
+            points = entry.counts.points
             return (
-                f"{ticker_text(entry.ticker)}; with its {series} series and {points}"
+                f"{labels_text(entry.ticker)}, with {entry.counts.series} series and {points}"
                 f" point{'' if points == 1 else 's'}"
             )
 
 
 def ticker_text(ticker: Ticker) -> str:
-    """A ticker's definition on a line: its name, kind of point, data table, unit and
-    dimensions."""
-    parts = [
-        f"{ticker.value_type}",
-        f"{ticker.time_axis_mode} axis",
-        f"data table {ticker.data_table}",
-    ]
-    if ticker.unit:
-        parts.append(f"unit {ticker.unit}")
+    """A ticker's definition as a sentence: its name and unit, its kind of point, its data table
+    and its dimensions."""
+    text = (
+        f"{labels_text(ticker)}: {ticker.value_type} points on a {ticker.time_axis_mode} axis in"
+        f" {ticker.data_table}"
+    )
     if ticker.dimensions:
-        parts.append(
-            "dimensions " + ", ".join(dimension_text(dimension) for dimension in ticker.dimensions)
-        )
-    return f"{_text(ticker.name)}: {', '.join(parts)}"
+        text += ", by " + listed([dimension_text(dimension) for dimension in ticker.dimensions])
+    return text
+
+
+def labels_text(ticker: Ticker) -> str:
+    """A ticker's name, and its unit if it has one."""
+    return f"{ticker.name} ({ticker.unit})" if ticker.unit else ticker.name
 
 
 def dimension_text(dimension: Dimension) -> str:
     """A dimension as text: its name, and an entity dimension's entity type."""
     entity_type = getattr(dimension, "entity_type_code", None)
     return dimension.name if entity_type is None else f"{dimension.name} ({entity_type})"
-
-
-def _text(value: object) -> str:
-    return value_text(value, "UTC")

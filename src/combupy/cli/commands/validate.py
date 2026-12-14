@@ -29,8 +29,8 @@ DATA_ERROR = 1
 
 class Command(BaseCommand):
     help = (
-        "Check dataset folders offline, without a database: their files, values, overlaps,"
-        " lifetimes, hierarchy rules and codes."
+        "Check dataset folders, and the ticker files, offline, without a database: their files,"
+        " values, overlaps, lifetimes, hierarchy rules and codes."
     )
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
@@ -39,7 +39,10 @@ class Command(BaseCommand):
             metavar="FOLDER",
             nargs="*",
             type=Path,
-            help="a dataset folder (default: every dataset folder in DATA_DIR)",
+            help=(
+                "a dataset folder (default: every dataset folder in DATA_DIR, and the ticker"
+                " files there)"
+            ),
         )
 
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:

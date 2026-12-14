@@ -261,13 +261,15 @@ def _changes(
         for name in FIELDS
         if getattr(stored, name) != getattr(desired, name)
     }
-    added, found = dimension_changes(stored.dimensions, desired.dimensions)
+    added, refused = dimension_changes(stored.dimensions, desired.dimensions)
     frozen = any(name in FROZEN_FIELDS for name in changes)
     has_series = (frozen or bool(added)) and catalog.has_series(stored.code)
+    found = []
     if has_series:
         found += frozen_problems(stored, desired)
     elif _point_kind(stored) != _point_kind(desired):
         found += tables.take(desired)
+    found += refused
     entries: list[TickerPlanEntry] = [UpdateTicker(stored.code, changes)] if changes else []
     for dimension in added:
         default = defaults.get(dimension.name)

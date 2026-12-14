@@ -15,7 +15,15 @@ from typing import Any
 import pytest
 
 from combupy.cli import main
-from combupy.timeseries import EntityDimension, Ticker, ValueDimension, tickers
+from combupy.timeseries import (
+    EntityDimension,
+    Ticker,
+    ValueDimension,
+    get_ticker,
+    query,
+    tickers,
+    write_points,
+)
 from tests.support import Folder, Project, run
 
 TICKERS = (
@@ -198,20 +206,41 @@ def test_validate_checks_entity_defaults_against_the_dataset_folders_claims(
     ]
 
 
+@pytest.mark.parametrize("command", ["validate", "apply"])
 def test_ticker_files_with_time_series_off_are_a_usage_error(
-    offline: Folder, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    offline: Folder,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
 ) -> None:
     monkeypatch.setenv("COMBUPY_TIMESERIES", "false")
     write_plants(offline)
     offline.write("tickers.tsv", *TICKERS)
 
-    exit_code, out, err = run(["validate"], capsys)
+    exit_code, out, err = run([command], capsys)
 
     assert (exit_code, out) == (2, "")
     assert err == (
         "combupy: error: data holds ticker files, but time series are off: turn TIMESERIES on"
         " (then run migrate), or remove them\n"
     )
+
+
+def test_a_data_folder_that_is_a_dataset_folder_may_hold_the_ticker_files(
+    offline: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    offline.write("_dataset.tsv", "field|value", "key|test.plants", "kind|curated")
+    offline.write("entity/site.tsv", "key|name|exists_from|exists_to", "cl.site.s|Site S||")
+    offline.write("tickers.tsv", *TICKERS)
+    offline.write("ticker_dimensions.tsv", *DIMENSIONS)
+
+    exit_code, out, err = run(["validate"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out.splitlines() == [
+        "data: 1 fact, 0 errors, 0 warnings",
+        "data: 2 tickers, 0 errors, 0 warnings",
+    ]
 
 
 def test_validate_given_folders_leaves_the_ticker_files_out(
@@ -319,3 +348,367 @@ def test_apply_plans_creating_the_tickers_and_execute_creates_them(
     again = apply_json([], capsys)
 
     assert again["tickers"] == NOTHING
+
+
+def generation_point(plant: str, fuel: str, hour: int, value: float) -> dict[str, object]:
+    """A point of the generation ticker, on 2026-01-01 in Santiago."""
+    ref_ts = f"2026-01-01T{hour:02}:00"
+    return {"power_plant": plant, "fuel": fuel, "scenario": "avg", "ref_ts": ref_ts, "value": value}
+
+
+@pytest.fixture
+def loaded(data: Folder, capsys: pytest.CaptureFixture[str]) -> Folder:
+    """The ticker files applied, then points written: the generation ticker's two series hold
+    three points, and the spot price's one series two. Returns the data folder."""
+    data.write("tickers.tsv", *TICKERS)
+    data.write("ticker_dimensions.tsv", *DIMENSIONS)
+    apply_json(["--execute"], capsys)
+    write_points(
+        "FPOWERGEN",
+        [
+            generation_point("cl.site.s", "diesel", 0, 9.5),
+            generation_point("cl.site.s", "diesel", 1, 9.0),
+            generation_point("cl.site.t", "coal", 0, 120.0),
+        ],
+    )
+    write_points("SPOT", [{"ref_ts": f"2026-01-01T0{hour}:00", "value": 80.0} for hour in (0, 1)])
+    return data
+
+
+def test_apply_updates_labels_adds_a_dimension_with_its_default_and_deletes_a_ticker(
+    loaded: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    loaded.write(
+        "tickers.tsv",
+        "code|name|description|unit|value_type|time_axis_mode|data_table",
+        "FPOWERGEN|Gross generation|Hourly generation by plant, fuel and scenario|GWh|float"
+        "|single|generation",
+    )
+    loaded.write("ticker_dimensions.tsv", *DIMENSIONS, "FPOWERGEN|source|value||cen")
+
+    shown = apply_json([], capsys)
+
+    assert shown["tickers"] == {
+        "creates": [],
+        "updates": [
+            {
+                "code": "FPOWERGEN",
+                "changes": {
+                    "name": {"old": "Power generation", "new": "Gross generation"},
+                    "unit": {"old": "MWh", "new": "GWh"},
+                },
+            }
+        ],
+        "added_dimensions": [
+            {
+                "ticker": "FPOWERGEN",
+                "name": "source",
+                "kind": "value",
+                "entity_type": None,
+                "default": "cen",
+            }
+        ],
+        "deletes": [SPOT_JSON | {"series": 1, "points": 2}],
+    }
+
+    kept = apply_json(["--execute", "--no-delete"], capsys)
+
+    assert kept["tickers"] == shown["tickers"] | {"deletes": []}
+    assert [ticker.code for ticker in tickers()] == ["FPOWERGEN", "SPOT"]
+    generation = get_ticker("FPOWERGEN")
+    assert (generation.name, generation.unit) == ("Gross generation", "GWh")
+    assert generation.dimensions[-1] == ValueDimension("source")
+    assert [
+        (row["power_plant"], row["fuel"], row["source"], row["value"])
+        for row in query("FPOWERGEN")
+        .keep("power_plant", "fuel", "source")
+        .filter(scenario="avg")
+        .rows()
+    ] == [
+        ("cl.site.s", "diesel", "cen", 9.5),
+        ("cl.site.s", "diesel", "cen", 9.0),
+        ("cl.site.t", "coal", "cen", 120.0),
+    ]
+
+    deleted = apply_json(["--execute"], capsys)
+
+    assert deleted["tickers"] == NOTHING | {"deletes": [SPOT_JSON | {"series": 1, "points": 2}]}
+    assert [ticker.code for ticker in tickers()] == ["FPOWERGEN"]
+
+
+def test_apply_prints_the_ticker_plan_after_the_datasets_plans(
+    loaded: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    loaded.write(
+        "tickers.tsv",
+        "code|name|description|unit|value_type|time_axis_mode|data_table",
+        "FPOWERGEN|Gross generation|Hourly generation by plant, fuel and scenario|GWh|float"
+        "|single|generation",
+        "FORECAST|Generation forecast||MWh|float|double|forecasts",
+    )
+    loaded.write(
+        "ticker_dimensions.tsv",
+        *DIMENSIONS,
+        "FPOWERGEN|source|value||cen",
+        "FORECAST|power_plant|entity|site|",
+        "FORECAST|scenario|value||",
+    )
+
+    exit_code, out, err = run(["apply"], capsys)
+
+    assert (exit_code, err) == (0, "")
+    assert out.splitlines() == [
+        "test.plants: nothing to change",
+        "tickers: 1 create, 1 update, 1 dimension added, 1 delete",
+        "  + FORECAST  Generation forecast (MWh): float points on a double axis in forecasts, by"
+        " power_plant (site) and scenario",
+        '  ~ FPOWERGEN  name: "Power generation" → "Gross generation", unit: MWh → GWh',
+        "  + FPOWERGEN  dimension source, default cen",
+        "  - SPOT  Spot price (USD/MWh), with 1 series and 2 points",
+        "",
+        "Nothing has changed: run apply with --execute to carry out the plan.",
+    ]
+
+
+def test_changes_the_tickers_with_series_refuse_are_reported_together_and_change_nothing(
+    loaded: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    loaded.write(
+        "tickers.tsv",
+        "code|name|description|unit|value_type|time_axis_mode|data_table",
+        "FPOWERGEN|Power generation||GWh|int|single|generation_int",
+        "SPOT|Spot price||USD/MWh|float|double|forecasts",
+    )
+    loaded.write(
+        "ticker_dimensions.tsv",
+        "ticker|name|kind|entity_type|default",
+        "FPOWERGEN|power_plant|entity|site|",
+        "FPOWERGEN|scenario|value||",
+        "FPOWERGEN|source|value||",
+    )
+    loaded.write(
+        "test.plants/entity/solar_park.tsv",
+        "key|name|exists_from|exists_to",
+        "cl.solar_park.p|Solar park P||",
+    )
+
+    exit_code, out, err = run(["apply", "--execute", "--json"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    shown = json.loads(out)
+    assert shown["executed"] is False
+    assert shown["plans"][0]["created"] == ["cl.solar_park.p"]
+    assert [entry["code"] for entry in shown["tickers"]["updates"]] == ["FPOWERGEN", "SPOT"]
+    assert shown["violations"] == [
+        {
+            "ticker": "FPOWERGEN",
+            "message": "the ticker has series, so its value type can't change from float to int",
+        },
+        {
+            "ticker": "FPOWERGEN",
+            "message": "the ticker has series, so its data table can't change from generation to"
+            " generation_int",
+        },
+        {"ticker": "FPOWERGEN", "message": "the dimension fuel can't be removed"},
+        {
+            "ticker": "FPOWERGEN",
+            "message": "the ticker has series, so the new dimension source needs a default",
+        },
+        {
+            "ticker": "SPOT",
+            "message": "the ticker has series, so its time axis mode can't change from single to"
+            " double",
+        },
+        {
+            "ticker": "SPOT",
+            "message": "the ticker has series, so its data table can't change from prices to"
+            " forecasts",
+        },
+    ]
+    assert tickers() == [GENERATION, SPOT]
+    exit_code, _, _ = run(["show", "cl.solar_park.p"], capsys)
+    assert exit_code != 0
+
+
+@pytest.mark.parametrize(
+    ("dimensions", "violation"),
+    [
+        (
+            ["power_plant|entity|site", "scenario|value|"],
+            "the dimension fuel can't be removed",
+        ),
+        (
+            ["power_plant|entity|site", "fuel_type|value|", "scenario|value|"],
+            "the dimension fuel can't be renamed fuel_type",
+        ),
+        (
+            ["power_plant|entity|site", "scenario|value|", "fuel|value|"],
+            "the dimensions can't be reordered: they are power_plant, fuel and scenario",
+        ),
+    ],
+)
+def test_a_dimension_removed_renamed_or_reordered_is_refused_as_apply_prints_it(
+    loaded: Folder, capsys: pytest.CaptureFixture[str], dimensions: list[str], violation: str
+) -> None:
+    loaded.write(
+        "ticker_dimensions.tsv",
+        "ticker|name|kind|entity_type|default",
+        *(f"FPOWERGEN|{dimension}|" for dimension in dimensions),
+    )
+
+    exit_code, out, err = run(["apply", "--execute"], capsys)
+
+    assert exit_code == 1
+    assert out.endswith("tickers: nothing to change\n")
+    assert err == (
+        "combupy: error: the plan breaks a rule, so nothing has changed:\n"
+        f"  FPOWERGEN: {violation}\n"
+    )
+    assert tickers() == [GENERATION, SPOT]
+
+
+def test_an_entity_default_may_name_a_key_that_a_dataset_claims_in_the_same_run(
+    loaded: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    loaded.write(
+        "test.plants/entity/site.tsv",
+        "key|name|exists_from|exists_to",
+        "cl.site.s|Site S||",
+        "cl.site.t|Site T|2018-01-01|",
+        "cl.site.n|Site N|2026-01-01|",
+    )
+    loaded.write("ticker_dimensions.tsv", *DIMENSIONS, "SPOT|power_plant|entity|site|cl.site.n")
+
+    shown = apply_json([], capsys)
+
+    assert shown["plans"][0]["created"] == ["cl.site.n"]
+    assert shown["tickers"] == NOTHING | {
+        "added_dimensions": [
+            {
+                "ticker": "SPOT",
+                "name": "power_plant",
+                "kind": "entity",
+                "entity_type": "site",
+                "default": "cl.site.n",
+            }
+        ]
+    }
+    assert shown["violations"] == []
+
+    executed = apply_json(["--execute"], capsys)
+
+    assert executed["executed"] is True
+    assert executed["tickers"] == shown["tickers"]
+    assert [
+        (row["power_plant"], row["value"]) for row in query("SPOT").keep("power_plant").rows()
+    ] == [("cl.site.n", 80.0), ("cl.site.n", 80.0)]
+
+
+@pytest.mark.parametrize(
+    ("default", "violation"),
+    [
+        ("cl.site.gone", "power_plant: there is no entity cl.site.gone"),
+        ("cl.machine.m1", "power_plant: cl.machine.m1 is a machine, not a site"),
+    ],
+)
+def test_an_entity_default_that_is_no_entity_of_the_dimensions_type_is_refused(
+    loaded: Folder, capsys: pytest.CaptureFixture[str], default: str, violation: str
+) -> None:
+    loaded.write("ticker_dimensions.tsv", *DIMENSIONS, f"SPOT|power_plant|entity|site|{default}")
+
+    exit_code, out, err = run(["apply", "--execute", "--json"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    assert json.loads(out)["violations"] == [{"ticker": "SPOT", "message": violation}]
+    assert get_ticker("SPOT") == SPOT
+
+
+def test_a_data_folder_with_only_ticker_files_applies(
+    timeseries: str, demo: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = Folder(demo.root / "data")
+    data.write("tickers.tsv", *TICKERS)
+    data.write("ticker_dimensions.tsv", *DIMENSIONS)
+
+    executed = apply_json(["--execute"], capsys)
+
+    assert executed["plans"] == []
+    assert executed["tickers"] == NOTHING | {"creates": [GENERATION_JSON, SPOT_JSON]}
+    assert executed["executed"] is True
+    assert tickers() == [GENERATION, SPOT]
+
+
+def test_apply_given_folders_leaves_the_tickers_alone(
+    loaded: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    loaded.write("tickers.tsv", *TICKERS[:2])
+
+    executed = apply_json(["data/test.plants", "--execute"], capsys)
+
+    assert executed["tickers"] is None
+    assert [ticker.code for ticker in tickers()] == ["FPOWERGEN", "SPOT"]
+    exit_code, out, _ = run(["apply", "data/test.plants"], capsys)
+    assert (exit_code, "tickers" in out) == (0, False)
+
+
+def test_ticker_files_with_a_problem_refuse_the_whole_apply(
+    data: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data.write("tickers.tsv", *TICKERS, "FPRICE|Price||USD/MWh|decimal|single|prices")
+
+    exit_code, out, err = run(["apply", "--execute"], capsys)
+
+    assert (exit_code, out) == (1, "")
+    assert err == (
+        "combupy: error: the ticker files have a problem, so nothing has changed:\n"
+        "  data/tickers.tsv:4: value_type: the value type must be float, int, numeric, bool or"
+        " text, not 'decimal'\n"
+    )
+    assert tickers() == []
+    exit_code, _, _ = run(["show", "cl.site.s"], capsys)
+    assert exit_code != 0
+
+
+def test_a_ticker_with_no_series_yet_takes_new_frozen_fields_in_a_data_table_of_their_kind(
+    data: Folder, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data.write("tickers.tsv", *TICKERS)
+    data.write("ticker_dimensions.tsv", *DIMENSIONS)
+    apply_json(["--execute"], capsys)
+    data.write(
+        "tickers.tsv",
+        *TICKERS[:2],
+        "SPOT|Spot price||USD/MWh|numeric|double|price_forecasts",
+        "FCAPACITY|Available capacity||MW|numeric|double|price_forecasts",
+        "FPRICE|Marginal price||USD/MWh|int|single|generation",
+    )
+
+    exit_code, out, err = run(["apply", "--execute", "--json"], capsys)
+
+    assert (exit_code, err) == (1, "")
+    shown = json.loads(out)
+    assert shown["tickers"]["updates"] == [
+        {
+            "code": "SPOT",
+            "changes": {
+                "value_type": {"old": "float", "new": "numeric"},
+                "time_axis_mode": {"old": "single", "new": "double"},
+                "data_table": {"old": "prices", "new": "price_forecasts"},
+            },
+        }
+    ]
+    assert shown["violations"] == [
+        {
+            "ticker": "FPRICE",
+            "message": "the data table generation holds float points, not int points",
+        }
+    ]
+
+    data.write(
+        "tickers.tsv", *TICKERS[:2], "SPOT|Spot price||USD/MWh|numeric|double|price_forecasts"
+    )
+    apply_json(["--execute"], capsys)
+
+    assert get_ticker("SPOT") == Ticker(
+        "SPOT", "Spot price", "numeric", "double", "price_forecasts", unit="USD/MWh"
+    )

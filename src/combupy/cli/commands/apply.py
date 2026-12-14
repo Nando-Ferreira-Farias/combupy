@@ -78,8 +78,9 @@ OPS: dict[type, str] = {Insert: "inserts", Close: "closes", Delete: "deletes"}
 
 class Command(BaseCommand):
     help = (
-        "Show the plan that makes the registry match dataset folders (every dataset folder in"
-        " the data folder by default); carry it out with --execute."
+        "Show the plan that makes the registry match dataset folders, and the tickers match the"
+        " ticker files (every dataset folder in the data folder, and its ticker files, by"
+        " default); carry it out with --execute."
     )
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
@@ -88,13 +89,19 @@ class Command(BaseCommand):
             metavar="FOLDER",
             nargs="*",
             type=Path,
-            help="a dataset folder (default: every dataset folder in DATA_DIR)",
+            help=(
+                "a dataset folder (default: every dataset folder in DATA_DIR, and the ticker"
+                " files there)"
+            ),
         )
         parser.add_argument("--execute", action="store_true", help="carry out the plan")
         parser.add_argument(
             "--no-delete",
             action="store_true",
-            help="keep the versions the folders no longer state, instead of deleting them",
+            help=(
+                "keep the versions the folders no longer state, and the tickers the ticker files"
+                " no longer declare, instead of deleting them"
+            ),
         )
         parser.add_argument("--json", action="store_true", help="print JSON")
 

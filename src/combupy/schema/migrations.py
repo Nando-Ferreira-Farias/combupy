@@ -118,6 +118,8 @@ def migrate(registry: Registry, target: str | None = None) -> list[Migration]:
         config.attributes["on_version_apply"] = record
         command.upgrade(config, f"{CORE_BRANCH}@head")
         if settings.TIMESERIES:
+            # The time-series chain depends on the core chain, but keeps a version table of its
+            # own, so Alembic can't know it: applying it after the core chain keeps the order.
             timeseries = _timeseries_config(registry, connection)
             timeseries.attributes["on_version_apply"] = record
             command.upgrade(timeseries, "heads")

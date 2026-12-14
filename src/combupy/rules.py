@@ -3,9 +3,12 @@
 `check` takes the registry's state as a write would leave it (every dataset's facts) and returns
 every violation, never stopping at the first one, so that a curator fixes their data in one pass.
 Sync checks the state its plan would produce, before writing anything. The database keeps only one
-rule itself: versions of a fact don't overlap (ADR-0002). `check_offline` checks datasets without
-the registry, as `combupy validate` does a folder: a key that none of them claims may be another
-dataset's, so a reference to it is reported apart, not as a violation.
+rule itself: versions of a fact don't overlap (ADR-0002). Its foreign keys backstop references
+(ADR-0001): `series_entity`'s foreign key to `entity` catches the removal of an entity that series
+use if a write gets past `entities_that_series_use_stay`, such as one that a point writer races.
+`check_offline` checks datasets without the registry, as `combupy validate` does a folder: a key
+that none of them claims may be another dataset's, so a reference to it is reported apart, not as
+a violation.
 
 Rules see states, never the database. The one thing a state doesn't hold is which entities series
 use: with time series on, sync reads the tickers whose series use the entities its write removes,

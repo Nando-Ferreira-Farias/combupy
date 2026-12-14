@@ -23,6 +23,9 @@ from sqlalchemy.dialects import postgresql
 revision: str = "timeseries_0001"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = ("timeseries",)
+# It needs the core chain's `entity` and `entity_type`, but can't name the core chain here: it
+# keeps a version table of its own, in TIMESERIES_SCHEMA. `migrate` applies it after the core
+# chain instead.
 depends_on: str | Sequence[str] | None = None
 
 

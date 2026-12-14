@@ -15,6 +15,13 @@
         .pivot("scenario")
         .read()                 # wide: a column per scenario, and `columns`
     )
+    daily_liquid_fuels = (
+        query("FPOWERGEN")
+        .filter(power_plant=site, scenario="avg")
+        .reduce("sum", "fuel", include=["diesel", "fuel_oil"])
+        .resample("1 day", "sum")   # local days: 23 or 25 hours across DST
+        .rows()
+    )
 
 Each method returns a new builder, and checks the query it builds at once, so that a mistake
 raises `pydantic.ValidationError` where it is made. `model` is the query as the query model holds
@@ -139,6 +146,12 @@ class QueryBuilder:
             "as_of": _instant(as_of),
         }
         return self._with({"dimensions": dimensions})
+
+    def resample(self, every: str, aggregation: Aggregation) -> QueryBuilder:
+        """Resample the points into buckets of `ref_ts`, each `every` long (such as `1 day`),
+        aggregated with `aggregation` (sum, mean, min, max or count). This replaces the
+        resampling the query had."""
+        return self._with({"resample": {"every": every, "agg": aggregation}})
 
     def rows(self) -> list[dict[str, Any]]:
         """Read the query, and return its rows: see `QueryResult.rows`."""

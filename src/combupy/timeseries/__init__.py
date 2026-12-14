@@ -81,6 +81,7 @@ from combupy.timeseries.query_model import (
     Query,
     QueryError,
     Reduce,
+    Resample,
     Under,
     Values,
 )
@@ -105,6 +106,7 @@ __all__ = [
     "QueryError",
     "QueryResult",
     "Reduce",
+    "Resample",
     "SeriesError",
     "Ticker",
     "TickerError",

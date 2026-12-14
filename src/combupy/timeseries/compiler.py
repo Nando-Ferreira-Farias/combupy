@@ -318,9 +318,23 @@ class Compiler:
         return sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
 
     def resample(self, frame: Frame) -> Frame:
-        """The points in buckets of `ref_ts`. A query without resampling keeps them as they
+        """The points in buckets of `ref_ts`: one point for each bucket and value of the other
+        columns, at the bucket's start, whose value aggregates theirs. Buckets follow the local
+        calendar of the query's time zone. A query without resampling keeps the points as they
         are."""
-        return frame
+        resample = self.query.resample
+        if resample is None:
+            return frame
+        bucket = sa.func.time_bucket(
+            sa.cast(resample.every, postgresql.INTERVAL),
+            frame.ref_ts,
+            self.time_zone,
+            type_=frame.ref_ts.type,
+        )
+        points = dataclasses.replace(frame, ref_ts=bucket).select().subquery()
+        keys = [column for column in points.c if column.name != "value"]
+        grouped = sa.select(*keys, aggregate(resample.agg, points.c.value).label("value"))
+        return frame.over(grouped.group_by(*keys).subquery())
 
     def output(self, frame: Frame) -> Compiled:
         """The points in the long format, or in the wide format if any dimension is pivoted.

@@ -5,6 +5,9 @@ dimension's entity type may be written as its class or its code. A definition re
 database holds codes, and its dimensions as a tuple, so that it compares equal to one written
 with codes.
 
+`entity_value` and `text_value` read a value of an entity dimension and of a value dimension, as
+the point writer and the store take them.
+
 `problems` checks a definition against the entity catalog without the database: everything about
 a ticker except how it fits the tickers and data tables that already exist. `frozen_problems` and
 `dimension_changes` compare a ticker's definition with a change to it.
@@ -18,7 +21,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Literal
 
 from combupy.catalog import Catalog
-from combupy.models import EntityTypeMeta
+from combupy.models import EntityType, EntityTypeMeta
 from combupy.text import listed
 
 type ValueType = Literal["float", "int", "numeric", "bool", "text"]
@@ -160,6 +163,37 @@ def _normalized(dimension: Dimension) -> Dimension:
     if isinstance(dimension, EntityDimension):
         return EntityDimension(dimension.name, dimension.entity_type_code)
     return dimension
+
+
+class RefusedValue(ValueError):
+    """A value can't be a dimension's, or a point's. Its message says why."""
+
+
+def entity_value(value: object) -> tuple[int | None, str | None]:
+    """An entity dimension's value, given as an entity, an id or a key: the id, or else the key.
+    Raises `RefusedValue` if it is none of them."""
+    if isinstance(value, EntityType):
+        return value.id, None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value, None
+    required(value)
+    if isinstance(value, str):
+        return None, value
+    raise RefusedValue(f"an entity is given as an entity, an id or a key, not {value!r}")
+
+
+def text_value(value: object) -> str:
+    """A value dimension's value, some text. Raises `RefusedValue` if it is anything else."""
+    required(value)
+    if not isinstance(value, str):
+        raise RefusedValue(f"the value must be text, not {value!r}")
+    return value
+
+
+def required(value: object) -> None:
+    """Raise `RefusedValue` if `value` is missing: None, or empty text."""
+    if value is None or value == "":
+        raise RefusedValue("a value is required")
 
 
 def problems(ticker: Ticker, catalog: Catalog) -> list[str]:

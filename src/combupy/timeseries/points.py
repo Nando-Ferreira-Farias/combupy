@@ -33,12 +33,18 @@ import psycopg
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from combupy.models import EntityType
 from combupy.periods import PeriodError, instant
-from combupy.registry import Registry
 from combupy.text import listed
 from combupy.timeseries import frames
-from combupy.timeseries.definitions import EntityDimension, Ticker, ValueType
+from combupy.timeseries.definitions import (
+    EntityDimension,
+    RefusedValue,
+    Ticker,
+    ValueType,
+    entity_value,
+    required,
+    text_value,
+)
 from combupy.timeseries.store import TickerStore, transaction
 from combupy.timeseries.tables import TIMESTAMP, VALUE_COLUMN_TYPES, data_table
 
@@ -121,7 +127,7 @@ class PointWriter:
         for position, dimension in staging.entity_dimensions():
             ids, keys = staging.entity_columns(position)
             given = sa.select(ids.label("id"), keys.label("key")).distinct()
-            found.extend(entity_problems(self.connection, self.registry, dimension, given))
+            found.extend(self.store.entity_problems(dimension, given))
         return found
 
     def _register_series(self, staging: Staging) -> None:
@@ -197,57 +203,12 @@ class PointWriter:
         )
 
 
-def entity_problems(
-    connection: sa.Connection,
-    registry: Registry,
-    dimension: EntityDimension,
-    given: sa.Select[Any],
-) -> list[str]:
-    """Why the entities that `given` names can't be values of `dimension`: entities that don't
-    exist, or that are of a type the dimension doesn't hold.
-
-    `given` returns two columns, `id` and `key`, of which one names an entity in each row, as
-    `entity_value` gives them.
-    """
-    entity, entity_type = registry.tables.entity, registry.tables.entity_type
-    named = given.subquery("given")
-    rows = connection.execute(
-        sa.select(named.c.id, named.c.key, entity.c.key.label("found"), entity_type.c.code)
-        .select_from(
-            named.outerjoin(
-                entity, sa.or_(entity.c.id == named.c.id, entity.c.key == named.c.key)
-            ).outerjoin(entity_type, entity_type.c.id == entity.c.type_id)
-        )
-        .where(
-            sa.or_(
-                entity.c.id.is_(None),
-                entity_type.c.code.not_in(registry.catalog.subtypes(dimension.entity_type_code)),
-            )
-        )
-        .order_by(named.c.id, sa.collate(named.c.key, "C"))
-    )
-    found = []
-    for row in rows:
-        if row.found is None:
-            entity_named = f"with the id {row.id}" if row.key is None else row.key
-            found.append(f"{dimension.name}: there is no entity {entity_named}")
-        else:
-            found.append(
-                f"{dimension.name}: {row.found} is a {row.code}, not a {dimension.entity_type_code}"
-            )
-    return found
-
-
 class RowError(ValueError):
     """A row can't be written. `problems` says why, naming the row."""
 
     def __init__(self, problems: Sequence[str]) -> None:
         self.problems = list(problems)
         super().__init__("\n".join(problems))
-
-
-class _Refused(ValueError):
-    """A value can't be written in its column."""
 
 
 @dataclass(frozen=True)
@@ -260,7 +221,7 @@ class _Column:
     copy_types: Sequence[str]
     """Their types, as COPY names them."""
     stage: Callable[[object], Sequence[object]]
-    """The staged values of a value in the column. Raises `_Refused`."""
+    """The staged values of a value in the column. Raises `RefusedValue`."""
 
 
 _COPY_TYPES: dict[ValueType, str] = {
@@ -338,7 +299,7 @@ class Staging:
         for column, value in zip(self.columns, values, strict=True):
             try:
                 staged.extend(column.stage(value))
-            except _Refused as refused:
+            except RefusedValue as refused:
                 problems.append(f"row {line}: {column.name}: {refused}")
         if problems:
             raise RowError(problems)
@@ -410,7 +371,7 @@ def _columns(ticker: Ticker, time_zone: str) -> list[_Column]:
             columns.append(_Column(dimension.name, staged, ["int8", "text"], entity_value))
         else:
             staged = [sa.Column(f"d{position}", sa.Text)]
-            columns.append(_Column(dimension.name, staged, ["text"], _text))
+            columns.append(_Column(dimension.name, staged, ["text"], _text_values))
     instants = ["ref_ts", "issue_ts"] if ticker.time_axis_mode == "double" else ["ref_ts"]
     columns.extend(
         _Column(name, [sa.Column(name, TIMESTAMP())], ["timestamptz"], _instant(time_zone))
@@ -428,30 +389,9 @@ def _columns(ticker: Ticker, time_zone: str) -> list[_Column]:
     return columns
 
 
-def _required(value: object) -> None:
-    if value is None or value == "":
-        raise _Refused("a value is required")
-
-
-def entity_value(value: object) -> tuple[int | None, str | None]:
-    """An entity dimension's value, given as an entity, an id or a key: the id, or else the key.
-    Raises `ValueError` if it is none of them."""
-    if isinstance(value, EntityType):
-        return value.id, None
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value, None
-    _required(value)
-    if isinstance(value, str):
-        return None, value
-    raise _Refused(f"an entity is given as an entity, an id or a key, not {value!r}")
-
-
-def _text(value: object) -> tuple[str]:
-    """A value dimension's value."""
-    _required(value)
-    if not isinstance(value, str):
-        raise _Refused(f"the value must be text, not {value!r}")
-    return (value,)
+def _text_values(value: object) -> tuple[str]:
+    """A value dimension's value, as the staging table holds it."""
+    return (text_value(value),)
 
 
 def _instant(time_zone: str) -> Callable[[object], tuple[datetime]]:
@@ -460,13 +400,13 @@ def _instant(time_zone: str) -> Callable[[object], tuple[datetime]]:
     def stage(value: object) -> tuple[datetime]:
         if isinstance(value, datetime) and value.tzinfo is not None:
             return (value,)
-        _required(value)
+        required(value)
         if not isinstance(value, datetime | date | str):
-            raise _Refused(f"an instant is a datetime, a date or an ISO string, not {value!r}")
+            raise RefusedValue(f"an instant is a datetime, a date or an ISO string, not {value!r}")
         try:
             return (instant(value, time_zone),)
         except PeriodError as error:
-            raise _Refused(str(error)) from None
+            raise RefusedValue(str(error)) from None
 
     return stage
 
@@ -477,8 +417,8 @@ _INT8 = range(-(2**63), 2**63)
 def _value(code: str, value_type: ValueType) -> Callable[[object], tuple[object]]:
     """A point's value, of the ticker's value type. None is a point known to be missing."""
 
-    def wrong(value: object, kind: str) -> _Refused:
-        return _Refused(f"{code} holds {value_type} values, and {value!r} is not {kind}")
+    def wrong(value: object, kind: str) -> RefusedValue:
+        return RefusedValue(f"{code} holds {value_type} values, and {value!r} is not {kind}")
 
     def number(value: object) -> bool:
         return isinstance(value, int | float | Decimal) and not isinstance(value, bool)
@@ -493,7 +433,7 @@ def _value(code: str, value_type: ValueType) -> Callable[[object], tuple[object]
                 raise wrong(value, "a number")
             case "int" if isinstance(value, int) and not isinstance(value, bool):
                 if value not in _INT8:
-                    raise _Refused(f"{value} is too large for an int value")
+                    raise RefusedValue(f"{value} is too large for an int value")
                 return (value,)
             case "int":
                 raise wrong(value, "a whole number")

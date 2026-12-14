@@ -42,8 +42,10 @@ from combupy.timeseries.definitions import (
     ValueDimension,
     ValueType,
     dimension_changes,
+    entity_value,
     frozen_problems,
     problems,
+    text_value,
 )
 from combupy.timeseries.tables import data_table
 
@@ -394,9 +396,6 @@ class TickerStore:
     def _series_id(self, ticker: Ticker, values: Mapping[str, object]) -> int:
         """The id of the series of `ticker` that `values` names, by dimension name. Raises
         `SeriesError` if it names one wrongly, and `LookupError` if there is none."""
-        # The point writer's checks of a dimension's value. Its module imports this one.
-        from combupy.timeseries.points import _text, entity_value
-
         names = [dimension.name for dimension in ticker.dimensions]
         found = []
         if missing := [name for name in names if name not in values]:
@@ -417,7 +416,7 @@ class TickerStore:
                         sa.select(sa.cast(entity.c.id, sa.Text)).where(named).scalar_subquery()
                     )
                 else:
-                    elements.append(sa.literal(_text(value)[0], sa.Text))
+                    elements.append(sa.literal(text_value(value), sa.Text))
             except ValueError as error:
                 found.append(f"{dimension.name}: {error}")
         if found:
@@ -457,9 +456,6 @@ class TickerStore:
         """The defaults of the `added` dimensions, by name, as `series.dimension_values` holds
         them, and what is wrong with them. A default is checked like any value of its dimension,
         and a ticker with series needs one for each added dimension."""
-        # The point writer's checks of a dimension's value. Its module imports this one.
-        from combupy.timeseries.points import _text, entity_problems, entity_value
-
         values: dict[str, str] = {}
         found: list[str] = []
         for dimension in added:
@@ -479,7 +475,7 @@ class TickerStore:
                 if isinstance(dimension, EntityDimension):
                     entity_id, key = entity_value(defaults[name])
                 else:
-                    (values[name],) = _text(defaults[name])
+                    values[name] = text_value(defaults[name])
                     continue
             except ValueError as error:
                 found.append(f"{name}: {error}")
@@ -488,9 +484,7 @@ class TickerStore:
                 sa.literal(entity_id, sa.BigInteger).label("id"),
                 sa.literal(key, sa.Text).label("key"),
             )
-            wrong = entity_problems(
-                self.connection, self.registry, dimension, cast("sa.Select[Any]", given)
-            )
+            wrong = self.entity_problems(dimension, cast("sa.Select[Any]", given))
             if wrong:
                 found.extend(wrong)
                 continue
@@ -540,6 +534,45 @@ class TickerStore:
                         ).where(series.c.ticker_id == ticker_id),
                     )
                 )
+
+    def entity_problems(self, dimension: EntityDimension, given: sa.Select[Any]) -> list[str]:
+        """Why the entities that `given` names can't be values of `dimension`: entities that
+        don't exist, or that are of a type the dimension doesn't hold.
+
+        `given` returns two columns, `id` and `key`, of which one names an entity in each row, as
+        `entity_value` gives them.
+        """
+        tables = self.registry.tables
+        entity, entity_type = tables.entity, tables.entity_type
+        named = given.subquery("given")
+        rows = self.connection.execute(
+            sa.select(named.c.id, named.c.key, entity.c.key.label("found"), entity_type.c.code)
+            .select_from(
+                named.outerjoin(
+                    entity, sa.or_(entity.c.id == named.c.id, entity.c.key == named.c.key)
+                ).outerjoin(entity_type, entity_type.c.id == entity.c.type_id)
+            )
+            .where(
+                sa.or_(
+                    entity.c.id.is_(None),
+                    entity_type.c.code.not_in(
+                        self.registry.catalog.subtypes(dimension.entity_type_code)
+                    ),
+                )
+            )
+            .order_by(named.c.id, sa.collate(named.c.key, "C"))
+        )
+        found = []
+        for row in rows:
+            if row.found is None:
+                entity_named = f"with the id {row.id}" if row.key is None else row.key
+                found.append(f"{dimension.name}: there is no entity {entity_named}")
+            else:
+                found.append(
+                    f"{dimension.name}: {row.found} is a {row.code}, not a"
+                    f" {dimension.entity_type_code}"
+                )
+        return found
 
     def counts(self, ticker: str) -> TickerCounts:
         """How many series the ticker `ticker` has, and how many points they hold: what
@@ -664,7 +697,7 @@ def _entity_named(
     entity: sa.Table, entity_id: int | None, key: str | None
 ) -> sa.ColumnElement[bool]:
     """Whether a row of `entity` is the entity with the id `entity_id`, or else the key `key`, as
-    `points.entity_value` gives them."""
+    `entity_value` gives them."""
     return entity.c.id == entity_id if entity_id is not None else entity.c.key == key
 
 

@@ -153,7 +153,7 @@ def read_folder(folder: str | os.PathLike[str]) -> FolderReading:
             except LookupError as error:
                 problems.append(Problem(file, None, None, str(error.args[0])))
                 continue
-            rows, header_problems = _table(file, layout.columns, layout.required, time_zone)
+            rows, header_problems = read_table(file, layout.columns, layout.required, time_zone)
             problems += header_problems
             for row in rows:
                 fact = None if row.problems else layout.read(row)
@@ -248,7 +248,7 @@ _REQUIRED_FIELDS = ("key", "kind")
 def _fields(path: Path, problems: list[Problem]) -> dict[str, str]:
     """The fields that `_dataset.tsv` (at `path`) states, each with a value it may have. Adds
     every problem with them to `problems`."""
-    rows, header_problems = _table(path, _DATASET_COLUMNS, _DATASET_COLUMNS, "")
+    rows, header_problems = read_table(path, _DATASET_COLUMNS, _DATASET_COLUMNS, "")
     problems += header_problems
     if header_problems:
         return {}
@@ -313,7 +313,7 @@ def _unknown(path: Path, holds: str) -> Problem:
     return Problem(path, None, None, f"unknown {'folder' if path.is_dir() else 'file'}; {holds}")
 
 
-class _Row:
+class Row:
     """A line of a file, its cells by column, and the problems met reading them."""
 
     def __init__(self, file: Path, line: int, cells: Mapping[str, str], time_zone: str) -> None:
@@ -324,6 +324,7 @@ class _Row:
         self.problems: list[Problem] = []
 
     def problem(self, column: str | None, message: str) -> None:
+        """Note a problem of the row, in `column` (None for the whole line)."""
         self.problems.append(Problem(self.file, self.line, column, message))
 
     def text(self, column: str) -> str:
@@ -387,7 +388,7 @@ class _Layout:
     """Its columns, in the order a file writes them."""
     required: tuple[str, ...]
     """The columns its header must have: the others may be left out, as null."""
-    read: Callable[[_Row], Fact]
+    read: Callable[[Row], Fact]
     """Reads a row into the fact it states."""
 
 
@@ -401,7 +402,7 @@ def _claims(catalog: Catalog, entity_type: str) -> _Layout:
             " entity in the file of its own type"
         )
 
-    def read(row: _Row) -> Fact:
+    def read(row: Row) -> Fact:
         key, name = row.text("key"), row.text("name")
         return Claim(key, entity_type, name, *row.period("exists_from", "exists_to"))
 
@@ -420,7 +421,7 @@ def _attributes(catalog: Catalog, entity_type: str) -> _Layout:
         where = f"; its attributes are in {listed(files)}" if files else ""
         raise LookupError(f"the entity type {entity_type} declares no attributes of its own{where}")
 
-    def read(row: _Row) -> Fact:
+    def read(row: Row) -> Fact:
         key = row.text("key")
         period = row.period(*_PERIOD)
         return AttributeVersion(key, entity_type, row.values(declared, catalog), *period)
@@ -433,7 +434,7 @@ def _edges(catalog: Catalog, hierarchy: str) -> _Layout:
     if hierarchy not in catalog.hierarchies:
         raise LookupError(f"there is no hierarchy {hierarchy}")
 
-    def read(row: _Row) -> Fact:
+    def read(row: Row) -> Fact:
         child, parent = row.text("child"), row.optional("parent")
         return Edge(hierarchy, child, parent, *row.period(*_PERIOD))
 
@@ -446,7 +447,7 @@ def _relations(catalog: Catalog, code: str) -> _Layout:
     if relation is None:
         raise LookupError(f"there is no relation {code}")
 
-    def read(row: _Row) -> Fact:
+    def read(row: Row) -> Fact:
         entities = {name: row.text(name) for name in relation.entities}
         period = row.period(*_PERIOD)
         return RelationVersion(code, entities, row.values(relation.columns, catalog), *period)
@@ -457,7 +458,7 @@ def _relations(catalog: Catalog, code: str) -> _Layout:
 
 
 def _aliases(catalog: Catalog, scheme: str) -> _Layout:
-    def read(row: _Row) -> Fact:
+    def read(row: Row) -> Fact:
         key, code = row.text("key"), row.text("code")
         return Alias(key, scheme, code, *row.period(*_PERIOD))
 
@@ -501,9 +502,9 @@ _DATASET_FOLDER = (
 )
 
 
-def _table(
+def read_table(
     path: Path, columns: Sequence[str], required: Sequence[str], time_zone: str
-) -> tuple[list[_Row], list[Problem]]:
+) -> tuple[list[Row], list[Problem]]:
     """The rows of the file `path`, each with its cells by column, and the problems of its
     header, which must name only `columns` and every one of `required`. A file whose header has
     a problem gives no rows. A line with more cells than the header is a problem of its row."""
@@ -518,7 +519,7 @@ def _table(
         return [], problems
     rows = []
     for number, cells in body:
-        row = _Row(path, number, dict(zip(header, cells or (), strict=False)), time_zone)
+        row = Row(path, number, dict(zip(header, cells or (), strict=False)), time_zone)
         if cells is None:
             row.problem(None, _NOT_UTF8)
         elif len(cells) > len(header):

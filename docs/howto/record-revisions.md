@@ -76,8 +76,18 @@ it is:
 >>> write_points(
 ...     "POWERGEN_CEN",
 ...     [
-...         {"power_plant": "cl.plant.chillan_solar", "ref_ts": hours[1], "issue_ts": "2026-01-20T09:00", "value": 4.75},
-...         {"power_plant": "cl.plant.chillan_solar", "ref_ts": hours[2], "issue_ts": "2026-01-20T09:00", "value": 5.5},
+...         {
+...             "power_plant": "cl.plant.chillan_solar",
+...             "ref_ts": hours[1],
+...             "issue_ts": "2026-01-20T09:00",
+...             "value": 4.75,
+...         },
+...         {
+...             "power_plant": "cl.plant.chillan_solar",
+...             "ref_ts": hours[2],
+...             "issue_ts": "2026-01-20T09:00",
+...             "value": 5.5,
+...         },
 ...     ],
 ... )
 ```
@@ -159,7 +169,14 @@ same `issue_ts`, and its value is replaced. If the 20 January revision gave 5.4 
 ```pycon
 >>> write_points(
 ...     "POWERGEN_CEN",
-...     [{"power_plant": "cl.plant.chillan_solar", "ref_ts": hours[2], "issue_ts": "2026-01-20T09:00", "value": 5.4}],
+...     [
+...         {
+...             "power_plant": "cl.plant.chillan_solar",
+...             "ref_ts": hours[2],
+...             "issue_ts": "2026-01-20T09:00",
+...             "value": 5.4,
+...         }
+...     ],
 ... )
 >>> for row in solar.issued_at("2026-01-20T09:00").rows():
 ...     print(row["ref_ts"], row["value"])

@@ -100,9 +100,17 @@ and an `issue_ts`. Writing a run again replaces its values, and leaves the other
 A point without its `issue_ts` is refused:
 
 ```pycon
->>> write_points("POWERGEN_FC", [
-...     {"power_plant": "cl.plant.chillan_solar", "scenario": "p50", "ref_ts": "2026-01-16T10:00", "value": 3.1},
-... ])
+>>> write_points(
+...     "POWERGEN_FC",
+...     [
+...         {
+...             "power_plant": "cl.plant.chillan_solar",
+...             "scenario": "p50",
+...             "ref_ts": "2026-01-16T10:00",
+...             "value": 3.1,
+...         },
+...     ],
+... )
 Traceback (most recent call last):
 ...
 combupy.timeseries.points.PointError: the points of POWERGEN_FC are refused:

@@ -164,9 +164,7 @@ A filter keeps the series of the values it gives:
 ```pycon
 >>> from combupy.timeseries import query
 >>> solar = (
-...     query("POWERGEN")
-...     .range("2026-01-15", "2026-01-16")
-...     .filter(power_plant="cl.plant.chillan_solar")
+...     query("POWERGEN").range("2026-01-15", "2026-01-16").filter(power_plant="cl.plant.chillan_solar")
 ... )
 >>> for row in solar.rows():
 ...     print(row["power_plant"], row["ref_ts"], row["value"])
@@ -216,10 +214,7 @@ into buckets of `ref_ts`, here local days: each plant's daily total.
 
 ```pycon
 >>> daily = (
-...     query("POWERGEN")
-...     .range("2026-01-15", "2026-01-16")
-...     .keep("power_plant")
-...     .resample("1 day", "sum")
+...     query("POWERGEN").range("2026-01-15", "2026-01-16").keep("power_plant").resample("1 day", "sum")
 ... )
 >>> for row in daily.rows():
 ...     print(row["power_plant"], row["ref_ts"], row["value"])

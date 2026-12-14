@@ -20,7 +20,8 @@ gave the next day's hours, and one that evening revised Antuco's gas.
 
 `cl.plant.antuco_thermal` is in the commune of Antuco, in the region of Biobío, and
 `cl.plant.chillan_thermal` in the commune of Chillán, which has been in the region of Ñuble since it
-split from Biobío on 6 September 2018, as in the {doc}`tutorial </tutorial/index>`.
+split from Biobío on 6 September 2018, as in the {doc}`tutorial </tutorial/index>`, whose
+`TIME_ZONE`, `America/Santiago`, the examples share.
 
 ## A query
 
@@ -50,10 +51,20 @@ gas.rows()
 
 ```python
 [
-    {"power_plant": "cl.plant.antuco_thermal", "fuel": "gas", "scenario": "avg",
-     "ref_ts": datetime(2026, 1, 2, 0, 0, tzinfo=ZoneInfo("America/Santiago")), "value": 90.0},
-    {"power_plant": "cl.plant.antuco_thermal", "fuel": "gas", "scenario": "avg",
-     "ref_ts": datetime(2026, 1, 2, 1, 0, tzinfo=ZoneInfo("America/Santiago")), "value": 95.0},
+    {
+        "power_plant": "cl.plant.antuco_thermal",
+        "fuel": "gas",
+        "scenario": "avg",
+        "ref_ts": datetime(2026, 1, 2, 0, 0, tzinfo=ZoneInfo("America/Santiago")),
+        "value": 90.0,
+    },
+    {
+        "power_plant": "cl.plant.antuco_thermal",
+        "fuel": "gas",
+        "scenario": "avg",
+        "ref_ts": datetime(2026, 1, 2, 1, 0, tzinfo=ZoneInfo("America/Santiago")),
+        "value": 95.0,
+    },
 ]
 ```
 
@@ -116,9 +127,12 @@ them. The dimension stays as a column.
 Keep reads every value of the dimension, each as its own rows:
 
 ```python
-query("GENFUEL_FC").range("2026-01-02", "2026-01-03").filter(
-    power_plant="cl.plant.antuco_thermal", scenario="avg"
-).keep("fuel")
+by_fuel = (
+    query("GENFUEL_FC")
+    .range("2026-01-02", "2026-01-03")
+    .filter(power_plant="cl.plant.antuco_thermal", scenario="avg")
+    .keep("fuel")
+)
 ```
 
 | power_plant | fuel | scenario | ref_ts | value |
@@ -136,9 +150,13 @@ Reduce aggregates away the dimension: the points that differ only by their value
 with `sum`, `mean`, `min`, `max` or `count`. The total of both plants' liquid fuels, by fuel:
 
 ```python
-query("GENFUEL_FC").range("2026-01-02", "2026-01-03").reduce("sum", "power_plant").keep(
-    "fuel", exclude="gas"
-).filter(scenario="avg")
+liquid_fuels = (
+    query("GENFUEL_FC")
+    .range("2026-01-02", "2026-01-03")
+    .reduce("sum", "power_plant")
+    .keep("fuel", exclude="gas")
+    .filter(scenario="avg")
+)
 ```
 
 | fuel | scenario | ref_ts | value |
@@ -164,9 +182,12 @@ Pivot turns each value of the dimension into a column of the result, which is th
 format:
 
 ```python
-query("GENFUEL_FC").range("2026-01-02", "2026-01-03").filter(
-    power_plant="cl.plant.antuco_thermal", fuel="gas"
-).pivot("scenario")
+by_scenario = (
+    query("GENFUEL_FC")
+    .range("2026-01-02", "2026-01-03")
+    .filter(power_plant="cl.plant.antuco_thermal", fuel="gas")
+    .pivot("scenario")
+)
 ```
 
 | power_plant | fuel | ref_ts | avg | high |
@@ -226,9 +247,13 @@ such as every plant in a region. In JSON, `under` sits beside the operation:
 In Python, `.under(name, entity, hierarchy, *, as_of=None)` adds it to the dimension's operation:
 
 ```python
-query("GENFUEL_FC").range("2026-01-02", "2026-01-03").reduce("sum", "power_plant").under(
-    "power_plant", "cl.region.biobio", "geo_admin", as_of="2018-01-01"
-).filter(fuel="gas", scenario="avg")
+biobio_2018 = (
+    query("GENFUEL_FC")
+    .range("2026-01-02", "2026-01-03")
+    .reduce("sum", "power_plant")
+    .under("power_plant", "cl.region.biobio", "geo_admin", as_of="2018-01-01")
+    .filter(fuel="gas", scenario="avg")
+)
 ```
 
 - The entities are those strictly below `entity`, at any depth: `entity` itself is not one of them.
@@ -299,9 +324,13 @@ Resampling comes after the operations, and before pivoting, so one query reduces
 pivots:
 
 ```python
-query("GENFUEL_FC").range("2026-01-02", "2026-01-03").reduce(
-    "sum", "power_plant", "fuel"
-).pivot("scenario").resample("1 day", "sum")
+daily = (
+    query("GENFUEL_FC")
+    .range("2026-01-02", "2026-01-03")
+    .reduce("sum", "power_plant", "fuel")
+    .pivot("scenario")
+    .resample("1 day", "sum")
+)
 ```
 
 | ref_ts | avg | high |

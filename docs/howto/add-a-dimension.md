@@ -71,9 +71,7 @@ change is refused, rather than silently summing or splitting the sources:
 ```pycon
 >>> from combupy.timeseries import query
 >>> solar = (
-...     query("POWERGEN")
-...     .range("2026-01-15", "2026-01-16")
-...     .filter(power_plant="cl.plant.chillan_solar")
+...     query("POWERGEN").range("2026-01-15", "2026-01-16").filter(power_plant="cl.plant.chillan_solar")
 ... )
 >>> solar.rows()
 Traceback (most recent call last):

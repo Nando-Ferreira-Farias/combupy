@@ -19,7 +19,7 @@ import combupy.skills
 from combupy.cli import main
 from tests.support import Project
 
-SKILLS = ["combupy-data", "combupy-modeling"]
+SKILLS = ["combupy-data", "combupy-modeling", "combupy-query", "combupy-timeseries"]
 GLOSSARY = Path(__file__).resolve().parents[1] / "GLOSSARY.md"
 
 
@@ -38,6 +38,8 @@ def test_skills_install_puts_the_skills_in_the_project(
     assert capsys.readouterr().out == (
         "Installed the combupy-data skill in .claude/skills/combupy-data.\n"
         "Installed the combupy-modeling skill in .claude/skills/combupy-modeling.\n"
+        "Installed the combupy-query skill in .claude/skills/combupy-query.\n"
+        "Installed the combupy-timeseries skill in .claude/skills/combupy-timeseries.\n"
     )
 
 
@@ -75,6 +77,8 @@ def test_skills_install_leaves_a_skill_you_edited_as_it_is(
     output = capsys.readouterr()
     assert output.out == (
         "The combupy-modeling skill in .claude/skills/combupy-modeling is up to date.\n"
+        "The combupy-query skill in .claude/skills/combupy-query is up to date.\n"
+        "The combupy-timeseries skill in .claude/skills/combupy-timeseries is up to date.\n"
     )
     assert output.err == (
         "combupy: error: .claude/skills/combupy-data has been edited, so it is left as it is:"
@@ -98,6 +102,8 @@ def test_skills_install_with_force_replaces_a_skill_you_edited(
     assert capsys.readouterr().out == (
         "Replaced the combupy-data skill in .claude/skills/combupy-data.\n"
         "The combupy-modeling skill in .claude/skills/combupy-modeling is up to date.\n"
+        "The combupy-query skill in .claude/skills/combupy-query is up to date.\n"
+        "The combupy-timeseries skill in .claude/skills/combupy-timeseries is up to date.\n"
     )
     installed = project.root / ".claude" / "skills" / "combupy-data"
     fresh = project.root / "fresh" / "combupy-data"
@@ -131,6 +137,8 @@ def test_skills_install_updates_the_skills_an_older_combupy_installed(
     assert capsys.readouterr().out == (
         "Updated the combupy-data skill in .claude/skills/combupy-data.\n"
         "The combupy-modeling skill in .claude/skills/combupy-modeling is up to date.\n"
+        "The combupy-query skill in .claude/skills/combupy-query is up to date.\n"
+        "The combupy-timeseries skill in .claude/skills/combupy-timeseries is up to date.\n"
     )
     installed = project.root / ".claude" / "skills" / "combupy-data"
     assert files_in(installed) == files_in(project.root / "fresh" / "combupy-data")

@@ -1,6 +1,6 @@
 [project]
 name = "combupy"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "A Django-style framework for a temporal, multi-source entity registry on PostgreSQL."
 readme = "README.md"
 license = "MIT"

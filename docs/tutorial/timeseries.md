@@ -50,6 +50,9 @@ COMMANDS: list[str] = []
 TIMESERIES = True
 TIMESERIES_SCHEMA = "timeseries"
 TIMESERIES_CHUNK_INTERVAL = "7 days"
+
+# The module of the project's routes, which its web application serves (combupy[api]).
+ROOT_URLCONF = "grid.urls"
 ```
 
 `migrate` now creates the `timescaledb` extension when the database lacks it, then applies

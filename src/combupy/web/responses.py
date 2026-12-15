@@ -1,0 +1,64 @@
+"""What routes answer: JSON bodies, and the Pydantic models that describe them.
+
+A route's answer is a `ResponseModel` (or a `Page` of them), which the route declares as its
+response model, so that the OpenAPI document describes what the route answers. `json_response`
+writes a model, or any value JSON can hold once converted, as a JSON body:
+
+- compact UTF-8 (`{"a":1}`), as Starlette writes JSON;
+- instants as ISO 8601 timestamps with the offset of a time zone, dates as ISO dates;
+- decimals as strings, so that they keep every digit;
+- a `combupy.periods.Period` as `{"from": ..., "to": ...}`, null for an open end.
+
+Those are the conversions of `combupy show --json` (`combupy.cli.output.json_value`), so that
+the API and the command line write values alike.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+
+from pydantic import BaseModel, ConfigDict
+from starlette.responses import Response
+
+from combupy.cli.output import json_value
+
+JSON_MEDIA_TYPE = "application/json"
+
+
+class ResponseModel(BaseModel):
+    """The base of the models routes answer. Each field's docstring is its description in the
+    OpenAPI document, and a model can be read from the attributes of an object of the Python
+    API (`Model.model_validate(obj)`)."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True, frozen=True)
+
+
+class Page[T](ResponseModel):
+    """One page of a list: its results, and where the next page is."""
+
+    results: list[T]
+    """The results on this page."""
+    next: str | None
+    """The URL of the next page, or null on the last page."""
+
+
+def json_body(content: object, time_zone: str) -> bytes:
+    """`content` (a model, or a value JSON can hold once converted) as a JSON body, its instants
+    in `time_zone`."""
+    if isinstance(content, BaseModel):
+        content = content.model_dump(mode="python", by_alias=True)
+    value = json_value(content, time_zone)
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+
+
+def json_response(
+    content: object,
+    *,
+    time_zone: str,
+    status_code: int = 200,
+    media_type: str = JSON_MEDIA_TYPE,
+    headers: Mapping[str, str] | None = None,
+) -> Response:
+    """A response with `content` as its JSON body, its instants in `time_zone`."""
+    return Response(json_body(content, time_zone), status_code, headers, media_type)

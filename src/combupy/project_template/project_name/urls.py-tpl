@@ -1,0 +1,12 @@
+"""The routes of the {{ project_name }} combupy project: what its web application serves.
+
+combupy's built-in routes, which read the registry, are under `/api/`. The settings' ROOT_URLCONF
+names this module.
+"""
+
+from combupy.web.api import api_routes
+from combupy.web.routing import include
+
+urlpatterns = [
+    include("/api", api_routes()),
+]

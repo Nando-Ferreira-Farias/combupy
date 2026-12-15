@@ -1,0 +1,39 @@
+"""The WSGI application gives the same answers as the ASGI application: an operator's choice of
+server never changes what a caller gets.
+
+To check a new route's parity, add a request to `REQUESTS`.
+"""
+
+from __future__ import annotations
+
+import httpx2
+import pytest
+from starlette.testclient import TestClient
+
+REQUESTS = [
+    ("GET", "/api/entity-types"),
+    ("GET", "/api/hierarchies"),
+    ("GET", "/api/datasets"),
+    ("GET", "/api/plants"),
+    ("POST", "/api/datasets"),
+    ("GET", "/openapi.json"),
+]
+"""Requests to send to both applications, as (method, path). No HEAD request: a WSGI server, not
+the application, leaves out the body of a HEAD answer, and the test client's transport doesn't."""
+
+HEADERS_THAT_MATTER = ("content-type", "content-length", "allow")
+
+
+@pytest.mark.usefixtures("project_data")
+@pytest.mark.parametrize(("method", "path"), REQUESTS)
+def test_the_wsgi_application_answers_as_the_asgi_application(
+    client: TestClient, wsgi_client: httpx2.Client, method: str, path: str
+) -> None:
+    asgi = client.request(method, path)
+
+    wsgi = wsgi_client.request(method, path)
+
+    assert wsgi.status_code == asgi.status_code
+    for header in HEADERS_THAT_MATTER:
+        assert wsgi.headers.get(header) == asgi.headers.get(header), header
+    assert wsgi.content == asgi.content

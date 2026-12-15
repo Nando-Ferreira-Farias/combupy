@@ -92,6 +92,31 @@ def test_module_names_must_be_a_list(project: Project) -> None:
     )
 
 
+def test_the_module_of_the_project_s_routes_is_unset_by_default(project: Project) -> None:
+    assert load_settings().ROOT_URLCONF is None
+
+
+def test_an_environment_variable_names_the_module_of_the_project_s_routes(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_ROOT_URLCONF", "grid.urls")
+
+    assert load_settings().ROOT_URLCONF == "grid.urls"
+
+
+@pytest.mark.parametrize("written", ["['grid.urls']", "''", "'grid urls'", "'grid..urls'"])
+def test_the_module_of_the_project_s_routes_must_be_a_module_name(
+    project: Project, written: str
+) -> None:
+    project.write("demo/__init__.py", "")
+    project.write("demo/settings.py", f"ROOT_URLCONF = {written}\n")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings("demo.settings")
+
+    assert str(raised.value) == f"ROOT_URLCONF (from demo.settings): {written} is not a module name"
+
+
 def test_folders_default_to_data_and_migrations_in_the_project_root(
     project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:

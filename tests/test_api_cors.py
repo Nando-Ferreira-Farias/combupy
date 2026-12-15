@@ -19,7 +19,7 @@ ELSEWHERE = "https://elsewhere.example.com"
 
 
 @pytest.fixture
-def allowed(demo: object, monkeypatch: pytest.MonkeyPatch) -> None:
+def allowed(demo: Project, monkeypatch: pytest.MonkeyPatch) -> None:
     """Allow the dashboard's origin, and a local one. Ask for it before `client`."""
     monkeypatch.setenv("COMBUPY_CORS_ALLOWED_ORIGINS", f"{DASHBOARD}, http://localhost:3000")
 

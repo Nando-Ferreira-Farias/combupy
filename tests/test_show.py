@@ -329,3 +329,23 @@ def test_the_read_model_behind_show_looks_at_the_innermost_as_of_instant() -> No
         ("cl.commune.chillan", False),
         (None, False),
     ]
+
+
+@pytest.mark.usefixtures("site_s")
+def test_the_read_model_behind_show_reads_an_entity_by_its_id_as_by_its_key() -> None:
+    by_key = entity_facts("cl.site.s", "2015-01-01")
+
+    by_id = entity_facts(Site.objects.get(key="cl.site.s").id, "2015-01-01")
+
+    assert by_id == by_key
+    assert [(stated.dataset.key, stated.seen) for stated in by_id.attributes] == [
+        ("test.other", True),
+        ("test.sample", False),
+        ("test.sample", False),
+    ]
+
+
+@pytest.mark.usefixtures("demo")
+def test_the_read_model_behind_show_names_an_id_that_names_no_entity() -> None:
+    with pytest.raises(LookupError, match=r"^there is no entity 999999$"):
+        entity_facts(999999)

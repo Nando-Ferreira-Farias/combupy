@@ -241,3 +241,48 @@ def test_attribute_values_are_written_as_an_entity_s_attributes_are(client: Test
     assert {
         name: value for name, value in seen["attributes"].items() if value is not None
     } == versions[1]["attributes"]
+
+
+def test_the_routes_are_in_the_openapi_document_with_their_parameters_and_response_models(
+    client: TestClient,
+) -> None:
+    document = client.get("/openapi.json").json()
+    schemas = document["components"]["schemas"]
+
+    for path, model, item in [
+        ("/api/entities/{id}/claims", "Claims", "Claim"),
+        ("/api/entities/{id}/attribute-versions", "AttributeVersions", "AttributeVersion"),
+    ]:
+        assert set(document["paths"][path]) == {"get"}
+        operation = document["paths"][path]["get"]
+        assert operation["description"]
+        assert [(p["name"], p["in"], p["required"]) for p in operation["parameters"]] == [
+            ("id", "path", True),
+            ("tz", "query", False),
+            ("as_of", "query", False),
+        ]
+        assert operation["responses"]["200"]["content"] == {
+            "application/json": {"schema": {"$ref": f"#/components/schemas/{model}"}}
+        }
+        assert set(schemas[model]["properties"]) == {"results", "next"}
+        assert schemas[model]["properties"]["results"]["items"] == {
+            "$ref": f"#/components/schemas/{item}"
+        }
+    assert set(schemas["Claim"]["properties"]) == {
+        "dataset",
+        "priority",
+        "seen",
+        "key",
+        "type",
+        "name",
+        "valid",
+    }
+    assert set(schemas["AttributeVersion"]["properties"]) == {
+        "dataset",
+        "priority",
+        "seen",
+        "key",
+        "type",
+        "attributes",
+        "valid",
+    }

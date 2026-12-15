@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from starlette.routing import BaseRoute
 
-from combupy.web.api import catalog, entities
+from combupy.web.api import catalog, entities, entity_facts
 from combupy.web.routing import route
 
 
@@ -40,5 +40,11 @@ def api_routes() -> list[BaseRoute]:
             entities.get_entity,
             parameters=entities.EntityParameters,
             response_model=entities.Entity,
+        ),
+        route(
+            "/entities/{id}/claims",
+            entity_facts.list_claims,
+            parameters=entities.EntityParameters,
+            response_model=entity_facts.Claims,
         ),
     ]

@@ -2,6 +2,11 @@
 
 combupy's built-in routes, which read the registry, are under `/api/`. The settings' ROOT_URLCONF
 names this module.
+
+The project's own routes go after them, each declared with `route` (see `combupy.web.routing`):
+its path, its view, and the Pydantic models of the JSON body it reads and of what it answers,
+which the OpenAPI document at `/openapi.json` describes. A view, sync or async, takes the request
+and reads through combupy's Python API: the registry's reads, and `combupy.timeseries`.
 """
 
 from combupy.web.api import api_routes
@@ -9,4 +14,6 @@ from combupy.web.routing import include
 
 urlpatterns = [
     include("/api", api_routes()),
+    # The project's own routes go here, declared with combupy.web.routing.route, such as
+    # route("/status", status, response_model=Status).
 ]

@@ -137,16 +137,121 @@ def test_the_page_limits_are_whole_numbers_from_the_environment_or_the_settings_
     assert settings.API_MAX_PAGE_LIMIT == 5000
 
 
+def test_debug_is_off_by_default(project: Project) -> None:
+    assert load_settings().DEBUG is False
+
+
+def test_an_environment_variable_turns_debug_on(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_DEBUG", "on")
+
+    assert load_settings().DEBUG is True
+
+
+def test_no_origin_may_call_the_web_application_from_a_browser_by_default(
+    project: Project,
+) -> None:
+    assert load_settings().CORS_ALLOWED_ORIGINS == ()
+
+
+def test_an_environment_variable_separates_the_allowed_origins_with_commas(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "COMBUPY_CORS_ALLOWED_ORIGINS", "https://dashboard.example.com, http://localhost:3000"
+    )
+
+    assert load_settings().CORS_ALLOWED_ORIGINS == (
+        "https://dashboard.example.com",
+        "http://localhost:3000",
+    )
+
+
+def test_tool_combupy_lists_the_allowed_origins(project: Project) -> None:
+    project.write(
+        "pyproject.toml",
+        """
+        [tool.combupy]
+        cors_allowed_origins = ["https://dashboard.example.com", "http://[::1]:8080"]
+        """,
+    )
+
+    assert load_settings().CORS_ALLOWED_ORIGINS == (
+        "https://dashboard.example.com",
+        "http://[::1]:8080",
+    )
+
+
+def test_the_database_s_connection_pool_defaults_to_5_connections_10_more_and_30_seconds(
+    project: Project,
+) -> None:
+    settings = load_settings()
+
+    assert settings.DATABASE_POOL_SIZE == 5
+    assert settings.DATABASE_POOL_MAX_OVERFLOW == 10
+    assert settings.DATABASE_POOL_TIMEOUT == 30
+
+
+def test_environment_variables_size_the_database_s_connection_pool(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_DATABASE_POOL_SIZE", "20")
+    monkeypatch.setenv("COMBUPY_DATABASE_POOL_MAX_OVERFLOW", "0")
+    monkeypatch.setenv("COMBUPY_DATABASE_POOL_TIMEOUT", "5")
+
+    settings = load_settings()
+
+    assert settings.DATABASE_POOL_SIZE == 20
+    assert settings.DATABASE_POOL_MAX_OVERFLOW == 0
+    assert settings.DATABASE_POOL_TIMEOUT == 5
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "*",
+        "dashboard.example.com",
+        "https://dashboard.example.com/",
+        "https://dashboard.example.com/charts",
+        "https://dashboard.example.com?a",
+        "https://Dashboard.example.com",
+        "http://localhost:port",
+        "https://me@dashboard.example.com",
+    ],
+)
+def test_an_allowed_origin_is_a_scheme_a_host_and_an_optional_port_in_lower_case(
+    project: Project, monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    monkeypatch.setenv("COMBUPY_CORS_ALLOWED_ORIGINS", f"http://localhost:3000,{origin}")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == (
+        f"CORS_ALLOWED_ORIGINS (from COMBUPY_CORS_ALLOWED_ORIGINS): {origin!r} is not an origin"
+    )
+
+
 @pytest.mark.parametrize(
     ("variable", "written", "problem"),
     [
-        ("API_PAGE_LIMIT", "many", "'many' is not a whole number greater than zero"),
-        ("API_PAGE_LIMIT", "0", "0 is not a whole number greater than zero"),
-        ("API_MAX_PAGE_LIMIT", "-5", "-5 is not a whole number greater than zero"),
-        ("API_MAX_PAGE_LIMIT", "2.5", "'2.5' is not a whole number greater than zero"),
+        ("DEBUG", "maybe", "'maybe' is not true or false"),
+        ("CORS_ALLOWED_ORIGINS", "*", "'*' is not an origin"),
+        ("DATABASE_POOL_SIZE", "many", "'many' is not a whole number above zero"),
+        ("DATABASE_POOL_SIZE", "0", "0 is not a whole number above zero"),
+        ("DATABASE_POOL_SIZE", "2.5", "'2.5' is not a whole number above zero"),
+        ("DATABASE_POOL_MAX_OVERFLOW", "-1", "-1 is not a whole number, zero or more"),
+        ("DATABASE_POOL_MAX_OVERFLOW", "none", "'none' is not a whole number, zero or more"),
+        ("DATABASE_POOL_TIMEOUT", "0", "0 is not a whole number above zero"),
+        ("DATABASE_POOL_TIMEOUT", "30s", "'30s' is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "many", "'many' is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "0", "0 is not a whole number above zero"),
+        ("API_MAX_PAGE_LIMIT", "-5", "-5 is not a whole number above zero"),
+        ("API_MAX_PAGE_LIMIT", "2.5", "'2.5' is not a whole number above zero"),
     ],
 )
-def test_an_unreadable_page_limit_is_an_error(
+def test_an_unreadable_web_application_setting_is_an_error(
     project: Project, monkeypatch: pytest.MonkeyPatch, variable: str, written: str, problem: str
 ) -> None:
     monkeypatch.setenv(f"COMBUPY_{variable}", written)
@@ -157,17 +262,35 @@ def test_an_unreadable_page_limit_is_an_error(
     assert str(raised.value) == f"{variable} (from COMBUPY_{variable}): {problem}"
 
 
-@pytest.mark.parametrize("written", ["True", "100.0", "'100'"])
-def test_a_page_limit_in_the_settings_module_is_an_int(project: Project, written: str) -> None:
+@pytest.mark.parametrize(
+    ("name", "written", "problem"),
+    [
+        ("DEBUG", "'yes'", "'yes' is not true or false"),
+        (
+            "CORS_ALLOWED_ORIGINS",
+            "'https://dashboard.example.com'",
+            "'https://dashboard.example.com' is not a list of origins",
+        ),
+        ("CORS_ALLOWED_ORIGINS", "[None]", "[None] is not a list of origins"),
+        ("DATABASE_POOL_SIZE", "True", "True is not a whole number above zero"),
+        ("DATABASE_POOL_SIZE", "'5'", "'5' is not a whole number above zero"),
+        ("DATABASE_POOL_MAX_OVERFLOW", "2.0", "2.0 is not a whole number, zero or more"),
+        ("DATABASE_POOL_TIMEOUT", "-30", "-30 is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "True", "True is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "100.0", "100.0 is not a whole number above zero"),
+        ("API_MAX_PAGE_LIMIT", "'1000'", "'1000' is not a whole number above zero"),
+    ],
+)
+def test_a_malformed_web_application_setting_in_the_settings_module_is_an_error(
+    project: Project, name: str, written: str, problem: str
+) -> None:
     project.write("demo/__init__.py", "")
-    project.write("demo/settings.py", f"API_PAGE_LIMIT = {written}\n")
+    project.write("demo/settings.py", f"{name} = {written}\n")
 
     with pytest.raises(SettingsError) as raised:
         load_settings("demo.settings")
 
-    assert str(raised.value) == (
-        f"API_PAGE_LIMIT (from demo.settings): {written} is not a whole number greater than zero"
-    )
+    assert str(raised.value) == f"{name} (from demo.settings): {problem}"
 
 
 def test_the_default_page_limit_can_t_exceed_the_maximum(

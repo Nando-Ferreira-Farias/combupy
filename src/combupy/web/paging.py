@@ -28,7 +28,7 @@ from typing import Annotated, Any
 from pydantic import BeforeValidator, Field, WithJsonSchema
 from starlette.requests import Request
 
-from combupy.conf import whole_number
+from combupy.conf import digits
 from combupy.registry import current
 from combupy.web.parameters import Parameters, problem, read_with
 
@@ -54,7 +54,7 @@ def read_cursor(cursor: str) -> int:
 def _limit(value: Any) -> Any:
     maximum = current().settings.API_MAX_PAGE_LIMIT
     if isinstance(value, str):
-        value = whole_number(value)
+        value = digits(value)
     if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= maximum:
         raise problem(f"{value!r} is not a whole number from 1 to {maximum}")
     return value

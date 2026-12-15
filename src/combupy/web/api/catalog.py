@@ -5,10 +5,12 @@ These lists fit one page: their `next` is always null.
 
 from __future__ import annotations
 
+from typing import Annotated, Literal
+
+from pydantic import Field
 from starlette.requests import Request
 
 from combupy.datasets import datasets
-from combupy.facts import DatasetKind
 from combupy.registry import current
 from combupy.web.responses import Page, ResponseModel
 
@@ -78,6 +80,17 @@ def list_hierarchies(request: Request) -> Hierarchies:
     )
 
 
+type DatasetKind = Annotated[
+    Literal["curated", "source", "derived"],
+    Field(
+        description="What a dataset is: `curated` (a curated folder), `source` (a loader) or"
+        " `derived` (a derivation)."
+    ),
+]
+"""`combupy.facts.DatasetKind`, with its description for the OpenAPI document, which a type alias
+has only from a `Field`."""
+
+
 class Dataset(ResponseModel):
     """A dataset: a source of facts, such as a curated folder, a loader or a derivation. It keeps
     its own versions of every fact it states."""
@@ -85,8 +98,7 @@ class Dataset(ResponseModel):
     key: str
     """The dataset's key, such as `cl.curated`."""
     kind: DatasetKind
-    """What the dataset is: `curated` (a curated folder), `source` (a loader) or `derived` (a
-    derivation)."""
+    """What the dataset is."""
     priority: int
     """The dataset's priority: when datasets disagree, readers see the dataset with the lowest
     priority number, and ties go to the dataset key that sorts first."""

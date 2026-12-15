@@ -1,13 +1,28 @@
-"""The OpenAPI document: an API caller, or a client generator, reads at `/openapi.json` an
-OpenAPI 3.1 document of every route the project serves, with the model of what each answers.
+"""The OpenAPI document: an API caller, a client generator or a coding agent reads at
+`/openapi.json` an OpenAPI 3.1 document of every route the project serves, with the models of
+what each reads and answers, and a description of each route, parameter and schema.
+
+The document's check (`test_the_openapi_document_is_valid_openapi_3_1` and the two tests after
+it) runs on the built-in routes, with time series off and on, and on a project's own routes. A
+ticket that adds a route keeps it passing: describe the route in its view's docstring, each
+parameter in its declaration, and each model and field in a docstring.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
 from importlib.metadata import version
 from typing import Any
 
+import pytest
+from openapi_spec_validator import OpenAPIV31SpecValidator, validate
+from starlette.applications import Starlette
+from starlette.routing import BaseRoute, Mount, Route
 from starlette.testclient import TestClient
+
+OPENAPI_PATH = "/openapi.json"
+HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+"""The keys of an OpenAPI path item that are operations."""
 
 
 def resolve(document: dict[str, Any], reference: dict[str, str]) -> dict[str, Any]:
@@ -17,6 +32,114 @@ def resolve(document: dict[str, Any], reference: dict[str, str]) -> dict[str, An
         target = target[part]
     assert isinstance(target, dict)
     return target
+
+
+@pytest.fixture(
+    params=["built-in routes", "built-in routes with time series on", "a project's own routes"]
+)
+def application(request: pytest.FixtureRequest) -> TestClient:
+    """A client of an application whose OpenAPI document the check reads."""
+    if request.param == "built-in routes with time series on":
+        request.getfixturevalue("timeseries")  # Before the application is built.
+    name = "project_routes" if request.param == "a project's own routes" else "client"
+    client: TestClient = request.getfixturevalue(name)
+    return client
+
+
+def test_the_openapi_document_is_valid_openapi_3_1(application: TestClient) -> None:
+    document = application.get(OPENAPI_PATH).json()
+
+    validate(document, cls=OpenAPIV31SpecValidator)
+    # The validator misses some references to nothing, such as one in a request body.
+    assert list(unresolved_references(document, document)) == []
+
+
+def test_the_openapi_document_lists_every_mounted_route(application: TestClient) -> None:
+    document = application.get(OPENAPI_PATH).json()
+
+    listed = {
+        (method.upper(), path)
+        for path, item in document["paths"].items()
+        for method in item.keys() & HTTP_METHODS
+    }
+    assert isinstance(application.app, Starlette)
+    assert listed == mounted(application.app.routes) - {("GET", OPENAPI_PATH)}
+
+
+def test_every_route_parameter_and_schema_in_the_openapi_document_has_a_description(
+    application: TestClient,
+) -> None:
+    document = application.get(OPENAPI_PATH).json()
+
+    assert list(undescribed(document)) == []
+
+
+def mounted(routes: Sequence[BaseRoute], prefix: str = "") -> set[tuple[str, str]]:
+    """Each (method, path) that `routes` answer, `HEAD` left out, with paths as OpenAPI writes
+    them. Every route counts, whether it leaves itself out of the schema or not."""
+    answered: set[tuple[str, str]] = set()
+    for route in routes:
+        if isinstance(route, Mount):
+            answered |= mounted(route.routes, prefix + route.path)
+        else:
+            assert isinstance(route, Route), f"the check doesn't know {route!r}"
+            methods = (route.methods or set()) - {"HEAD"}
+            answered |= {(method, prefix + route.path_format) for method in methods}
+    return answered
+
+
+def unresolved_references(document: dict[str, Any], value: object) -> Iterator[str]:
+    """Each `$ref` in `value`, part of `document`, that points to nothing in `document`."""
+    if isinstance(value, dict):
+        reference = value.get("$ref")
+        if isinstance(reference, str):
+            try:
+                resolve(document, {"$ref": reference})
+            except (KeyError, AssertionError):
+                yield reference
+        for item in value.values():
+            yield from unresolved_references(document, item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from unresolved_references(document, item)
+
+
+def undescribed(document: dict[str, Any]) -> Iterator[str]:
+    """Each operation, parameter, schema and property of a schema in `document` that has no
+    description."""
+    components = document.get("components", {})
+    for path, item in document["paths"].items():
+        for parameter in item.get("parameters", []):
+            yield from _undescribed_parameter(document, parameter, path)
+        for method in item.keys() & HTTP_METHODS:
+            operation = item[method]
+            where = f"{method.upper()} {path}"
+            if not _described(operation):
+                yield where
+            for parameter in operation.get("parameters", []):
+                yield from _undescribed_parameter(document, parameter, where)
+    for name, parameter in components.get("parameters", {}).items():
+        yield from _undescribed_parameter(document, parameter, f"components/parameters/{name}")
+    for name, schema in components.get("schemas", {}).items():
+        if not _described(schema):
+            yield f"schema {name}"
+        for property_name, property_schema in schema.get("properties", {}).items():
+            if not _described(property_schema):
+                yield f"{property_name} of schema {name}"
+
+
+def _undescribed_parameter(
+    document: dict[str, Any], parameter: dict[str, Any], where: str
+) -> Iterator[str]:
+    if "$ref" in parameter:
+        parameter = resolve(document, parameter)
+    if not _described(parameter):
+        yield f"parameter {parameter['name']} of {where}"
+
+
+def _described(value: dict[str, Any]) -> bool:
+    description = value.get("description")
+    return isinstance(description, str) and bool(description.strip())
 
 
 def test_the_openapi_document_lists_the_catalog_routes_with_their_response_models(
@@ -84,13 +207,7 @@ def test_the_entity_routes_are_described_with_their_parameters_and_response_mode
 ) -> None:
     document = client.get("/openapi.json").json()
 
-    assert set(document["paths"]) == {
-        "/api/entity-types",
-        "/api/hierarchies",
-        "/api/datasets",
-        "/api/entity-types/{code}/entities",
-        "/api/entities/{id}",
-    }
+    assert set(document["paths"]) >= {"/api/entity-types/{code}/entities", "/api/entities/{id}"}
     listing = document["paths"]["/api/entity-types/{code}/entities"]["get"]
     one = document["paths"]["/api/entities/{id}"]["get"]
     assert listing["description"]
@@ -136,3 +253,41 @@ def test_the_openapi_document_describes_an_entity(client: TestClient) -> None:
     assert set(entity["properties"]) == {"id", "key", "type", "name", "lifetime", "attributes"}
     assert all(field["description"] for field in entity["properties"].values())
     assert set(schemas["Period"]["properties"]) == {"from", "to"}
+
+
+def test_a_project_route_with_declared_request_and_response_models_appears_with_their_schemas(
+    project_routes: TestClient,
+) -> None:
+    document = project_routes.get("/openapi.json").json()
+
+    operation = document["paths"]["/capacities"]["post"]
+    assert operation["description"] == (
+        "The capacities of the sites a request names, at the as-of instant it gives."
+    )
+    assert operation["requestBody"] == {
+        "required": True,
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sites"}}},
+    }
+    assert operation["responses"]["200"]["content"] == {
+        "application/json": {"schema": {"$ref": "#/components/schemas/Capacities"}}
+    }
+    schemas = document["components"]["schemas"]
+    assert schemas["Sites"]["required"] == ["sites", "as_of"]
+    assert schemas["Sites"]["properties"]["sites"]["items"] == {"type": "string"}
+    assert schemas["Capacities"]["properties"]["results"]["items"] == {
+        "$ref": "#/components/schemas/Capacity"
+    }
+    assert set(schemas["Capacity"]["properties"]) == {"key", "capacity_mw"}
+
+
+def test_a_project_route_declared_without_models_appears_with_no_schema(
+    project_routes: TestClient,
+) -> None:
+    document = project_routes.get("/openapi.json").json()
+
+    operation = document["paths"]["/capacity"]["get"]
+    assert operation["description"] == (
+        "The capacity of the site whose key is `site`, at the as-of instant `as_of`."
+    )
+    assert "requestBody" not in operation
+    assert operation["responses"]["200"] == {"description": "OK"}

@@ -10,19 +10,36 @@ A project's ROOT_URLCONF module lists its routes in `urlpatterns`::
         route("/status", status, response_model=Status),
     ]
 
-`route` declares a route: its path, its view, the model of its parameters
-(`combupy.web.parameters`) and the Pydantic model of what it answers, which the OpenAPI document
-describes, with the view's docstring as the route's description. A view takes
-the Starlette request and returns its answer: a model of the declared response model, which is
-answered as JSON with instants in TIME_ZONE (see `combupy.web.responses`), or any Starlette
-response. A view may be sync or async; a sync view runs in the threadpool, so that database work
-never blocks the server. `include` puts routes under a prefix.
+`route` declares a route: its path, its view, the model of its path and query parameters
+(`combupy.web.parameters`), and the Pydantic models of the JSON body it reads and of what it
+answers, which the OpenAPI document describes, with the view's docstring as the route's
+description. A view takes the Starlette request and returns its answer: a model of the declared
+response model, which is answered as JSON with instants in TIME_ZONE (see
+`combupy.web.responses`), or any Starlette response. A view may be sync or async; a sync view runs
+in the threadpool, so that database work never blocks the server. `include` puts routes under a
+prefix.
+
+A route's models describe it, and the route checks neither the request nor the answer against
+them. A view with a request model reads its body itself, so it is async (a sync view can't read
+the body), and it runs its database work in the threadpool::
+
+    async def capacities(request: Request) -> Capacities:
+        asked = Sites.model_validate_json(await request.body())
+        return await run_in_threadpool(read_capacities, asked)
+
+    route("/capacities", capacities, methods=("POST",), request_model=Sites,
+          response_model=Capacities)
+
+A model's docstring and its fields' are their descriptions in the OpenAPI document (see
+`combupy.web.responses.ResponseModel`; a request model sets `use_attribute_docstrings` itself).
+A view with a parameters model reads them with `Model.from_request(request)`, which answers 400
+when any is malformed.
 
 Starlette's own `Route` and `Mount` work in `urlpatterns` too; the OpenAPI document lists such a
-route without a response model.
+route without models.
 
-To declare more about a route (its request body, say), give `ApiRoute` an attribute
-for it, `route` a parameter that sets it, and `combupy.web.openapi` a part that describes it.
+To declare more about a route, give `ApiRoute` an attribute for it, `route` a parameter that sets
+it, and `combupy.web.openapi` a part that describes it.
 """
 
 from __future__ import annotations
@@ -58,6 +75,7 @@ class ApiRoute(Route):
         *,
         methods: Collection[str],
         name: str | None,
+        request_model: type[BaseModel] | None,
         response_model: type[BaseModel] | None,
         parameters: type[Parameters] | None = None,
     ) -> None:
@@ -65,6 +83,8 @@ class ApiRoute(Route):
         self.parameters = parameters
         """The model of the path and query parameters the route takes, or None when it takes
         none."""
+        self.request_model = request_model
+        """The model of the JSON body the route reads, or None when it doesn't declare one."""
         self.response_model = response_model
         """The model of what the route answers, or None when the route doesn't declare one."""
 
@@ -75,6 +95,7 @@ def route(
     *,
     methods: Collection[str] = ("GET",),
     name: str | None = None,
+    request_model: type[BaseModel] | None = None,
     response_model: type[BaseModel] | None = None,
     parameters: type[Parameters] | None = None,
 ) -> ApiRoute:
@@ -82,12 +103,19 @@ def route(
 
     `path` is a Starlette path, such as `/sites/{code}`. `methods` are the HTTP methods the route
     answers (a `GET` route answers `HEAD` too), and any other method gets 405. `name` names the
-    route for `request.url_for` (default: the view's name). `response_model` is the model of what
-    the view answers, for the OpenAPI document. `parameters` is the model of the path and query
-    parameters the route takes, which the view reads with `parameters.from_request(request)`.
+    route for `request.url_for` (default: the view's name). `request_model` is the model of the
+    JSON body the view reads, and `response_model` the model of what it answers, for the OpenAPI
+    document. `parameters` is the model of the path and query parameters the route takes, which
+    the view reads with `parameters.from_request(request)`.
     """
     return ApiRoute(
-        path, view, methods=methods, name=name, response_model=response_model, parameters=parameters
+        path,
+        view,
+        methods=methods,
+        name=name,
+        request_model=request_model,
+        response_model=response_model,
+        parameters=parameters,
     )
 
 

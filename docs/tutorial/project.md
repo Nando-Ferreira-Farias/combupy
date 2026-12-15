@@ -59,6 +59,12 @@ MIGRATIONS_DIR = "migrations"
 # The PostgreSQL schema that holds the registry.
 REGISTRY_SCHEMA = "registry"
 
+# The pool of connections to the database: how many stay open, how many more may open while they
+# are all in use, and how many seconds a read waits for one when every connection is in use.
+DATABASE_POOL_SIZE = 5
+DATABASE_POOL_MAX_OVERFLOW = 10
+DATABASE_POOL_TIMEOUT = 30
+
 # The modules of the project's own combupy commands.
 COMMANDS: list[str] = []
 
@@ -70,6 +76,14 @@ TIMESERIES_CHUNK_INTERVAL = "7 days"
 
 # The module of the project's routes, which its web application serves (combupy[api]).
 ROOT_URLCONF = "grid.urls"
+
+# Whether the web application's answer to an unexpected error shows the exception and its
+# traceback. Turn it on only to develop.
+DEBUG = False
+
+# The origins whose web pages may call the web application from a browser, such as
+# "https://dashboard.example.com".
+CORS_ALLOWED_ORIGINS: list[str] = []
 
 # The lists of the HTTP API come in pages: the number of results a page holds when a request
 # gives no limit, and the most a request may ask for.

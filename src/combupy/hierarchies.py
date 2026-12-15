@@ -8,6 +8,11 @@
         GeoAdmin.objects.ancestors("cl.site.s")             # Chillán at depth 1, then up
         GeoAdmin.objects.ancestor("cl.site.s", Region)      # Ñuble, whatever its depth
 
+`hierarchy` starts the same reads from a hierarchy's code, and the reads take an entity, its key
+or its numeric id, and an entity type as a class or a code::
+
+    hierarchy("geo_admin").as_of("2019-01-01").ancestor(7, "region")   # as GeoAdmin.objects
+
 A read looks at one as-of instant: the one `as_of` gave, else the innermost `combupy.as_of`'s,
 else now.
 
@@ -108,14 +113,14 @@ class HierarchyManager:
         ]
         return sorted(resolved, key=lambda edge: edge.child.key)
 
-    def tree(self, start: EntityType | str | None = None) -> list[TreeNode]:
-        """The hierarchy at the instant from its roots, or from the entity `start` (an entity or
-        a key) down.
+    def tree(self, start: EntityType | str | int | None = None) -> list[TreeNode]:
+        """The hierarchy at the instant from its roots, or from the entity `start` (an entity, its
+        key or its id) down.
 
         A node comes before its children, and siblings in the order of their keys. The tree from
         an entity holds the entity and everything under it, even if the entity has no edge of
         its own at the instant. It is empty if nothing places the entity in the hierarchy then.
-        Raises `LookupError` for a key that names no entity.
+        Raises `LookupError` for a key or an id that names no entity.
         """
         registry = current()
         edges = self._edges(registry)
@@ -140,20 +145,21 @@ class HierarchyManager:
         ]
         return sorted(nodes, key=lambda node: [entity.key for entity in node.path])
 
-    def descendants(self, entity: EntityType | str) -> list[TreeNode]:
-        """The entities under `entity` (an entity or a key) at the instant, in the order of its
-        tree: each with its depth below it (1 for its children) and its path from it.
+    def descendants(self, entity: EntityType | str | int) -> list[TreeNode]:
+        """The entities under `entity` (an entity, its key or its id) at the instant, in the order
+        of its tree: each with its depth below it (1 for its children) and its path from it.
 
-        Raises `LookupError` for a key that names no entity.
+        Raises `LookupError` for a key or an id that names no entity.
         """
         return self.tree(entity)[1:]
 
-    def ancestors(self, entity: EntityType | str) -> list[Ancestor]:
-        """The entities above `entity` (an entity or a key) at the instant, nearest first: its
-        parent at depth 1, its grandparent at depth 2, and so on up to `MAX_ANCESTOR_DEPTH`.
+    def ancestors(self, entity: EntityType | str | int) -> list[Ancestor]:
+        """The entities above `entity` (an entity, its key or its id) at the instant, nearest
+        first: its parent at depth 1, its grandparent at depth 2, and so on up to
+        `MAX_ANCESTOR_DEPTH`.
 
-        Empty if the entity has no parent then. Raises `LookupError` for a key that names no
-        entity.
+        Empty if the entity has no parent then. Raises `LookupError` for a key or an id that
+        names no entity.
         """
         registry = current()
         edges = self._edges(registry)
@@ -166,20 +172,20 @@ class HierarchyManager:
 
     @overload
     def ancestor[E: EntityType](
-        self, entity: EntityType | str, entity_type: type[E]
+        self, entity: EntityType | str | int, entity_type: type[E]
     ) -> E | None: ...
     @overload
-    def ancestor(self, entity: EntityType | str, entity_type: str) -> EntityType | None: ...
+    def ancestor(self, entity: EntityType | str | int, entity_type: str) -> EntityType | None: ...
     def ancestor(
-        self, entity: EntityType | str, entity_type: type[EntityType] | str
+        self, entity: EntityType | str | int, entity_type: type[EntityType] | str
     ) -> EntityType | None:
-        """The nearest entity above `entity` (an entity or a key) at the instant whose type is
-        `entity_type` (a class or a code) or a subtype of it, whatever its depth; None if there
-        is none.
+        """The nearest entity above `entity` (an entity, its key or its id) at the instant whose
+        type is `entity_type` (a class or a code) or a subtype of it, whatever its depth; None if
+        there is none.
 
         Ask for an ancestor by its type, never by its depth: inserting a level in the hierarchy
-        changes depths, but not the answer. Raises `LookupError` for a key or a code that names
-        nothing.
+        changes depths, but not the answer. Raises `LookupError` for a key, an id or a code that
+        names nothing.
         """
         code = entity_type if isinstance(entity_type, str) else entity_type._meta.code
         catalog = current().catalog
@@ -196,6 +202,18 @@ class HierarchyManager:
     def _edges(self, registry: Registry) -> sa.CTE:
         """Each child's edge at the instant, from the dataset that ranks first."""
         return _edges_at(registry, str(self.hierarchy._meta.code), self._instant(registry))
+
+
+def hierarchy(code: str) -> HierarchyManager:
+    """The manager of the hierarchy `code`, as `<Hierarchy>.objects` is its class's: where reads
+    of the hierarchy start when only its code is at hand, such as `hierarchy("geo_admin").tree()`.
+
+    Raises `LookupError` for a code the catalog doesn't have.
+    """
+    hierarchies = current().catalog.hierarchies
+    if code not in hierarchies:
+        raise LookupError(f"there is no hierarchy {code}")
+    return HierarchyManager(cast("type[Hierarchy]", hierarchies[code].declaration))
 
 
 def descendant_ids(
@@ -312,11 +330,14 @@ def _ids(rows: Iterable[sa.Row[tuple[object, ...]]], column: str) -> list[int]:
     return [value for row in rows if (value := getattr(row, column)) is not None]
 
 
-def _entity_id(registry: Registry, connection: sa.Connection, entity: EntityType | str) -> int:
-    if not isinstance(entity, str):
+def _entity_id(
+    registry: Registry, connection: sa.Connection, entity: EntityType | str | int
+) -> int:
+    if not isinstance(entity, str | int):
         return entity.id
     t = registry.tables
-    found = connection.execute(sa.select(t.entity.c.id).where(t.entity.c.key == entity)).scalar()
+    named_by = t.entity.c.key if isinstance(entity, str) else t.entity.c.id
+    found = connection.execute(sa.select(t.entity.c.id).where(named_by == entity)).scalar()
     if found is None:
         raise LookupError(f"there is no entity {entity}")
     return int(found)

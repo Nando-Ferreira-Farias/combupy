@@ -7,9 +7,9 @@ A project's `urls.py` includes them under a prefix of its choice, `/api` in a ne
 Each route is a thin view over combupy's public Python API, which holds every rule: a route never
 answers what Python wouldn't. The views and their response models are in a module per area:
 `catalog` (entity types, hierarchies, datasets), `entities`, `entity_facts` (an entity's claims
-and attribute versions) and, when the project's TIMESERIES setting is on, `values` (querying a
-ticker). With TIMESERIES off, the time-series routes aren't mounted, and the OpenAPI document
-leaves them out.
+and attribute versions), `hierarchies` (ancestors, descendants and trees) and, when the project's
+TIMESERIES setting is on, `values` (querying a ticker). With TIMESERIES off, the time-series routes
+aren't mounted, and the OpenAPI document leaves them out.
 
 To add a route: if the Python API lacks the read it needs, add the read there first, then write
 the view and its models in its area's module, and add the route to `api_routes`. Describe the
@@ -23,7 +23,7 @@ from __future__ import annotations
 from starlette.routing import BaseRoute
 
 from combupy.registry import current
-from combupy.web.api import catalog, entities, entity_facts, values
+from combupy.web.api import catalog, entities, entity_facts, hierarchies, values
 from combupy.web.routing import route
 
 
@@ -57,6 +57,24 @@ def api_routes() -> list[BaseRoute]:
             entity_facts.list_attribute_versions,
             parameters=entities.EntityParameters,
             response_model=entity_facts.AttributeVersions,
+        ),
+        route(
+            "/entities/{id}/ancestors",
+            hierarchies.list_ancestors,
+            parameters=hierarchies.AncestorParameters,
+            response_model=hierarchies.Ancestors,
+        ),
+        route(
+            "/entities/{id}/descendants",
+            hierarchies.list_descendants,
+            parameters=hierarchies.EntityInHierarchyParameters,
+            response_model=hierarchies.Descendants,
+        ),
+        route(
+            "/hierarchies/{code}/tree",
+            hierarchies.get_tree,
+            parameters=hierarchies.TreeParameters,
+            response_model=hierarchies.Tree,
         ),
     ]
     if current().settings.TIMESERIES:

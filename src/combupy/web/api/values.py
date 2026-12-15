@@ -22,7 +22,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy.timeseries import Query, QueryResult, read_points
-from combupy.web.parameters import TimeZoneParameters
+from combupy.web.parameters import RangeParameters
 from combupy.web.responses import ResponseModel, json_response
 
 type ValueType = Annotated[
@@ -118,8 +118,9 @@ path and the query string give, so that the two stay in step. The route validate
 query as `Query` (see `query_values`)."""
 
 
-class ValuesParameters(TimeZoneParameters):
-    """The parameters of a query of a ticker: the ticker, by its code."""
+class ValuesParameters(RangeParameters):
+    """The parameters of a query of a ticker: the ticker, by its code, and the query's `ref_ts`
+    range and time zone."""
 
     code: str
     """The code of the ticker to read, such as `FPOWERGEN`."""
@@ -129,6 +130,15 @@ async def query_values(request: Request) -> Response:
     """The points of a ticker that a query reads, as `read_points` reads them."""
     parameters = ValuesParameters.from_request(request)
     body = json.loads(await request.body())
-    query = Query.model_validate({**body, "ticker": parameters.code, "time_zone": parameters.tz})
+    query = Query.model_validate(
+        {
+            **body,
+            "ticker": parameters.code,
+            "from": parameters.from_,
+            "until": parameters.until,
+            "until_inclusive": parameters.until_inclusive,
+            "time_zone": parameters.tz,
+        }
+    )
     result = await run_in_threadpool(read_points, query)
     return json_response(Points.of(result), time_zone=result.time_zone)

@@ -440,7 +440,7 @@ type IssueMode = Annotated[
         ),
     ),
     Field(
-        description="How a query reads a double-axis ticker's issues: `{\"known_at\": <instant>}`"
+        description='How a query reads a double-axis ticker\'s issues: `{"known_at": <instant>}`'
         " reads, for each series and `ref_ts`, the point with the latest `issue_ts` at or before"
         ' the instant, and `"known_at"` the same at now; `{"at": <instant>}` reads the points'
         ' issued at one `issue_ts`; `"all"` reads every point, with `issue_ts` as a column.'

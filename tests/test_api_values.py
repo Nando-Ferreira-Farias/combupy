@@ -10,7 +10,6 @@ January 1, 2 and 3. Plain dates are local days in America/Santiago, the demo pro
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -125,6 +124,185 @@ def test_a_filter_query_answers_the_points_read_points_reads(api: TestClient) ->
         ],
     }
     assert answer == python("FPOWERGEN", body)
+
+
+SCENARIOS: dict[str, tuple[str, dict[str, Any]]] = {
+    "filter": (
+        "FPOWERGEN",
+        {
+            "dimensions": {
+                "power_plant": ["cl.site.s", "cl.site.t"],
+                "fuel": "diesel",
+                "scenario": "avg",
+            }
+        },
+    ),
+    "keep": (
+        "FPOWERGEN",
+        {
+            "dimensions": {
+                "power_plant": "keep",
+                "fuel": {"keep": {"exclude": "coal"}},
+                "scenario": "keep",
+            }
+        },
+    ),
+    "reduce": (
+        "FPOWERGEN",
+        {
+            "dimensions": {
+                "power_plant": {"reduce": "sum"},
+                "fuel": "keep",
+                "scenario": {"reduce": "max"},
+            }
+        },
+    ),
+    "reduce to a count": (
+        "FPOWERGEN",
+        {"dimensions": {"power_plant": {"reduce": "count"}, "fuel": "diesel", "scenario": "avg"}},
+    ),
+    "pivot": (
+        "FPOWERGEN",
+        {
+            "dimensions": {
+                "power_plant": "keep",
+                "fuel": "pivot",
+                "scenario": {"pivot": {"include": "avg"}},
+            }
+        },
+    ),
+    "under": (
+        "FPOWERGEN",
+        {
+            "dimensions": {
+                "power_plant": {
+                    "reduce": "sum",
+                    "under": {
+                        "entity": "cl.region.nuble",
+                        "hierarchy": "geo_admin",
+                        "as_of": "2019-01-01",
+                    },
+                },
+                "fuel": "diesel",
+                "scenario": "avg",
+            }
+        },
+    ),
+    "resample": (
+        "FPOWERGEN",
+        {
+            "dimensions": {"power_plant": "keep", "fuel": "keep", "scenario": "avg"},
+            "resample": {"every": "1 day", "agg": "sum"},
+        },
+    ),
+    "known at an instant": (
+        "FSOLARFC",
+        {"dimensions": {"power_plant": "cl.site.s"}, "issue": {"known_at": "2026-01-02T12:00"}},
+    ),
+    "known at now": ("FSOLARFC", {"dimensions": {"power_plant": "cl.site.s"}, "issue": "known_at"}),
+    "no issue mode": ("FSOLARFC", {"dimensions": {"power_plant": "cl.site.s"}}),
+    "at one issue": (
+        "FSOLARFC",
+        {"dimensions": {"power_plant": "cl.site.s"}, "issue": {"at": "2026-01-02T06:00"}},
+    ),
+    "every issue": ("FSOLARFC", {"dimensions": {"power_plant": "keep"}, "issue": "all"}),
+}
+"""M2's query scenarios, as the values route's ticker and body: each operation, under, resample,
+and each issue mode on a double-axis ticker."""
+
+
+@pytest.mark.parametrize(("code", "body"), SCENARIOS.values(), ids=SCENARIOS.keys())
+def test_each_query_answers_the_points_read_points_reads(
+    api: TestClient, code: str, body: dict[str, Any]
+) -> None:
+    answer = values(api, code, body)
+
+    assert answer["records"]
+    assert answer == python(code, body)
+
+
+def test_a_pivoted_result_carries_the_columns_map_back_to_dimension_values(
+    api: TestClient,
+) -> None:
+    body = {"dimensions": {"power_plant": "cl.site.s", "fuel": "pivot", "scenario": "pivot"}}
+
+    answer = values(api, "FPOWERGEN", body)
+
+    assert answer["names"] == ["power_plant", "ref_ts", "coal|avg", "diesel|avg", "diesel|p90"]
+    assert answer["columns"] == {
+        "coal|avg": {"fuel": "coal", "scenario": "avg"},
+        "diesel|avg": {"fuel": "diesel", "scenario": "avg"},
+        "diesel|p90": {"fuel": "diesel", "scenario": "p90"},
+    }
+    assert answer["records"] == [
+        ["cl.site.s", "2026-01-01T00:00:00-03:00", 100.0, 1.0, 5.0],
+        ["cl.site.s", "2026-01-01T01:00:00-03:00", 200.0, 2.0, 6.0],
+        ["cl.site.s", "2026-01-02T00:00:00-03:00", 300.0, 3.0, 7.0],
+        ["cl.site.s", "2026-01-02T01:00:00-03:00", 400.0, 4.0, 8.0],
+    ]
+    assert answer == python("FPOWERGEN", body)
+
+
+DIESEL_OF_SITE_S = {"dimensions": {"power_plant": "cl.site.s", "fuel": "diesel", "scenario": "avg"}}
+
+
+def ref_ts(answer: dict[str, Any]) -> list[str]:
+    """The `ref_ts` of each record of a long answer."""
+    position = answer["names"].index("ref_ts")
+    return [record[position] for record in answer["records"]]
+
+
+def test_from_is_included_and_until_excluded(api: TestClient) -> None:
+    answer = values(
+        api, "FPOWERGEN", DIESEL_OF_SITE_S, **{"from": "2026-01-01T01:00"}, until="2026-01-02T01:00"
+    )
+
+    assert ref_ts(answer) == ["2026-01-01T01:00:00-03:00", "2026-01-02T00:00:00-03:00"]
+
+
+def test_until_inclusive_reads_until_itself(api: TestClient) -> None:
+    answer = values(api, "FPOWERGEN", DIESEL_OF_SITE_S, until="2026-01-02", until_inclusive="true")
+
+    assert ref_ts(answer) == [
+        "2026-01-01T00:00:00-03:00",
+        "2026-01-01T01:00:00-03:00",
+        "2026-01-02T00:00:00-03:00",
+    ]
+
+
+def test_tz_gives_the_zone_plain_dates_are_read_in_and_the_offset_of_the_answer(
+    api: TestClient,
+) -> None:
+    # January 1 starts at 11:00 UTC in Pago Pago, after site S's first two points.
+    answer = values(
+        api, "FPOWERGEN", DIESEL_OF_SITE_S, **{"from": "2026-01-01"}, tz="Pacific/Pago_Pago"
+    )
+
+    assert answer["time_zone"] == "Pacific/Pago_Pago"
+    assert ref_ts(answer) == ["2026-01-01T16:00:00-11:00", "2026-01-01T17:00:00-11:00"]
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        {"from": "2026-01-01", "until": "2026-01-02"},
+        {"from": "2026-01-01T01:00", "until": "2026-01-02T00:00", "until_inclusive": "true"},
+        {"until": "2026-01-02", "until_inclusive": "false"},
+        {"from": "2026-01-02"},
+        {"from": "2026-01-01", "until": "2026-01-02", "tz": "UTC"},
+        {"from": "2026-01-01T03:00Z", "until": "2026-01-02T03:00:00+00:00", "tz": "Asia/Tokyo"},
+    ],
+)
+def test_the_range_and_tz_read_as_in_python(api: TestClient, parameters: dict[str, str]) -> None:
+    answer = values(api, "FPOWERGEN", DIESEL_OF_SITE_S, **parameters)
+
+    assert answer == python(
+        "FPOWERGEN",
+        DIESEL_OF_SITE_S,
+        **{"from": parameters.get("from"), "until": parameters.get("until")},
+        until_inclusive=parameters.get("until_inclusive") == "true",
+        time_zone=parameters.get("tz"),
+    )
 
 
 MOVED = ("ticker", "from", "until", "until_inclusive", "time_zone")

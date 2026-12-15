@@ -12,25 +12,46 @@ from __future__ import annotations
 import math
 from datetime import datetime
 from decimal import Decimal
+from http import HTTPStatus
 from typing import Any
 
 import pytest
 from starlette.testclient import TestClient
 
 from combupy.registry import Registry
-from combupy.timeseries import Query, QueryResult, create_ticker, read_points, write_points
+from combupy.timeseries import (
+    EntityDimension,
+    Query,
+    QueryError,
+    QueryResult,
+    Ticker,
+    create_ticker,
+    read_points,
+    write_points,
+)
 from tests.test_double_axis import FORECAST, RUN_1, RUN_2, RUN_3, forecast
 from tests.test_points import GENERATION, at, point
+from tests.testproject.models import Site
 
 FPOWERGEN = "/api/tickers/FPOWERGEN/values"
+
+STATUS = Ticker(
+    "FSTATUS",
+    "Plant status",
+    value_type="text",
+    time_axis_mode="single",
+    data_table="plant_status",
+    dimensions=[EntityDimension("power_plant", Site)],
+)
 
 
 @pytest.fixture
 def generation(timeseries: str, project_data: Registry) -> None:
     """The generation ticker and the solar forecast ticker, on the test project's data, with
-    their points."""
+    their points, and the plants' status ticker, which holds text."""
     create_ticker(GENERATION)
     create_ticker(FORECAST)
+    create_ticker(STATUS)
     write_points(
         "FPOWERGEN",
         [
@@ -356,3 +377,250 @@ def test_the_openapi_document_describes_the_short_forms_of_the_body(api: TestCli
         assert short_form in written["description"], short_form
     assert {"const": "known_at", "type": "string"} in schemas["IssueMode"]["oneOf"]
     assert '`"known_at"`' in schemas["IssueMode"]["description"]
+
+
+def problem(response: Any, status: int) -> dict[str, Any]:
+    """The problem that `response` answers, with the HTTP status `status`."""
+    assert response.status_code == status, response.text
+    assert response.headers["content-type"] == "application/problem+json"
+    body: dict[str, Any] = response.json()
+    assert body["status"] == status
+    return body
+
+
+def test_an_unknown_ticker_is_not_found(api: TestClient) -> None:
+    response = api.post("/api/tickers/FNOTHING/values", json={"dimensions": {}})
+
+    assert problem(response, 404) == {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "detail": "there is no ticker FNOTHING",
+        "errors": [{"detail": "there is no ticker FNOTHING"}],
+    }
+
+
+@pytest.mark.parametrize("body", [b'{"dimensions": {', b"", b"dimensions"])
+def test_a_body_that_isn_t_json_is_a_bad_request(api: TestClient, body: bytes) -> None:
+    response = api.post(FPOWERGEN, content=body)
+
+    found = problem(response, 400)
+    assert found["detail"] == "the body isn't JSON"
+    [item] = found["errors"]
+    assert item["detail"].startswith("the body isn't JSON: ")
+
+
+def test_every_malformed_query_parameter_is_listed_in_a_bad_request(api: TestClient) -> None:
+    response = api.post(
+        FPOWERGEN,
+        params={
+            "from": "soon",
+            "until": "2026-01-01T03:00 00:00",
+            "until_inclusive": "yes",
+            "tz": "Mars",
+        },
+        json=DIESEL_OF_SITE_S,
+    )
+
+    found = problem(response, 400)
+    assert found["detail"] == "the parameters tz, from, until and until_inclusive are malformed"
+    assert found["errors"] == [
+        {"detail": "tz: 'Mars' is not a known time zone", "parameter": "tz"},
+        {"detail": "from: 'soon' is not a date or an ISO timestamp", "parameter": "from"},
+        {
+            "detail": "until: '2026-01-01T03:00 00:00' is not a date or an ISO timestamp (a + in a"
+            " query string reads as a space: write it as %2B)",
+            "parameter": "until",
+        },
+        {"detail": "until_inclusive: 'yes' is not true or false", "parameter": "until_inclusive"},
+    ]
+
+
+def test_a_body_stating_the_ticker_the_range_or_the_time_zone_is_refused_naming_each(
+    api: TestClient,
+) -> None:
+    body = {
+        "ticker": "FPOWERGEN",
+        "from": "2026-01-01",
+        "until": "2026-01-02",
+        "until_inclusive": True,
+        "time_zone": "UTC",
+        **DIESEL_OF_SITE_S,
+    }
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422) == {
+        "type": "about:blank",
+        "title": HTTPStatus(422).phrase,  # Its phrase changed in Python 3.13.
+        "status": 422,
+        "detail": "the query of FPOWERGEN is refused",
+        "errors": [
+            {
+                "detail": "ticker: the path gives the ticker, so the body can't state it",
+                "pointer": "/ticker",
+            },
+            {
+                "detail": "from: the query string gives the range, so the body can't state it",
+                "pointer": "/from",
+            },
+            {
+                "detail": "until: the query string gives the range, so the body can't state it",
+                "pointer": "/until",
+            },
+            {
+                "detail": "until_inclusive: the query string gives the range, so the body can't"
+                " state it",
+                "pointer": "/until_inclusive",
+            },
+            {
+                "detail": "time_zone: the query string gives the time zone, as tz, so the body"
+                " can't state it",
+                "pointer": "/time_zone",
+            },
+        ],
+    }
+
+
+def test_a_query_unfit_for_its_ticker_is_refused_with_every_problem_at_once(
+    api: TestClient,
+) -> None:
+    dimensions = {
+        "power_plant": {"keep": {}, "under": {"entity": "cl.region.nuble", "hierarchy": "roads"}},
+        "colour": "red",
+    }
+
+    response = api.post(
+        FPOWERGEN, json={"from_": "2026-01-01", "dimensions": dimensions, "issue": "all"}
+    )
+
+    found = problem(response, 422)
+    assert found["detail"] == "the query of FPOWERGEN is refused"
+    problems = [
+        "every dimension needs an operation, and the dimensions fuel and scenario have none",
+        "FPOWERGEN has no dimension colour",
+        "the dimension power_plant can't select the entities in the hierarchy roads, since there"
+        " is no such hierarchy",
+        "FPOWERGEN is a single-axis ticker, so a query of it takes no issue mode",
+    ]
+    assert found["errors"] == [
+        {
+            "detail": "from_: the query string gives the range, as from, so the body can't"
+            " state it",
+            "pointer": "/from_",
+        },
+        *({"detail": text} for text in problems),
+    ]
+    with pytest.raises(QueryError) as error:  # As M2 refuses it.
+        read_points(Query(ticker="FPOWERGEN", dimensions=dimensions, issue="all"))
+    assert error.value.problems == problems
+
+
+def test_reducing_or_resampling_a_ticker_that_holds_text_is_refused(api: TestClient) -> None:
+    body = {
+        "dimensions": {"power_plant": {"reduce": "count"}},
+        "resample": {"every": "1 day", "agg": "count"},
+    }
+
+    response = api.post("/api/tickers/FSTATUS/values", json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "the dimension power_plant can't be reduced, since FSTATUS holds text"
+            " values, not numbers"
+        },
+        {"detail": "FSTATUS can't be resampled, since it holds text values, not numbers"},
+    ]
+
+
+def test_an_under_selector_naming_an_unknown_entity_is_refused(api: TestClient) -> None:
+    under = {"entity": "cl.region.atlantis", "hierarchy": "geo_admin"}
+    body = {
+        "dimensions": {
+            "power_plant": {"reduce": "sum", "under": under},
+            "fuel": "diesel",
+            "scenario": "avg",
+        }
+    }
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "the dimension power_plant can't select the entities under"
+            " cl.region.atlantis, since there is no such entity"
+        }
+    ]
+
+
+def test_a_body_the_query_model_can_t_read_is_refused_with_each_problem_where_it_is(
+    api: TestClient,
+) -> None:
+    body = {
+        "dimensions": {
+            "power_plant": {"reduce": "median"},
+            "fuel": True,
+            "scenario": {"keep": {"include": []}},
+        },
+        "issue": {"known_at": "soon"},
+        "colour": "red",
+    }
+
+    response = api.post(FPOWERGEN, json=body)
+
+    found = problem(response, 422)
+    assert found["detail"] == "the query of FPOWERGEN is refused"
+    assert found["errors"] == [
+        {
+            "detail": "dimensions.power_plant.reduce: Input should be 'sum', 'mean', 'min', 'max'"
+            " or 'count'",
+            "pointer": "/dimensions/power_plant/reduce",
+        },
+        {
+            "detail": "dimensions.fuel: an operation is a value or a list of values to filter by,"
+            " one of the words keep or pivot, or an object that names one of filter, keep, reduce"
+            " or pivot",
+            "pointer": "/dimensions/fuel",
+        },
+        {
+            "detail": "dimensions.scenario.keep.include: an include needs at least one value",
+            "pointer": "/dimensions/scenario/keep/include",
+        },
+        {
+            "detail": "issue.known_at: 'soon' is not a date or an ISO timestamp",
+            "pointer": "/issue/known_at",
+        },
+        {"detail": "colour: Extra inputs are not permitted", "pointer": "/colour"},
+    ]
+
+
+def test_a_missing_field_is_pointed_at_where_it_belongs(api: TestClient) -> None:
+    under = {"entity": "cl.region.nuble"}
+    body = {
+        "dimensions": {
+            "power_plant": {"keep": {}, "under": under},
+            "fuel": "diesel",
+            "scenario": "avg",
+        }
+    }
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "dimensions.power_plant.under.hierarchy: Field required",
+            "pointer": "/dimensions/power_plant/under/hierarchy",
+        }
+    ]
+
+
+@pytest.mark.parametrize("body", [b"[]", b'"keep"', b"1", b"null"])
+def test_a_body_that_isn_t_an_object_is_refused(api: TestClient, body: bytes) -> None:
+    response = api.post(FPOWERGEN, content=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "the body is a JSON object of the query's dimensions, issue and resample",
+            "pointer": "",
+        }
+    ]

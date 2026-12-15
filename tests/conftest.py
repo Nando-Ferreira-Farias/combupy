@@ -20,9 +20,10 @@ from combupy.conf import Settings, Written
 from combupy.data_contract import read_folder
 from combupy.registry import Registry, teardown
 from combupy.schema import make_migrations, migrate
-from combupy.sync import sync
+from combupy.sync import Alias, Dataset, DesiredState, RelationVersion, sync
 from combupy.web import get_asgi_application, get_wsgi_application
 from tests.support import Project
+from tests.testproject.models import Supply
 
 POSTGRES_IMAGE = "timescale/timescaledb-ha:pg17"
 PLAIN_POSTGRES_IMAGE = "postgres:17"
@@ -166,6 +167,48 @@ def project_data(registry: Registry) -> Registry:
     for dataset in ("cl.curated", "test.sample", "test.other"):
         sync(read_folder(TEST_PROJECT_DATA / dataset).desired_state())
     return registry
+
+
+GRID = DesiredState(
+    Dataset(
+        "test.grid",
+        kind="source",
+        priority=50,
+        timezone="America/Santiago",
+        description="The grid operator's codes for facilities, and the supplies it records.",
+    ),
+    aliases=[
+        Alias("cl.machine.m1", "cl.cen", "101", "2015-03-01", "2020-07-01"),
+        Alias("cl.site.s", "cl.cen", "101", "2020-07-01"),
+        Alias("cl.site.t", "cl.cen", "T/1", "2018-01-01"),
+    ],
+    relations=[
+        RelationVersion(
+            Supply,
+            {"machine": "cl.machine.m1", "site": "cl.site.s"},
+            {"share": "0.8"},
+            "2018-01-01",
+        ),
+        RelationVersion(
+            Supply,
+            {"machine": "cl.machine.m2", "site": "cl.site.t"},
+            {"share": 1},
+            "2018-01-01",
+            "2024-07-01",
+        ),
+    ],
+)
+"""A fourth dataset, beside the test project's folders: the grid operator's (priority 50). Its
+code 101 (scheme `cl.cen`) names machine m1 until site S takes it over on 2020-07-01, and it
+records its own supplies: m1 gives site S 0.8 of its output, where test.sample says all of it,
+and m2 supplies site T until it ends."""
+
+
+@pytest.fixture
+def grid_data(project_data: Registry) -> Registry:
+    """The test project's registry, with its three datasets and test.grid (`GRID`) synced."""
+    sync(GRID)
+    return project_data
 
 
 @pytest.fixture

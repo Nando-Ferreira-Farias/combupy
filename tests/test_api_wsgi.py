@@ -20,6 +20,8 @@ REQUESTS = [
     ("GET", "/api/entity-types/site/entities?as_of=soon&limit=0&cursor=x"),
     ("GET", "/api/entities/1?as_of=2020-07-01"),
     ("GET", "/api/entities/one"),
+    ("GET", "/api/aliases/cl.cut/16101?as_of=2020-01-01"),
+    ("GET", "/api/aliases/cl.cut/16101?as_of=2018-01-01"),
     ("GET", "/api/plants"),
     ("POST", "/api/datasets"),
     ("GET", "/openapi.json"),

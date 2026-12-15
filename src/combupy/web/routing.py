@@ -10,8 +10,9 @@ A project's ROOT_URLCONF module lists its routes in `urlpatterns`::
         route("/status", status, response_model=Status),
     ]
 
-`route` declares a route: its path, its view and the Pydantic model of what it answers, which the
-OpenAPI document describes, with the view's docstring as the route's description. A view takes
+`route` declares a route: its path, its view, the model of its parameters
+(`combupy.web.parameters`) and the Pydantic model of what it answers, which the OpenAPI document
+describes, with the view's docstring as the route's description. A view takes
 the Starlette request and returns its answer: a model of the declared response model, which is
 answered as JSON with instants in TIME_ZONE (see `combupy.web.responses`), or any Starlette
 response. A view may be sync or async; a sync view runs in the threadpool, so that database work
@@ -20,7 +21,7 @@ never blocks the server. `include` puts routes under a prefix.
 Starlette's own `Route` and `Mount` work in `urlpatterns` too; the OpenAPI document lists such a
 route without a response model.
 
-To declare more about a route (its parameters, its request body), give `ApiRoute` an attribute
+To declare more about a route (its request body, say), give `ApiRoute` an attribute
 for it, `route` a parameter that sets it, and `combupy.web.openapi` a part that describes it.
 """
 
@@ -38,6 +39,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Mount, Route
 
 from combupy.registry import current
+from combupy.web.parameters import Parameters
 from combupy.web.responses import json_response
 
 type Answer = Response | BaseModel
@@ -57,8 +59,12 @@ class ApiRoute(Route):
         methods: Collection[str],
         name: str | None,
         response_model: type[BaseModel] | None,
+        parameters: type[Parameters] | None = None,
     ) -> None:
         super().__init__(path, _answering(view), methods=methods, name=name)
+        self.parameters = parameters
+        """The model of the path and query parameters the route takes, or None when it takes
+        none."""
         self.response_model = response_model
         """The model of what the route answers, or None when the route doesn't declare one."""
 
@@ -70,15 +76,19 @@ def route(
     methods: Collection[str] = ("GET",),
     name: str | None = None,
     response_model: type[BaseModel] | None = None,
+    parameters: type[Parameters] | None = None,
 ) -> ApiRoute:
     """A route that answers requests for `path` with `view`.
 
     `path` is a Starlette path, such as `/sites/{code}`. `methods` are the HTTP methods the route
     answers (a `GET` route answers `HEAD` too), and any other method gets 405. `name` names the
     route for `request.url_for` (default: the view's name). `response_model` is the model of what
-    the view answers, for the OpenAPI document.
+    the view answers, for the OpenAPI document. `parameters` is the model of the path and query
+    parameters the route takes, which the view reads with `parameters.from_request(request)`.
     """
-    return ApiRoute(path, view, methods=methods, name=name, response_model=response_model)
+    return ApiRoute(
+        path, view, methods=methods, name=name, response_model=response_model, parameters=parameters
+    )
 
 
 def include(prefix: str, routes: Sequence[BaseRoute]) -> Mount:

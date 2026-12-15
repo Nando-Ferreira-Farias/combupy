@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import Response
 
 from combupy.cli.output import json_value
@@ -32,6 +33,17 @@ class ResponseModel(BaseModel):
     API (`Model.model_validate(obj)`)."""
 
     model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True, frozen=True)
+
+
+class Period(ResponseModel):
+    """A half-open period `[from, to)`, such as an entity's lifetime or a version's validity
+    period."""
+
+    start: datetime | None = Field(serialization_alias="from")
+    """When it starts, or null when it has no start."""
+    end: datetime | None = Field(serialization_alias="to")
+    """When it ends (the instant itself is outside it), or null when it holds until further
+    notice."""
 
 
 class Page[T](ResponseModel):

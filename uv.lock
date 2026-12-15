@@ -363,6 +363,7 @@ dev = [
     { name = "starlette" },
     { name = "testcontainers" },
     { name = "types-docutils" },
+    { name = "uvicorn" },
 ]
 docs = [
     { name = "myst-parser" },
@@ -399,6 +400,7 @@ dev = [
     { name = "starlette", specifier = ">=1.10" },
     { name = "testcontainers", specifier = ">=4.15" },
     { name = "types-docutils", specifier = ">=0.23.1.20261212" },
+    { name = "uvicorn", specifier = ">=0.57" },
 ]
 docs = [
     { name = "myst-parser", specifier = ">=5.2.0" },

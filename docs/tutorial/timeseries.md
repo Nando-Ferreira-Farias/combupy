@@ -20,7 +20,7 @@ Then turn time series on in `grid/settings.py`:
 
 ```{code-block} python
 :caption: `grid/settings.py`
-:emphasize-lines: 26
+:emphasize-lines: 32
 
 """Settings of the grid combupy project.
 
@@ -42,6 +42,12 @@ MIGRATIONS_DIR = "migrations"
 # The PostgreSQL schema that holds the registry.
 REGISTRY_SCHEMA = "registry"
 
+# The pool of connections to the database: how many stay open, how many more may open while they
+# are all in use, and how many seconds a read waits for one when every connection is in use.
+DATABASE_POOL_SIZE = 5
+DATABASE_POOL_MAX_OVERFLOW = 10
+DATABASE_POOL_TIMEOUT = 30
+
 # The modules of the project's own combupy commands.
 COMMANDS: list[str] = []
 
@@ -53,6 +59,14 @@ TIMESERIES_CHUNK_INTERVAL = "7 days"
 
 # The module of the project's routes, which its web application serves (combupy[api]).
 ROOT_URLCONF = "grid.urls"
+
+# Whether the web application's answer to an unexpected error shows the exception and its
+# traceback. Turn it on only to develop.
+DEBUG = False
+
+# The origins whose web pages may call the web application from a browser, such as
+# "https://dashboard.example.com".
+CORS_ALLOWED_ORIGINS: list[str] = []
 ```
 
 `migrate` now creates the `timescaledb` extension when the database lacks it, then applies

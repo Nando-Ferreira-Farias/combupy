@@ -11,6 +11,7 @@ project's TIME_ZONE.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -19,6 +20,7 @@ from starlette.testclient import TestClient
 
 from combupy.entity_facts import DatasetVersion, entity_facts
 from combupy.query import entities
+from tests.support import run
 
 pytestmark = pytest.mark.usefixtures("project_data")
 
@@ -241,6 +243,20 @@ def test_attribute_values_are_written_as_an_entity_s_attributes_are(client: Test
     assert {
         name: value for name, value in seen["attributes"].items() if value is not None
     } == versions[1]["attributes"]
+
+
+def test_the_api_answers_the_claims_and_attribute_versions_combupy_show_prints(
+    client: TestClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code, out, err = run(["show", "cl.site.s", "--as-of", "2019-01-01", "--json"], capsys)
+    assert (exit_code, err) == (0, "")
+    shown = json.loads(out)
+
+    claims = read(client, f"/api/entities/{site_s()}/claims", as_of="2019-01-01")
+    versions = read(client, f"/api/entities/{site_s()}/attribute-versions", as_of="2019-01-01")
+
+    assert claims == shown["claims"]
+    assert versions == shown["attributes"]
 
 
 def test_the_routes_are_in_the_openapi_document_with_their_parameters_and_response_models(

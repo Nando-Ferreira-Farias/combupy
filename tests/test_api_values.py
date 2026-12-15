@@ -125,3 +125,56 @@ def test_a_filter_query_answers_the_points_read_points_reads(api: TestClient) ->
         ],
     }
     assert answer == python("FPOWERGEN", body)
+
+
+MOVED = ("ticker", "from", "until", "until_inclusive", "time_zone")
+"""The query model's fields that the path and the query string give."""
+
+
+def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
+    api: TestClient,
+) -> None:
+    document = api.get("/openapi.json").json()
+
+    operation = document["paths"]["/api/tickers/{code}/values"]["post"]
+    assert operation["requestBody"] == {
+        "required": True,
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QueryBody"}}},
+    }
+    assert operation["responses"]["200"]["content"] == {
+        "application/json": {"schema": {"$ref": "#/components/schemas/Points"}}
+    }
+    schemas = document["components"]["schemas"]
+    query = Query.model_json_schema(ref_template="#/components/schemas/{model}")
+    body = schemas["QueryBody"]
+    assert body["properties"] == {
+        name: field for name, field in query["properties"].items() if name not in MOVED
+    }
+    assert set(body["properties"]) == {"dimensions", "issue", "resample"}
+    assert body["additionalProperties"] is False
+    for name, definition in query["$defs"].items():
+        assert schemas[name] == definition, name
+    assert set(schemas["Points"]["properties"]) == {
+        "ticker",
+        "time_zone",
+        "value_type",
+        "names",
+        "columns",
+        "records",
+    }
+
+
+def test_the_openapi_document_describes_the_short_forms_of_the_body(api: TestClient) -> None:
+    schemas = api.get("/openapi.json").json()["components"]["schemas"]
+
+    written = schemas["WrittenOperation"]
+    assert written["anyOf"] == [
+        {"$ref": "#/components/schemas/DimensionValue"},
+        {"$ref": "#/components/schemas/DimensionValueList"},
+        {"enum": ["keep", "pivot"], "type": "string"},
+        {"$ref": "#/components/schemas/Operation"},
+    ]
+    for short_form in ("a value or a list of values", "`keep`", "`pivot`"):
+        assert short_form in written["description"], short_form
+    assert {"const": "known_at", "type": "string"} in schemas["IssueMode"]["oneOf"]
+    assert '`"known_at"`' in schemas["IssueMode"]["description"]

@@ -201,6 +201,25 @@ def client(demo: Project) -> Iterator[TestClient]:
     client.close()
 
 
+TEST_PROJECT_URLS = "tests.testproject.urls"
+
+
+@pytest.fixture
+def project_routes(demo: Project, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """An HTTP client of the `demo` project's ASGI application, serving the test project's routes
+    (`tests/testproject/urls.py`): the project's own, beside combupy's built-in routes under
+    `/api/`.
+
+    The routes' module is imported afresh for the test, as `demo`'s own `urls.py` is.
+    """
+    monkeypatch.setenv("COMBUPY_ROOT_URLCONF", TEST_PROJECT_URLS)
+    monkeypatch.delitem(sys.modules, TEST_PROJECT_URLS, raising=False)
+    client = TestClient(get_asgi_application())
+    yield client
+    client.close()
+    sys.modules.pop(TEST_PROJECT_URLS, None)
+
+
 @pytest.fixture
 def wsgi_client(demo: Project) -> Iterator[httpx2.Client]:
     """An HTTP client of the `demo` project's WSGI application, as `client` is of its ASGI

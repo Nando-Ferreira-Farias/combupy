@@ -9,7 +9,10 @@ answers what Python wouldn't. The views and their response models are in a modul
 `catalog` (entity types, hierarchies, datasets).
 
 To add a route: if the Python API lacks the read it needs, add the read there first, then write
-the view and its response model in its area's module, and add the route to `api_routes`.
+the view and its models in its area's module, and add the route to `api_routes`. Describe the
+route in its view's docstring, and each model and field in its docstring, in GLOSSARY.md's terms:
+they are the OpenAPI document's descriptions, which its check (`tests/test_api_openapi.py`)
+requires of every route, parameter and schema.
 """
 
 from __future__ import annotations

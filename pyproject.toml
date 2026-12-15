@@ -73,6 +73,7 @@ dev = [
     "starlette>=1.10",
     "testcontainers>=4.15",
     "types-docutils>=0.23.1.20261212",
+    "uvicorn>=0.57",
 ]
 # Sphinx and its extensions, for the documentation site.
 docs = [

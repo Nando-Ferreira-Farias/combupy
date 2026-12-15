@@ -79,6 +79,13 @@ def boolean(value: Any) -> bool:
     return value
 
 
+def positive_integer(value: Any) -> int:
+    """A whole number greater than zero, such as `100`."""
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise ValueError(f"{value!r} is not a whole number greater than zero")
+    return value
+
+
 _INTERVAL_UNITS = ("week", "day", "hour", "minute")
 
 
@@ -102,6 +109,14 @@ def yes_or_no(variable: str) -> bool | str:
     if word in ("false", "0", "no", "off"):
         return False
     return variable  # `boolean` says why it isn't one.
+
+
+def whole_number(variable: str) -> int | str:
+    """A whole number, such as `100`."""
+    try:
+        return int(variable.strip())
+    except ValueError:
+        return variable  # `positive_integer` says why it isn't one.
 
 
 def comma_separated(variable: str) -> list[str]:
@@ -133,6 +148,8 @@ SETTINGS = (
     Setting("TIMESERIES_SCHEMA", "timeseries", text),
     Setting("TIMESERIES_CHUNK_INTERVAL", timedelta(days=7), interval),
     Setting("ROOT_URLCONF", None, module_name),
+    Setting("API_PAGE_LIMIT", 100, positive_integer, whole_number),
+    Setting("API_MAX_PAGE_LIMIT", 1000, positive_integer, whole_number),
 )
 KNOWN = {setting.name: setting for setting in SETTINGS}
 
@@ -167,6 +184,11 @@ class Settings:
             raise SettingsError(
                 f"TIMESERIES_SCHEMA is {self.TIMESERIES_SCHEMA!r}, but time series need a schema"
                 " of their own, neither REGISTRY_SCHEMA nor public"
+            )
+        if self.API_PAGE_LIMIT > self.API_MAX_PAGE_LIMIT:
+            raise SettingsError(
+                f"API_PAGE_LIMIT is {self.API_PAGE_LIMIT}, but a page holds at most"
+                f" API_MAX_PAGE_LIMIT results, {self.API_MAX_PAGE_LIMIT}"
             )
 
     @property
@@ -233,6 +255,18 @@ class Settings:
         """The module of the project's routes, such as `grid.urls`: the web application serves
         the routes of its `urlpatterns` list. `startproject` writes one."""
         return cast(str | None, self._values["ROOT_URLCONF"])
+
+    @property
+    def API_PAGE_LIMIT(self) -> int:
+        """The number of results a page of a list of the HTTP API holds when the request gives no
+        `limit` (default 100)."""
+        return cast(int, self._values["API_PAGE_LIMIT"])
+
+    @property
+    def API_MAX_PAGE_LIMIT(self) -> int:
+        """The most results a page of a list of the HTTP API holds: the largest `limit` a request
+        may give (default 1000)."""
+        return cast(int, self._values["API_MAX_PAGE_LIMIT"])
 
     def import_models(self) -> list[ModuleType]:
         """Import the MODELS modules."""

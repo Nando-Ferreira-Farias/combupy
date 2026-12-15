@@ -117,6 +117,72 @@ def test_the_module_of_the_project_s_routes_must_be_a_module_name(
     assert str(raised.value) == f"ROOT_URLCONF (from demo.settings): {written} is not a module name"
 
 
+def test_a_page_of_a_list_holds_100_results_by_default_and_at_most_1000(project: Project) -> None:
+    settings = load_settings()
+
+    assert settings.API_PAGE_LIMIT == 100
+    assert settings.API_MAX_PAGE_LIMIT == 1000
+
+
+def test_the_page_limits_are_whole_numbers_from_the_environment_or_the_settings_module(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project.write("demo/__init__.py", "")
+    project.write("demo/settings.py", "API_MAX_PAGE_LIMIT = 5000\n")
+    monkeypatch.setenv("COMBUPY_API_PAGE_LIMIT", " 250 ")
+
+    settings = load_settings("demo.settings")
+
+    assert settings.API_PAGE_LIMIT == 250
+    assert settings.API_MAX_PAGE_LIMIT == 5000
+
+
+@pytest.mark.parametrize(
+    ("variable", "written", "problem"),
+    [
+        ("API_PAGE_LIMIT", "many", "'many' is not a whole number greater than zero"),
+        ("API_PAGE_LIMIT", "0", "0 is not a whole number greater than zero"),
+        ("API_MAX_PAGE_LIMIT", "-5", "-5 is not a whole number greater than zero"),
+        ("API_MAX_PAGE_LIMIT", "2.5", "'2.5' is not a whole number greater than zero"),
+    ],
+)
+def test_an_unreadable_page_limit_is_an_error(
+    project: Project, monkeypatch: pytest.MonkeyPatch, variable: str, written: str, problem: str
+) -> None:
+    monkeypatch.setenv(f"COMBUPY_{variable}", written)
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == f"{variable} (from COMBUPY_{variable}): {problem}"
+
+
+@pytest.mark.parametrize("written", ["True", "100.0", "'100'"])
+def test_a_page_limit_in_the_settings_module_is_an_int(project: Project, written: str) -> None:
+    project.write("demo/__init__.py", "")
+    project.write("demo/settings.py", f"API_PAGE_LIMIT = {written}\n")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings("demo.settings")
+
+    assert str(raised.value) == (
+        f"API_PAGE_LIMIT (from demo.settings): {written} is not a whole number greater than zero"
+    )
+
+
+def test_the_default_page_limit_can_t_exceed_the_maximum(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_API_PAGE_LIMIT", "2000")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == (
+        "API_PAGE_LIMIT is 2000, but a page holds at most API_MAX_PAGE_LIMIT results, 1000"
+    )
+
+
 def test_folders_default_to_data_and_migrations_in_the_project_root(
     project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:

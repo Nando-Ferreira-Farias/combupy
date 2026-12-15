@@ -7,6 +7,8 @@ writes a model, or any value JSON can hold once converted, as a JSON body:
 - compact UTF-8 (`{"a":1}`), as Starlette writes JSON;
 - instants as ISO 8601 timestamps with the offset of a time zone, dates as ISO dates;
 - decimals as strings, so that they keep every digit;
+- a float's NaN and infinities as the strings `NaN`, `Infinity` and `-Infinity`, as a decimal's
+  are, since JSON has no such numbers;
 - a `combupy.periods.Period` as `{"from": ..., "to": ...}`, null for an open end.
 
 Those are the conversions of `combupy show --json` (`combupy.cli.output.json_value`), so that

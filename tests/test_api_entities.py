@@ -10,6 +10,7 @@ TIME_ZONE. The story is site S, whose capacity test.sample changes from 100 to 1
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -21,6 +22,8 @@ from starlette.testclient import TestClient
 from combupy.models import EntityType
 from combupy.query import entities
 from combupy.registry import current
+from combupy.sync import AttributeVersion, Claim, Dataset, DesiredState, sync
+from tests.testproject.models import Machine
 
 pytestmark = pytest.mark.usefixtures("project_data")
 
@@ -185,3 +188,27 @@ def test_an_unknown_entity_type_is_not_found(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert problem_of(response)["detail"] == "there is no entity type plant"
+
+
+def test_a_float_s_nan_and_infinities_are_written_as_strings(client: TestClient) -> None:
+    """JSON has no NaN or infinity: they are the strings Python's `float` reads back."""
+    floats = Dataset("test.floats", kind="source", priority=50)
+    efficiencies = {"m.nan": math.nan, "m.inf": math.inf, "m.minus.inf": -math.inf}
+    sync(
+        DesiredState(
+            floats,
+            claims=[Claim(key, Machine, key) for key in efficiencies],
+            attributes=[
+                AttributeVersion(key, Machine, {"status": "testing", "efficiency": efficiency})
+                for key, efficiency in efficiencies.items()
+            ],
+        )
+    )
+
+    machines = {
+        machine["key"]: machine["attributes"]["efficiency"]
+        for machine in listed(client, "machine")
+        if machine["key"] in efficiencies
+    }
+
+    assert machines == {"m.nan": "NaN", "m.inf": "Infinity", "m.minus.inf": "-Infinity"}

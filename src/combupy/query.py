@@ -153,11 +153,7 @@ class QuerySet[E: EntityType]:
     def __getitem__(self, index: slice) -> list[E]:
         """The entities of the slice `index` of these, such as `[:100]` for the first 100, read
         without the rest. Its bounds can't be negative, and it takes no step."""
-        start, stop = index.start or 0, index.stop
-        if index.step is not None or start < 0 or (stop is not None and stop < 0):
-            raise TypeError(f"a queryset takes a slice such as [:100], not {index}")
-        limit = None if stop is None else max(stop - start, 0)
-        return self._fetch(current(), start, limit)
+        return self._fetch(current(), *slice_bounds(index))
 
     def _code(self) -> str:
         code = self.entity_type._meta.code
@@ -226,6 +222,17 @@ class QuerySet[E: EntityType]:
             *[where.order(name) for name in self.ordering], t.entity.c.key.collate("C")
         )
         return query, attributes
+
+
+def slice_bounds(index: slice) -> tuple[int, int | None]:
+    """The offset and the limit (None: no limit) of a read's slice `index`, such as `[:100]`.
+
+    Raises TypeError for a slice with a negative bound or a step, which a read doesn't take.
+    """
+    start, stop = index.start or 0, index.stop
+    if index.step is not None or start < 0 or (stop is not None and stop < 0):
+        raise TypeError(f"a queryset takes a slice such as [:100], not {index}")
+    return start, None if stop is None else max(stop - start, 0)
 
 
 def _version_in_force(registry: Registry, code: str, at: datetime) -> LateralFromClause:

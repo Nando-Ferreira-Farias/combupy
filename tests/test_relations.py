@@ -7,6 +7,7 @@ America/Santiago.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -18,7 +19,7 @@ import combupy
 from combupy.models import Relation
 from combupy.periods import Period
 from combupy.registry import Registry
-from combupy.relations import relation
+from combupy.relations import position, relation
 from combupy.sync import (
     Claim,
     Close,
@@ -365,3 +366,42 @@ def test_a_read_keeps_the_versions_that_name_an_entity_in_any_entity_column() ->
         ("cl.machine.m2", "cl.site.t", Decimal(1), "test.other")
     ]
     assert rows(naming_m3) == []
+
+
+@pytest.mark.usefixtures("supplies")
+def test_a_read_goes_on_after_a_version_s_position_so_that_pages_give_every_version_once() -> None:
+    read = relation("supply").as_of("2019-01-01")
+    every = list(read)
+
+    pages = []
+    page = read[:2]
+    while page:
+        pages.append(rows(page))
+        page = read.after(position(page[-1]))[:2]
+
+    assert [row[:4] for row in rows(every)] == [
+        ("cl.machine.m1", "cl.site.s", Decimal(1), "test.sample"),
+        ("cl.machine.m1", "cl.site.s", Decimal("0.6"), "test.other"),
+        ("cl.machine.m2", "cl.site.t", Decimal(1), "test.other"),
+    ]
+    assert [len(page) for page in pages] == [2, 1]
+    assert [row for page in pages for row in page] == rows(every)
+    assert position(every[0]) == ("cl.machine.m1", "cl.site.s", 0, "test.sample")
+    assert rows(read.naming(entity_id(SITE_S.key)).after(position(every[0]))) == rows(every[1:2])
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [("cl.machine.m1", "cl.site.s", 0), ("cl.machine.m1", "cl.site.s", "0", "test.sample"), ()],
+)
+@pytest.mark.usefixtures("registry")
+def test_a_position_that_isn_t_one_of_the_relation_s_versions_is_refused(
+    malformed: tuple[str | int, ...],
+) -> None:
+    expected = (
+        f"{malformed!r} is not a position of a supply version: give the keys of its machine and"
+        " site, then its dataset's priority and key"
+    )
+
+    with pytest.raises(ValueError, match=f"^{re.escape(expected)}$"):
+        relation("supply").all().after(malformed)

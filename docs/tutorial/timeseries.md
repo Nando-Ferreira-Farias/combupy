@@ -53,6 +53,11 @@ TIMESERIES_CHUNK_INTERVAL = "7 days"
 
 # The module of the project's routes, which its web application serves (combupy[api]).
 ROOT_URLCONF = "grid.urls"
+
+# The lists of the HTTP API come in pages: the number of results a page holds when a request
+# gives no limit, and the most a request may ask for.
+API_PAGE_LIMIT = 100
+API_MAX_PAGE_LIMIT = 1000
 ```
 
 `migrate` now creates the `timescaledb` extension when the database lacks it, then applies

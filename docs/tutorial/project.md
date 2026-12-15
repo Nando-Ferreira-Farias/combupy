@@ -70,6 +70,11 @@ TIMESERIES_CHUNK_INTERVAL = "7 days"
 
 # The module of the project's routes, which its web application serves (combupy[api]).
 ROOT_URLCONF = "grid.urls"
+
+# The lists of the HTTP API come in pages: the number of results a page holds when a request
+# gives no limit, and the most a request may ask for.
+API_PAGE_LIMIT = 100
+API_MAX_PAGE_LIMIT = 1000
 ```
 
 combupy also prints instants in this time zone, and an instant at the start of a day as a plain

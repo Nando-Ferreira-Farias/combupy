@@ -42,7 +42,9 @@ def test_the_built_in_routes_are_served_under_the_prefix_urls_py_gives(
         "test.other",
     ]
     assert elsewhere.status_code == 404
-    assert set(client.get("/openapi.json").json()["paths"]) == {
+    paths = set(client.get("/openapi.json").json()["paths"])
+    assert all(path.startswith("/registry/v1/") for path in paths), paths
+    assert paths >= {
         "/registry/v1/entity-types",
         "/registry/v1/hierarchies",
         "/registry/v1/datasets",

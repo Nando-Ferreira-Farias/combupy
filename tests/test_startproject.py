@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import importlib
+import sys
 
+import httpx2
 import pytest
+from starlette.testclient import TestClient
 
 from combupy.cli import main
 from combupy.conf import SETTINGS, load_settings
@@ -37,8 +40,31 @@ def test_a_new_project_s_settings_module_writes_every_setting_but_the_database_u
 
     written = {name for name in vars(module) if name.isupper()}
     assert written == {setting.name for setting in SETTINGS} - {"DATABASE_URL"}
-    for name in written - {"MODELS", "DATA_DIR", "MIGRATIONS_DIR"}:
+    for name in written - {"MODELS", "DATA_DIR", "MIGRATIONS_DIR", "ROOT_URLCONF"}:
         assert getattr(settings, name) == getattr(defaults, name), name
+    assert settings.ROOT_URLCONF == "demo.urls"
+
+
+def test_a_new_project_s_server_files_import_and_serve_the_built_in_routes(
+    demo: Project,
+) -> None:
+    package = demo.root / "demo"
+    assert {"urls.py", "asgi.py", "wsgi.py"} <= {path.name for path in package.iterdir()}
+    # As a server run from the project's root has it. The `project` fixture restores the path.
+    sys.path.insert(0, str(demo.root))
+
+    urls = importlib.import_module("demo.urls")
+    asgi = importlib.import_module("demo.asgi")
+    wsgi = importlib.import_module("demo.wsgi")
+
+    assert urls.urlpatterns
+    served = TestClient(asgi.application).get("/openapi.json")
+    transport = httpx2.WSGITransport(app=wsgi.application)
+    with httpx2.Client(transport=transport, base_url="http://testserver") as client:
+        served_through_wsgi = client.get("/openapi.json")
+    for response in (served, served_through_wsgi):
+        assert response.status_code == 200
+        assert "/api/datasets" in response.json()["paths"]
 
 
 def test_startproject_writes_the_project_into_the_directory_given(

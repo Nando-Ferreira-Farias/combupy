@@ -67,6 +67,9 @@ COMMANDS: list[str] = []
 TIMESERIES = False
 TIMESERIES_SCHEMA = "timeseries"
 TIMESERIES_CHUNK_INTERVAL = "7 days"
+
+# The module of the project's routes, which its web application serves (combupy[api]).
+ROOT_URLCONF = "grid.urls"
 ```
 
 combupy also prints instants in this time zone, and an instant at the start of a day as a plain

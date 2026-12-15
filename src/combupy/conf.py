@@ -58,6 +58,13 @@ def folder(value: Any) -> Path:
     return Path(value)
 
 
+def module_name(value: Any) -> str:
+    """A module name, importable from the project's root, such as `grid.urls`."""
+    if not isinstance(value, str) or not all(part.isidentifier() for part in value.split(".")):
+        raise ValueError(f"{value!r} is not a module name")
+    return value
+
+
 def module_names(value: Any) -> tuple[str, ...]:
     """A list of module names, each importable from the project's root."""
     if not isinstance(value, list | tuple) or not all(isinstance(name, str) for name in value):
@@ -125,6 +132,7 @@ SETTINGS = (
     Setting("TIMESERIES", False, boolean, yes_or_no),
     Setting("TIMESERIES_SCHEMA", "timeseries", text),
     Setting("TIMESERIES_CHUNK_INTERVAL", timedelta(days=7), interval),
+    Setting("ROOT_URLCONF", None, module_name),
 )
 KNOWN = {setting.name: setting for setting in SETTINGS}
 
@@ -220,22 +228,36 @@ class Settings:
         """The length of time each chunk of a data table covers (default 7 days)."""
         return cast(timedelta, self._values["TIMESERIES_CHUNK_INTERVAL"])
 
+    @property
+    def ROOT_URLCONF(self) -> str | None:
+        """The module of the project's routes, such as `grid.urls`: the web application serves
+        the routes of its `urlpatterns` list. `startproject` writes one."""
+        return cast(str | None, self._values["ROOT_URLCONF"])
+
     def import_models(self) -> list[ModuleType]:
         """Import the MODELS modules."""
-        return self._import("MODELS")
+        return [self._import("MODELS", name) for name in self.MODELS]
 
     def import_commands(self) -> list[ModuleType]:
         """Import the COMMANDS modules."""
-        return self._import("COMMANDS")
+        return [self._import("COMMANDS", name) for name in self.COMMANDS]
 
-    def _import(self, name: str) -> list[ModuleType]:
-        modules = []
-        for module_name in self._values[name]:
-            try:
-                modules.append(import_from_project(self.root, module_name))
-            except ImportError as error:
-                raise self._error(name, f"cannot import {module_name!r} ({error})") from None
-        return modules
+    def import_urlconf(self) -> ModuleType:
+        """Import the ROOT_URLCONF module."""
+        if self.ROOT_URLCONF is None:
+            raise SettingsError(
+                "ROOT_URLCONF is not set, so the web application has no routes. Set ROOT_URLCONF"
+                " in the settings module to the module of the project's routes, such as"
+                " grid.urls."
+            )
+        return self._import("ROOT_URLCONF", self.ROOT_URLCONF)
+
+    def _import(self, name: str, module: str) -> ModuleType:
+        """Import the module `module`, which the setting `name` names."""
+        try:
+            return import_from_project(self.root, module)
+        except ImportError as error:
+            raise self._error(name, f"cannot import {module!r} ({error})") from None
 
     def _error(self, name: str, problem: str) -> SettingsError:
         return SettingsError(f"{name} (from {self._written[name].source}): {problem}")

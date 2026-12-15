@@ -55,6 +55,13 @@ This page is generated from combupy's docstrings.
    :members:
 ```
 
+## The datasets: `combupy.datasets`
+
+```{eval-rst}
+.. automodule:: combupy.datasets
+   :members:
+```
+
 ## Sync and versioned writes: `combupy.sync`
 
 ```{eval-rst}
@@ -165,6 +172,46 @@ The {doc}`ticker files reference <ticker-files>` describes the files.
 ```{eval-rst}
 .. automodule:: combupy.timeseries.ticker_plan
    :members:
+```
+
+## The HTTP API: `combupy.web`
+
+The HTTP API needs `combupy[api]`.
+
+```{eval-rst}
+.. automodule:: combupy.web
+   :members: get_asgi_application, get_wsgi_application
+```
+
+### Declaring routes: `combupy.web.routing`
+
+```{eval-rst}
+.. automodule:: combupy.web.routing
+   :members: route, include, ApiRoute
+```
+
+### The built-in routes: `combupy.web.api`
+
+```{eval-rst}
+.. automodule:: combupy.web.api
+   :members: api_routes
+```
+
+### Answers and errors: `combupy.web.responses` and `combupy.web.problems`
+
+```{eval-rst}
+.. automodule:: combupy.web.responses
+   :members: ResponseModel, Page, json_response, json_body
+
+.. automodule:: combupy.web.problems
+   :members: Problem, ProblemItem, ProblemError
+```
+
+### The OpenAPI document: `combupy.web.openapi`
+
+```{eval-rst}
+.. automodule:: combupy.web.openapi
+   :members: openapi_document
 ```
 
 ## Instants and periods: `combupy.periods`

@@ -16,6 +16,10 @@ cd "$work"
 "$work/venv/bin/combupy" startproject demo
 # The template's empty folders reach the wheel only through their placeholder files.
 test -d demo/migrations && test -d demo/data
+# The project's server files: its routes, and its ASGI and WSGI applications.
+for file in urls.py asgi.py wsgi.py; do
+  test -f "demo/demo/$file" || { echo "startproject wrote no demo/demo/$file" >&2; exit 1; }
+done
 # startproject installs the agent skills from the wheel: each with every file the repo has.
 for skill in "$repo"/src/combupy/skills/*/SKILL.md; do
   name="$(basename "$(dirname "$skill")")"

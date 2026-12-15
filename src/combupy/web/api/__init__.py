@@ -47,4 +47,10 @@ def api_routes() -> list[BaseRoute]:
             parameters=entities.EntityParameters,
             response_model=entity_facts.Claims,
         ),
+        route(
+            "/entities/{id}/attribute-versions",
+            entity_facts.list_attribute_versions,
+            parameters=entities.EntityParameters,
+            response_model=entity_facts.AttributeVersions,
+        ),
     ]

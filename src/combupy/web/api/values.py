@@ -6,9 +6,16 @@ range and the time zone (`from`, `until`, `until_inclusive` and `tz`), and the J
 of the query model's JSON form: the dimension operations, the issue mode and resample
 (`QueryBody`). They are merged into one `Query`, which is read and checked as in Python.
 
+An invalid query is one 422 problem that lists every problem: the fields the body can't state,
+then either the query model's validation errors, each pointing where it is in the body
+(`ProblemItem.pointer`), or the problems of the query against the ticker's definition
+(`Query.problems`, and the `QueryError` of `read_points`). The query model can only check a query
+against the ticker once it has read it, so a body it can't read gets those problems first.
+
 `Points` is the answer: the result's column names and records, and the `columns` map of a pivoted
-result. Every route that answers points answers it, from the `QueryResult` that the Python API
-reads, with `Points.of`.
+result. A route that answers points answers it, from the `QueryResult` that the Python API reads,
+with `Points.of`, and takes `combupy.web.parameters.RangeParameters` for its range and `tz`. The
+view reads its body, then reads and writes the answer in the threadpool.
 """
 
 from __future__ import annotations

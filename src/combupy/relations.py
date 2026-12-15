@@ -46,10 +46,6 @@ if TYPE_CHECKING:
     from combupy.catalog import RelationInfo
     from combupy.models import Relation
 
-type Position = tuple[str | int, ...]
-"""Where a version stands in the order of its relation's reads: the keys of the entities in its
-entity columns, in the relation's order, then its dataset's priority and key (see `position`)."""
-
 
 @dataclass(frozen=True)
 class RelationQuerySet[R: Relation]:
@@ -60,8 +56,8 @@ class RelationQuerySet[R: Relation]:
     """None: now, when the query runs."""
     entity: int | None = None
     """The id of an entity: only the versions that name it in one of their entity columns."""
-    following: Position | None = None
-    """Only the versions after this position in the order."""
+    following: tuple[str | int, ...] | None = None
+    """Only the versions after this position in the order (see `position`)."""
 
     def as_of(self, instant: InstantLike) -> RelationQuerySet[R]:
         """The versions in force at `instant`."""
@@ -161,7 +157,7 @@ def relation(code: str) -> RelationManager[Relation]:
     return RelationManager(cast(type["Relation"], catalog.relations[code].declaration))
 
 
-def position(version: Relation) -> Position:
+def position(version: Relation) -> tuple[str | int, ...]:
     """Where `version` stands in the order of its relation's reads: the keys of the entities in
     its entity columns, in the relation's order, then its dataset's priority and key. A read
     `after` it goes on with the versions that follow it."""

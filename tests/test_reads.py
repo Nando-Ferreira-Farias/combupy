@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 
 import combupy
+from combupy.query import entities, entity
 from combupy.registry import Registry
 from combupy.sync import Claim, Dataset, DesiredState, sync
 from tests.testproject.models import AdminArea, Country, Region
@@ -52,3 +53,51 @@ def test_reads_inside_as_of_default_to_its_instant() -> None:
 
     assert then == ["cl"]
     assert now == ["cl", "cl.region.nuble"]
+
+
+def test_an_entity_type_code_reads_the_same_entities_as_its_class() -> None:
+    by_code = entities("admin_area").as_of("2019-01-01")
+    by_class = AdminArea.objects.as_of("2019-01-01")
+
+    assert [(type(area), area.key, area.name) for area in by_code] == [
+        (Country, "cl", "Chile"),
+        (Region, "cl.region.nuble", "Ñuble"),
+    ]
+    assert list(by_code) == list(by_class)
+    assert list(entities("region").filter(key="cl.region.nuble")) == list(
+        Region.objects.filter(key="cl.region.nuble")
+    )
+
+
+def test_an_unknown_entity_type_code_reads_nothing_and_says_so() -> None:
+    with pytest.raises(LookupError, match=r"^there is no entity type plant$"):
+        entities("plant")
+
+
+def test_an_entity_is_read_by_its_id_whatever_its_type() -> None:
+    nuble = Region.objects.as_of("2019-01-01").get(key="cl.region.nuble")
+
+    found = entity(nuble.id, "2019-01-01")
+
+    assert type(found) is Region
+    assert (found.id, found.key, found.name) == (nuble.id, "cl.region.nuble", "Ñuble")
+    with combupy.as_of("2019-01-01"):
+        assert entity(nuble.id) == nuble
+
+
+def test_an_entity_read_by_id_must_exist_at_the_instant() -> None:
+    nuble = Region.objects.as_of("2019-01-01").get(key="cl.region.nuble")
+
+    with pytest.raises(Region.DoesNotExist, match=r"^no region entity matches id="):
+        entity(nuble.id, "2018-01-01")
+    with pytest.raises(LookupError, match=r"^there is no entity 0$"):
+        entity(0)
+
+
+def test_a_sliced_read_reads_only_the_entities_in_the_slice() -> None:
+    areas = entities("admin_area").as_of("2019-01-01").order_by("-key")
+
+    assert [area.key for area in areas[:1]] == ["cl.region.nuble"]
+    assert [area.key for area in areas[1:]] == ["cl"]
+    assert [area.key for area in areas[1:1]] == []
+    assert [area.key for area in areas.filter(key="cl")[:5]] == ["cl"]

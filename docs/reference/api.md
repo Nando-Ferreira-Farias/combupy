@@ -31,7 +31,7 @@ This page is generated from combupy's docstrings.
 
 ```{eval-rst}
 .. automodule:: combupy.query
-   :members: as_of, current_instant, Manager, QuerySet, LOOKUPS, QueryError
+   :members: as_of, current_instant, entities, entity, Manager, QuerySet, LOOKUPS, QueryError
 ```
 
 ## Reading hierarchies: `combupy.hierarchies`
@@ -195,6 +195,16 @@ The HTTP API needs `combupy[api]`.
 ```{eval-rst}
 .. automodule:: combupy.web.api
    :members: api_routes
+```
+
+### Parameters and paging: `combupy.web.parameters` and `combupy.web.paging`
+
+```{eval-rst}
+.. automodule:: combupy.web.parameters
+   :members: Parameters, TimeZoneParameters, AsOfParameters, read_with, problem, malformed
+
+.. automodule:: combupy.web.paging
+   :members: PageParameters, cursor, read_cursor
 ```
 
 ### Answers and errors: `combupy.web.responses` and `combupy.web.problems`

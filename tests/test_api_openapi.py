@@ -123,9 +123,9 @@ def test_the_entity_routes_are_described_with_their_parameters_and_response_mode
     for name in ("code", "key", "as_of", "tz", "cursor"):
         assert parameters[name]["schema"] == {"type": "string"}, name
     assert [(p["name"], p["in"], p["required"], p["schema"]) for p in one["parameters"]] == [
+        ("id", "path", True, {"type": "integer"}),
         ("tz", "query", False, {"type": "string"}),
         ("as_of", "query", False, {"type": "string"}),
-        ("id", "path", True, {"type": "integer"}),
     ]
 
 

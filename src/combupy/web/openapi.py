@@ -104,7 +104,7 @@ def _operation(route: Route, references: References) -> dict[str, Any]:
 
 def _parameters(route: Route, model: type[Parameters]) -> list[dict[str, Any]]:
     """The OpenAPI parameters of `route`, which `model` declares: those its path names are path
-    parameters, which are required, and the others are query parameters."""
+    parameters, which are required and come first, and the others are query parameters."""
     schema = model.model_json_schema(ref_template=SCHEMAS)
     required = set(schema.get("required", ()))
     parameters = []
@@ -131,4 +131,4 @@ def _parameters(route: Route, model: type[Parameters]) -> list[dict[str, Any]]:
         if "description" in field:
             parameter["description"] = field["description"]
         parameters.append(parameter)
-    return parameters
+    return sorted(parameters, key=lambda parameter: parameter["in"] != "path")  # Path first.

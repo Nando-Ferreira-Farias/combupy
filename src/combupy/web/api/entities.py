@@ -23,7 +23,13 @@ from combupy.web.problems import ProblemError
 from combupy.web.responses import Page, Period, ResponseModel, json_response
 
 type AttributeValue = Annotated[
-    Any, WithJsonSchema({"type": ["string", "number", "boolean", "null"]})
+    Any,
+    WithJsonSchema(
+        {
+            "type": ["string", "number", "boolean", "null"],
+            "description": "An attribute's value: see the attributes of an entity.",
+        }
+    ),
 ]
 """An attribute's value, as JSON writes it (see `Entity.attributes`)."""
 

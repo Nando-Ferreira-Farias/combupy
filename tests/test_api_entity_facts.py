@@ -123,3 +123,121 @@ def test_every_dataset_s_attribute_versions_are_listed_with_the_ones_readers_see
         (after, "2020-07-01"),
     ]:
         assert marks(answered) == read_marks(entity_facts(site_s(), instant).attributes)
+
+
+@pytest.mark.parametrize("facts", ["claims", "attribute-versions"])
+def test_before_an_entity_exists_readers_see_none_of_its_claims_and_versions(
+    client: TestClient, facts: str
+) -> None:
+    results = read(client, f"/api/entities/{site_s()}/{facts}", as_of="2014-01-01")
+
+    assert [version["dataset"] for version in results] == (
+        ["test.sample", "test.other"]
+        if facts == "claims"
+        else ["test.other", "test.sample", "test.sample"]
+    )
+    assert [version["seen"] for version in results] == [False] * len(results)
+
+
+@pytest.mark.parametrize("facts", ["claims", "attribute-versions"])
+def test_an_unknown_entity_id_is_not_found(client: TestClient, facts: str) -> None:
+    response = client.get(f"/api/entities/999999/{facts}")
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "detail": "there is no entity 999999",
+        "errors": [{"detail": "there is no entity 999999"}],
+    }
+
+
+@pytest.mark.parametrize("facts", ["claims", "attribute-versions"])
+def test_an_id_that_is_not_a_whole_number_is_malformed(client: TestClient, facts: str) -> None:
+    response = client.get(f"/api/entities/s/{facts}")
+
+    assert response.status_code == 400
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json()["errors"] == [
+        {"detail": "id: 's' is not an entity id, which is a whole number", "parameter": "id"}
+    ]
+
+
+def test_tz_reads_a_plain_date_as_of_and_writes_validity_periods_in_its_zone(
+    client: TestClient,
+) -> None:
+    """2020-07-01 starts at 04:00 UTC in Santiago, when test.sample's capacity of 130 MW starts,
+    so at midnight UTC readers still see 100 MW."""
+    path = f"/api/entities/{site_s()}/attribute-versions"
+    in_santiago = read(client, path, as_of="2020-07-01")
+    in_utc = read(client, path, as_of="2020-07-01", tz="UTC")
+
+    assert [version["seen"] for version in in_santiago] == [False, False, True]
+    assert [version["seen"] for version in in_utc] == [False, True, False]
+    assert [version["valid"] for version in in_utc] == [
+        {"from": "2014-06-01T04:00:00+00:00", "to": None},
+        {"from": "2015-03-01T03:00:00+00:00", "to": "2020-07-01T04:00:00+00:00"},
+        {"from": "2020-07-01T04:00:00+00:00", "to": None},
+    ]
+    assert marks(in_utc) == read_marks(
+        entity_facts(site_s(), "2020-07-01T00:00:00+00:00").attributes
+    )
+
+
+def test_an_entity_has_attribute_versions_for_each_type_of_its_lineage(
+    client: TestClient,
+) -> None:
+    """Region Ñuble's area is an administrative area's attribute, which its region type
+    inherits."""
+    nuble = entities("region").get(key="cl.region.nuble")
+
+    versions = read(client, f"/api/entities/{nuble.id}/attribute-versions", as_of="2019-01-01")
+
+    assert versions == [
+        {
+            "dataset": "test.sample",
+            "priority": 10,
+            "seen": True,
+            "key": "cl.region.nuble",
+            "type": "admin_area",
+            "attributes": {"area_km2": "13089.22"},
+            "valid": {"from": "2018-09-06T00:00:00-03:00", "to": None},
+        }
+    ]
+
+
+def test_attribute_values_are_written_as_an_entity_s_attributes_are(client: TestClient) -> None:
+    """Machine m2 is held in reserve from 2021, backing up machine m1: a numeric value reads as a
+    string, a reference as the key of the entity it names, a code as its code, and a date as an
+    ISO date. A version leaves out the attributes it gives no value, which are null."""
+    m2 = entities("machine").as_of("2022-01-01").get(key="cl.machine.m2")
+
+    versions = read(client, f"/api/entities/{m2.id}/attribute-versions", as_of="2022-01-01")
+
+    assert [(version["seen"], version["attributes"]) for version in versions] == [
+        (
+            False,
+            {
+                "capacity_mw": "50",
+                "status": "operating",
+                "commissioned": "2009-12-15",
+                "technology": "hydro",
+            },
+        ),
+        (
+            True,
+            {
+                "capacity_mw": "50",
+                "status": "reserve",
+                "commissioned": "2009-12-15",
+                "technology": "hydro",
+                "backs_up": "cl.machine.m1",
+            },
+        ),
+    ]
+    seen = client.get(f"/api/entities/{m2.id}", params={"as_of": "2022-01-01"}).json()
+    assert {
+        name: value for name, value in seen["attributes"].items() if value is not None
+    } == versions[1]["attributes"]

@@ -98,11 +98,11 @@ class AttributeVersion(ResponseModel):
     above it, such as `site`. An entity has versions for each type of its lineage that declares
     attributes."""
     attributes: dict[str, AttributeValue]
-    """The values of the attributes the entity type declares, by name, null for a value the
-    version leaves out. Numeric values are strings, to keep every digit; dates are ISO dates and
-    timestamps ISO 8601 timestamps with the offset of the response's time zone; a code is its
-    code and a reference the key of the entity it names. A float's NaN and infinities are the
-    strings `NaN`, `Infinity` and `-Infinity`."""
+    """The values the version gives the attributes the entity type declares, by name. An
+    attribute the version leaves out is null. Numeric values are strings, to keep every digit;
+    dates are ISO dates and timestamps ISO 8601 timestamps with the offset of the response's
+    time zone; a code is its code and a reference the key of the entity it names. A float's NaN
+    and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
     valid: Period
     """The version's validity period."""
 

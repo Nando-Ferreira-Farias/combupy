@@ -7,7 +7,9 @@ A project's `urls.py` includes them under a prefix of its choice, `/api` in a ne
 Each route is a thin view over combupy's public Python API, which holds every rule: a route never
 answers what Python wouldn't. The views and their response models are in a module per area:
 `catalog` (entity types, hierarchies, datasets), `entities`, `entity_facts` (an entity's claims
-and attribute versions), and `hierarchies` (ancestors, descendants and trees).
+and attribute versions), `hierarchies` (ancestors, descendants and trees) and, when the project's
+TIMESERIES setting is on, `values` (querying a ticker). With TIMESERIES off, the time-series routes
+aren't mounted, and the OpenAPI document leaves them out.
 
 To add a route: if the Python API lacks the read it needs, add the read there first, then write
 the view and its models in its area's module, and add the route to `api_routes`. Describe the
@@ -20,13 +22,15 @@ from __future__ import annotations
 
 from starlette.routing import BaseRoute
 
-from combupy.web.api import catalog, entities, entity_facts, hierarchies
+from combupy.registry import current
+from combupy.web.api import catalog, entities, entity_facts, hierarchies, values
 from combupy.web.routing import route
 
 
 def api_routes() -> list[BaseRoute]:
-    """combupy's built-in routes, for a project's `urlpatterns`."""
-    return [
+    """combupy's built-in routes, for a project's `urlpatterns`: the time-series routes only
+    when the current project's TIMESERIES setting is on."""
+    routes: list[BaseRoute] = [
         route("/entity-types", catalog.list_entity_types, response_model=catalog.EntityTypes),
         route("/hierarchies", catalog.list_hierarchies, response_model=catalog.Hierarchies),
         route("/datasets", catalog.list_datasets, response_model=catalog.Datasets),
@@ -73,3 +77,15 @@ def api_routes() -> list[BaseRoute]:
             response_model=hierarchies.Tree,
         ),
     ]
+    if current().settings.TIMESERIES:
+        routes += [
+            route(
+                "/tickers/{code}/values",
+                values.query_values,
+                methods=("POST",),
+                parameters=values.ValuesParameters,
+                request_model=values.QueryBody,
+                response_model=values.Points,
+            ),
+        ]
+    return routes

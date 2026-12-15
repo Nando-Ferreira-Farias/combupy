@@ -9,7 +9,8 @@ problem is the one item of its `errors`.
 A view answers an error by raising `ProblemError`. The routing's own errors become problems too:
 404 for a path that no route matches, and 405, with the `Allow` header, for a method the route
 doesn't answer. Malformed parameters answer 400, with an item for each that names it in
-`parameter` (see `combupy.web.parameters`). A read that waits longer than DATABASE_POOL_TIMEOUT
+`parameter` (see `combupy.web.parameters`). A problem with a JSON body points at where it is in
+`pointer`. A read that waits longer than DATABASE_POOL_TIMEOUT
 for a connection to the database gets 503. Any other error is unexpected: `InternalErrors` answers
 it as a 500 problem that says only that an internal error happened, or, with the DEBUG setting
 on, a `DebugProblem` that also shows the exception and its traceback. Either way, it logs the
@@ -49,6 +50,9 @@ class ProblemItem(ResponseModel):
     """What is wrong, and how to put it right."""
     parameter: str | None = Field(default=None, exclude_if=lambda value: value is None)
     """The path or query parameter at fault, when the problem is with one. Left out otherwise."""
+    pointer: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    """Where in the request's JSON body the problem is, when it is with the body: a JSON Pointer
+    (RFC 6901), such as `/dimensions/fuel`, or `""` for the whole body. Left out otherwise."""
 
 
 class Problem(ResponseModel):

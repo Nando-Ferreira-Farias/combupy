@@ -9,12 +9,14 @@ January 1, 2 and 3. Plain dates are local days in America/Santiago, the demo pro
 
 from __future__ import annotations
 
+import json
 import math
 from datetime import datetime
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
 
+import httpx2
 import pytest
 from starlette.testclient import TestClient
 
@@ -353,6 +355,17 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
     assert body["additionalProperties"] is False
     for name, definition in query["$defs"].items():
         assert schemas[name] == definition, name
+    parameters = {
+        parameter["name"]: (parameter["in"], parameter["required"], parameter["schema"])
+        for parameter in operation["parameters"]
+    }
+    assert parameters == {
+        "code": ("path", True, {"type": "string"}),
+        "tz": ("query", False, {"type": "string"}),
+        "from": ("query", False, {"type": "string"}),
+        "until": ("query", False, {"type": "string"}),
+        "until_inclusive": ("query", False, {"type": "boolean", "default": False}),
+    }
     assert set(schemas["Points"]["properties"]) == {
         "ticker",
         "time_zone",
@@ -624,3 +637,41 @@ def test_a_body_that_isn_t_an_object_is_refused(api: TestClient, body: bytes) ->
             "pointer": "",
         }
     ]
+
+
+def test_with_time_series_off_the_values_route_is_not_mounted(client: TestClient) -> None:
+    response = client.post(FPOWERGEN, json=DIESEL_OF_SITE_S)
+
+    assert problem(response, 404)["detail"] == f"no route matches {FPOWERGEN}"
+    document = client.get("/openapi.json").json()
+    assert not [path for path in document["paths"] if path.startswith("/api/tickers")]
+    assert "QueryBody" not in document["components"]["schemas"]
+
+
+PARITY: list[tuple[str, dict[str, str], bytes]] = [
+    (FPOWERGEN, {"from": "2026-01-01", "tz": "UTC"}, json.dumps(DIESEL_OF_SITE_S).encode()),
+    (FPOWERGEN, {}, json.dumps(SCENARIOS["pivot"][1]).encode()),
+    ("/api/tickers/FSOLARFC/values", {}, json.dumps(SCENARIOS["every issue"][1]).encode()),
+    (FPOWERGEN, {"until_inclusive": "maybe"}, json.dumps(DIESEL_OF_SITE_S).encode()),
+    (FPOWERGEN, {}, b'{"ticker": "FPOWERGEN", "dimensions": {"fuel": true}}'),
+    (FPOWERGEN, {}, b"{"),
+    ("/api/tickers/FNOTHING/values", {}, b"{}"),
+]
+"""Queries to send to the ASGI and the WSGI applications, as (path, query string, body)."""
+
+
+@pytest.mark.parametrize(("path", "parameters", "body"), PARITY)
+def test_the_wsgi_application_answers_the_values_route_as_the_asgi_application(
+    api: TestClient,
+    wsgi_client: httpx2.Client,
+    path: str,
+    parameters: dict[str, str],
+    body: bytes,
+) -> None:
+    asgi = api.post(path, params=parameters, content=body)
+
+    wsgi = wsgi_client.post(path, params=parameters, content=body)
+
+    assert wsgi.status_code == asgi.status_code
+    assert wsgi.headers["content-type"] == asgi.headers["content-type"]
+    assert wsgi.content == asgi.content

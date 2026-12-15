@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from starlette.routing import BaseRoute
 
-from combupy.web.api import aliases, catalog, entities
+from combupy.web.api import aliases, catalog, entities, relations
 from combupy.web.routing import route
 
 
@@ -46,5 +46,11 @@ def api_routes() -> list[BaseRoute]:
             aliases.resolve_alias,
             parameters=aliases.AliasParameters,
             response_model=entities.Entity,
+        ),
+        route(
+            "/relations/{code}/versions",
+            relations.list_relation_versions,
+            parameters=relations.RelationVersionsParameters,
+            response_model=relations.RelationVersions,
         ),
     ]

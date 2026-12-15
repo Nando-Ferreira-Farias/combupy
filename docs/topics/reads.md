@@ -90,9 +90,9 @@ it or not, so that disagreements between datasets stay visible:
   datasets: entity type by entity type, the root type first, then by start, then in the order
   datasets win.
 
-`combupy.entity_facts.entity_facts(key, instant)` gives an entity's claims and every dataset's
-attribute versions, edges and aliases, each marked with whether readers see it at the instant. It
-is what `combupy show` prints.
+`combupy.entity_facts.entity_facts(entity, instant)` gives an entity, by its key or its numeric
+id, with its claims and every dataset's attribute versions, edges and aliases, each marked with
+whether readers see it at the instant. It is what `combupy show` prints.
 
 ## Hierarchies
 

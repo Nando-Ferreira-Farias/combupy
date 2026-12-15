@@ -1,14 +1,15 @@
 """One entity's facts from every dataset, each marked with whether readers see it at an as-of
-instant: the read model behind `combupy show`::
+instant: the read model behind `combupy show` and the HTTP API's claims and attribute versions::
 
     facts = entity_facts("cl.site.s", "2019-01-01")
     [(stated.dataset.key, stated.version.attributes, stated.seen) for stated in facts.attributes]
     with combupy.as_of("2019-01-01"):
         entity_facts("cl.site.s").edges
+    entity_facts(7, "2019-01-01")           # the entity whose id is 7
 
-It reads the entity by key whether it exists at the instant or not, and lists every version each
-dataset states. A version is seen when a reader at the instant gets it, by the rules the other
-reads follow (see `combupy.query` and `combupy.hierarchies`):
+It reads the entity by key or by id whether it exists at the instant or not, and lists every
+version each dataset states. A version is seen when a reader at the instant gets it, by the rules
+the other reads follow (see `combupy.query` and `combupy.hierarchies`):
 
 - the claim of the dataset that ranks first (the lowest priority number, ties going to the
   dataset key that sorts first) names the entity, whatever the instant;
@@ -86,11 +87,11 @@ class EntityFacts:
         return {f.name: getattr(self, f.name) for f in dataclasses.fields(self) if f.metadata}
 
 
-def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
-    """The entity `key` and every dataset's facts about it, at `instant` (default: the innermost
-    `combupy.as_of`'s instant, or now).
+def entity_facts(entity: str | int, instant: InstantLike | None = None) -> EntityFacts:
+    """The entity `entity`, given by its key or its numeric id, and every dataset's facts about
+    it, at `instant` (default: the innermost `combupy.as_of`'s instant, or now).
 
-    Raises `LookupError` for a key that names no entity.
+    Raises `LookupError` for a key or an id that names no entity.
     """
     registry = current()
     at = registry.instant(current_instant(instant))
@@ -104,14 +105,14 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
             t.entity_type.c.code,
         )
         .join_from(t.entity, t.entity_type)
-        .where(t.entity.c.key == key)
+        .where(t.entity.c.id == entity if isinstance(entity, int) else t.entity.c.key == entity)
     )
     with registry.engine.connect() as connection:
         row = connection.execute(query).one_or_none()
         if row is None:
-            raise LookupError(f"there is no entity {key}")
+            raise LookupError(f"there is no entity {entity}")
         lifetime = Period.from_range(row.lifetime)
-        entity = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
+        found = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
             id=row.id, key=row.key, name=row.name, lifetime=lifetime
         )
         datasets = {
@@ -120,12 +121,12 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
                 Dataset(*columns) for columns in connection.execute(sa.select(*t.dataset_columns()))
             )
         }
-        edges = _ordered(EdgeTable(connection, t).load(about=key), datasets)
-        aliases = _ordered(AliasTable(connection, t).load(about=key), datasets)
+        edges = _ordered(EdgeTable(connection, t).load(about=row.key), datasets)
+        aliases = _ordered(AliasTable(connection, t).load(about=row.key), datasets)
     exists = at in lifetime
     claims = tuple(
         DatasetVersion(dataset, claim, seen=exists and place == 0)
-        for place, (dataset, claim) in enumerate(entity.claims())
+        for place, (dataset, claim) in enumerate(found.claims())
     )
     return EntityFacts(
         row.key,
@@ -135,7 +136,7 @@ def entity_facts(key: str, instant: InstantLike | None = None) -> EntityFacts:
         at,
         exists,
         claims=claims,
-        attributes=_marked(entity.attribute_versions(), at, exists),
+        attributes=_marked(found.attribute_versions(), at, exists),
         edges=_marked(edges, at, exists),
         aliases=_marked(aliases, at, exists),
     )

@@ -10,11 +10,12 @@
 A read looks at one as-of instant: the one it was given, else the innermost `combupy.as_of`'s,
 else now. An entity type reads its own entities and those of its subtypes, each as an instance of
 its own type's class, ordered by key. A slice of a read, such as `[:100]`, reads only those
-entities. `entities` starts a read from an entity type's code, and `entity` reads one entity by
-its id, whatever its type::
+entities. `entities` starts a read from an entity type's code, `entity` reads one entity by
+its id, whatever its type, and `by_alias` the entity an alias meant, whatever its type::
 
     entities("site").as_of("2019-01-01")    # as Site.objects.as_of("2019-01-01")
     entity(7, "2019-01-01")                 # the entity 7, as an instance of its own type
+    by_alias("cl.cut", "16101", "2019-01-01")   # the entity coded so then, or None
 
 Each entity comes with the attributes of its type and of the types above it, as they stand at the
 instant. For each of those types, a reader sees the whole version of the dataset with the lowest
@@ -364,6 +365,33 @@ def entity(id: int, instant: InstantLike | None = None) -> EntityType:
         raise DoesNotExist(f"there is no entity {id}")
     declaration = cast(type["EntityType"], registry.catalog.entity_types[code].declaration)
     return QuerySet(declaration, current_instant(instant)).get(id=id)
+
+
+def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> EntityType | None:
+    """The entity that `code`, in another system's alias `scheme`, meant at `instant` (default:
+    the innermost `combupy.as_of`'s instant, or now), whatever its type: an instance of its own
+    type's class, as a read of its type gives it. None if the code meant no entity then, as for
+    a scheme no dataset uses.
+
+    A code means one entity at a time, across all datasets, and may pass from one entity to
+    another over time, even to an entity of another type.
+    """
+    registry = current()
+    t = registry.tables
+    alias = t.entity_alias
+    at = registry.instant(current_instant(instant))
+    query = (
+        sa.select(t.entity_type.c.code)
+        .join_from(alias, t.entity, alias.c.entity_id == t.entity.c.id)
+        .join(t.entity_type)
+        .where(alias.c.scheme == scheme, alias.c.code == code, alias.c.valid.contains(at))
+    )
+    with registry.engine.connect() as connection:
+        type_code = connection.execute(query).scalar_one_or_none()
+    if type_code is None:
+        return None
+    declaration = cast(type["EntityType"], registry.catalog.entity_types[type_code].declaration)
+    return QuerySet(declaration, at).by_alias(scheme, code)
 
 
 class Manager[E: EntityType]:

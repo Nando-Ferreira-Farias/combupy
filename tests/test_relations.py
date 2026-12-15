@@ -7,6 +7,7 @@ America/Santiago.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -14,8 +15,10 @@ import pytest
 import sqlalchemy as sa
 
 import combupy
+from combupy.models import Relation
 from combupy.periods import Period
 from combupy.registry import Registry
+from combupy.relations import relation
 from combupy.sync import (
     Claim,
     Close,
@@ -28,7 +31,7 @@ from combupy.sync import (
     Writer,
     sync,
 )
-from tests.testproject.models import Machine, Site, Supply
+from tests.testproject.models import Facility, Machine, Site, Supply
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -41,6 +44,7 @@ M2 = Claim("cl.machine.m2", Machine, "Machine 2", start="2015-03-01")
 
 MARCH_1_2015_IN_CHILE = datetime(2015, 3, 1, 3, tzinfo=UTC)
 JANUARY_1_2016_IN_CHILE = datetime(2016, 1, 1, 3, tzinfo=UTC)
+JANUARY_1_2018_IN_CHILE = datetime(2018, 1, 1, 3, tzinfo=UTC)
 JANUARY_1_2019_IN_CHILE = datetime(2019, 1, 1, 3, tzinfo=UTC)
 JULY_1_2020_IN_CHILE = datetime(2020, 7, 1, 4, tzinfo=UTC)
 JANUARY_1_2022_IN_CHILE = datetime(2022, 1, 1, 3, tzinfo=UTC)
@@ -272,3 +276,92 @@ def test_retiring_an_entity_ends_the_datasets_relations_naming_it_in_any_entity_
         (M1.key, Period(MARCH_1_2015_IN_CHILE, JANUARY_1_2019_IN_CHILE)),
         (M2.key, Period(JANUARY_1_2016_IN_CHILE, JANUARY_1_2022_IN_CHILE)),
     ]
+
+
+def rows(versions: Iterable[Relation]) -> list[tuple[object, ...]]:
+    """Each supply version's machine, site, share, dataset key and validity period."""
+    return [(s.machine, s.site, s.share, s.dataset.key, s.period) for s in versions]  # type: ignore[attr-defined]
+
+
+def test_a_relation_s_code_starts_the_same_read_as_its_class() -> None:
+    sync(DesiredState(SAMPLE, claims=[SITE_S, M1, M2], relations=[supply(1)]))
+    sync(DesiredState(OTHER, relations=[supply("0.6", "2018-01-01")]))
+
+    by_code = relation("supply").as_of("2019-01-01")
+    with combupy.as_of("2019-01-01"):
+        inside_as_of = list(relation("supply").all())
+
+    assert all(isinstance(version, Supply) for version in by_code)
+    assert rows(by_code) == rows(Supply.objects.as_of("2019-01-01"))
+    assert rows(by_code) == [
+        (
+            "cl.machine.m1",
+            "cl.site.s",
+            Decimal(1),
+            "test.sample",
+            Period(MARCH_1_2015_IN_CHILE, None),
+        ),
+        (
+            "cl.machine.m1",
+            "cl.site.s",
+            Decimal("0.6"),
+            "test.other",
+            Period(JANUARY_1_2018_IN_CHILE, None),
+        ),
+    ]
+    assert rows(inside_as_of) == rows(by_code)
+
+
+def test_an_unknown_relation_code_is_a_lookup_error() -> None:
+    with pytest.raises(LookupError) as error:
+        relation("ownership")
+
+    assert str(error.value) == "there is no relation ownership"
+
+
+SITE_T = Claim("cl.site.t", Site, "Site T", start="2015-03-01")
+
+
+M3 = Claim("cl.machine.m3", Machine, "Machine 3", start="2015-03-01")
+
+
+@pytest.fixture
+def supplies(registry: Registry) -> None:
+    """Machine m1 supplies site S, as test.sample and test.other each say, and machine m2 supplies
+    site T, as test.other says. Machine m3 supplies no site."""
+    sync(DesiredState(SAMPLE, claims=[SITE_S, SITE_T, M1, M2, M3], relations=[supply(1)]))
+    sync(
+        DesiredState(
+            OTHER,
+            relations=[
+                supply("0.6", "2018-01-01"),
+                supply(1, "2018-01-01", machine=M2.key, site=SITE_T.key),
+            ],
+        )
+    )
+
+
+def entity_id(key: str) -> int:
+    """The id of the facility `key`."""
+    return Facility.objects.get(key=key).id
+
+
+@pytest.mark.usefixtures("supplies")
+def test_a_read_keeps_the_versions_that_name_an_entity_in_any_entity_column() -> None:
+    read = relation("supply").as_of("2019-01-01")
+
+    naming_site_s = read.naming(entity_id(SITE_S.key))
+    naming_m1 = read.naming(entity_id(M1.key))
+    naming_m2 = Supply.objects.as_of("2019-01-01").naming(entity_id(M2.key))
+    naming_m3 = read.naming(entity_id(M3.key))
+
+    m1_supplies = [
+        ("cl.machine.m1", "cl.site.s", Decimal(1), "test.sample"),
+        ("cl.machine.m1", "cl.site.s", Decimal("0.6"), "test.other"),
+    ]
+    assert [row[:4] for row in rows(naming_site_s)] == m1_supplies
+    assert [row[:4] for row in rows(naming_m1)] == m1_supplies
+    assert [row[:4] for row in rows(naming_m2)] == [
+        ("cl.machine.m2", "cl.site.t", Decimal(1), "test.other")
+    ]
+    assert rows(naming_m3) == []

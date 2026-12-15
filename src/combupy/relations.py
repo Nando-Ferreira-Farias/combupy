@@ -41,10 +41,17 @@ class RelationQuerySet[R: Relation]:
     relation: type[R]
     instant: InstantLike | None = None
     """None: now, when the query runs."""
+    entity: int | None = None
+    """The id of an entity: only the versions that name it in one of their entity columns."""
 
     def as_of(self, instant: InstantLike) -> RelationQuerySet[R]:
         """The versions in force at `instant`."""
         return dataclasses.replace(self, instant=instant)
+
+    def naming(self, entity: int) -> RelationQuerySet[R]:
+        """The versions among these that name the entity whose id is `entity`, in any of their
+        entity columns."""
+        return dataclasses.replace(self, entity=entity)
 
     def __iter__(self) -> Iterator[R]:
         return iter(self._fetch(current()))
@@ -64,6 +71,9 @@ class RelationQuerySet[R: Relation]:
             .where(table.c.valid.contains(registry.instant(self.instant)))
             .order_by(*[key.collate("C") for key in entities], *t.dataset_rank())
         )
+        if self.entity is not None:
+            ids = [table.c[column.column] for column in info.entities.values()]
+            query = query.where(sa.or_(*[id == self.entity for id in ids]))
         with registry.engine.connect() as connection:
             rows = connection.execute(query).all()
         declaration = cast(type[R], info.declaration)
@@ -91,3 +101,15 @@ class RelationManager[R: Relation]:
     def as_of(self, instant: InstantLike) -> RelationQuerySet[R]:
         """Every dataset's versions in force at `instant`."""
         return RelationQuerySet(self.relation, instant)
+
+
+def relation(code: str) -> RelationManager[Relation]:
+    """The manager of the relation `code`, as `<Relation>.objects` is its class's: where reads of
+    the relation start when only its code is at hand, such as `relation("supply").as_of(...)`.
+
+    Raises `LookupError` for a code the catalog doesn't have.
+    """
+    catalog = current().catalog
+    if code not in catalog.relations:
+        raise LookupError(f"there is no relation {code}")
+    return RelationManager(cast(type["Relation"], catalog.relations[code].declaration))

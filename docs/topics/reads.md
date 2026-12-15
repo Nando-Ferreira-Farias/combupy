@@ -97,8 +97,10 @@ is what `combupy show` prints.
 ## Hierarchies
 
 `<Hierarchy>.objects` reads a hierarchy, as of the instant its `as_of` gives, or that of
-`combupy.as_of`, or now. Its reads take an entity or a key, and raise `LookupError` for a key that
-names no entity:
+`combupy.as_of`, or now. `combupy.hierarchies.hierarchy(code)` gives the same reads from the
+hierarchy's code, such as `hierarchy("geo_admin")`, and raises `LookupError` for a code the catalog
+doesn't have. The reads take an entity, its key or its numeric id, and raise `LookupError` for a
+key or an id that names no entity:
 
 - `edges()` gives each child's edge in force, as `ResolvedEdge(child, parent, dataset)`, with
   `parent` None for a root;
@@ -108,8 +110,8 @@ names no entity:
 - `descendants(entity)` gives the nodes under the entity, each with its depth below it;
 - `ancestors(entity)` gives the entities above it, nearest first, as `Ancestor(entity, depth)`:
   the parent at depth 1, the grandparent at depth 2, and so on, up to depth 100;
-- `ancestor(entity, entity_type)` gives the nearest ancestor of that type or a subtype of it,
-  whatever its depth, or None.
+- `ancestor(entity, entity_type)` gives the nearest ancestor of that type (a class or a code) or
+  a subtype of it, whatever its depth, or None.
 
 ```python
 with combupy.as_of("2019-01-01"):

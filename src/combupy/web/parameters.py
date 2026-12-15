@@ -12,6 +12,8 @@ The parameters many routes share are models to inherit from:
 - `TimeZoneParameters`: `tz`, the time zone of the response's timestamps;
 - `AsOfParameters`: `as_of`, the as-of instant of a registry read, and `tz`, in which it reads
   plain dates and timestamps without an offset;
+- `RangeParameters`: `from`, `until` and `until_inclusive`, the `ref_ts` range of a read of
+  points, and `tz`, in which the range reads plain dates and timestamps without an offset;
 - `combupy.web.paging.PageParameters`: `cursor` and `limit`, which page a list.
 
 For example::
@@ -162,10 +164,7 @@ class AsOfParameters(TimeZoneParameters):
         try:
             return instant(value, zone)
         except PeriodError as error:
-            text = str(error)
-            if " " in value:
-                text += " (a + in a query string reads as a space: write it as %2B)"
-            raise problem(text) from None
+            raise problem(_unreadable(value, error)) from None
 
     def pinned(self) -> dict[str, str]:
         """`as_of`, when the request left it out: the next page of a list reads the instant its
@@ -174,3 +173,49 @@ class AsOfParameters(TimeZoneParameters):
         if "as_of" not in self.model_fields_set:
             pinned["as_of"] = self.as_of.astimezone(ZoneInfo(self.time_zone)).isoformat()
         return pinned
+
+
+def _unreadable(value: str, error: PeriodError) -> str:
+    """The problem of a parameter whose text `value` isn't an instant, as `error` says, with a
+    hint when a `+` seems to have turned into a space."""
+    text = str(error)
+    if " " in value:
+        text += " (a + in a query string reads as a space: write it as %2B)"
+    return text
+
+
+def _readable_instant(value: str) -> str:
+    """`value`, if it is a date or an ISO timestamp, which the read then reads in its time zone.
+    Raises ValueError otherwise."""
+    try:
+        instant(value, "UTC")
+    except PeriodError as error:
+        raise ValueError(_unreadable(value, error)) from None
+    return value
+
+
+def _true_or_false(value: str) -> bool:
+    """`true` or `false`, as a boolean. Raises ValueError for any other text."""
+    if value not in ("true", "false"):
+        raise ValueError(f"{value!r} is not true or false")
+    return value == "true"
+
+
+class RangeParameters(TimeZoneParameters):
+    """The parameters of a read of points: its `ref_ts` range, `from` (included) and `until`
+    (excluded unless `until_inclusive`), and `tz`, the time zone in which the range reads plain
+    dates and timestamps without an offset, and of the answer's timestamps.
+
+    `from` and `until` are kept as their text, which the query model reads in its time zone, as
+    a query built in Python does."""
+
+    from_: Annotated[str | None, read_with(_readable_instant)] = Field(default=None, alias="from")
+    """The first `ref_ts` to read (included): an ISO 8601 timestamp, such as
+    `2026-01-01T12:00:00-03:00` (a timestamp without an offset is local time in `tz`), or a plain
+    date, such as `2026-01-01`, which means the start of that local day in `tz`. Default: no lower
+    bound. In a URL, write a `+` in an offset as `%2B`."""
+    until: Annotated[str | None, read_with(_readable_instant)] = None
+    """The `ref_ts` to read until (excluded, unless `until_inclusive` is true), written as `from`
+    is. Default: no upper bound."""
+    until_inclusive: Annotated[bool, read_with(_true_or_false)] = False
+    """Whether `until` itself is read: `true` or `false`."""

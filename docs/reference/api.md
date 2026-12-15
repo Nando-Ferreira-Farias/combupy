@@ -201,8 +201,8 @@ The HTTP API needs `combupy[api]`.
 
 ```{eval-rst}
 .. automodule:: combupy.web.parameters
-   :members: Parameters, TimeZoneParameters, AsOfParameters, read_with, problem, malformed,
-      malformed_parameter
+   :members: Parameters, TimeZoneParameters, AsOfParameters, RangeParameters, read_with, problem,
+      malformed, malformed_parameter
 
 .. automodule:: combupy.web.paging
    :members: PageParameters, KeysetPageParameters, cursor, read_cursor, read_key_cursor,

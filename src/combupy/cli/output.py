@@ -2,7 +2,9 @@
 
 In JSON, instants are ISO 8601 timestamps in the project's TIME_ZONE, with their offset. A period
 is `{"from": ..., "to": ...}`, None (null) for an open end. Decimals are strings, so that they keep
-every digit. A fact is an object of its fields, its validity period as `valid`.
+every digit. JSON has no NaN or infinities, so a float's are the strings `NaN`, `Infinity` and
+`-Infinity`, as a decimal's are, and as Python's `float` reads them back. A fact is an object of
+its fields, its validity period as `valid`. The HTTP API writes JSON alike.
 
 In text, an instant at the start of a local day in TIME_ZONE is that day's date, as a data file
 writes it, and any other instant is an ISO 8601 timestamp in TIME_ZONE. A period is
@@ -13,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 from collections.abc import Mapping
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -33,6 +36,8 @@ def json_value(value: object, time_zone: str) -> object:
         return value.isoformat()
     if isinstance(value, Decimal):
         return str(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return "NaN" if math.isnan(value) else ("Infinity" if value > 0 else "-Infinity")
     if isinstance(value, Mapping):
         return {str(name): json_value(item, time_zone) for name, item in value.items()}
     if isinstance(value, list | tuple):

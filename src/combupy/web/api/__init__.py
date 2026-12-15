@@ -6,7 +6,7 @@ A project's `urls.py` includes them under a prefix of its choice, `/api` in a ne
 
 Each route is a thin view over combupy's public Python API, which holds every rule: a route never
 answers what Python wouldn't. The views and their response models are in a module per area:
-`catalog` (entity types, hierarchies, datasets).
+`catalog` (entity types, hierarchies, datasets) and `entities`.
 
 To add a route: if the Python API lacks the read it needs, add the read there first, then write
 the view and its models in its area's module, and add the route to `api_routes`. Describe the
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from starlette.routing import BaseRoute
 
-from combupy.web.api import catalog
+from combupy.web.api import catalog, entities
 from combupy.web.routing import route
 
 
@@ -29,4 +29,16 @@ def api_routes() -> list[BaseRoute]:
         route("/entity-types", catalog.list_entity_types, response_model=catalog.EntityTypes),
         route("/hierarchies", catalog.list_hierarchies, response_model=catalog.Hierarchies),
         route("/datasets", catalog.list_datasets, response_model=catalog.Datasets),
+        route(
+            "/entity-types/{code}/entities",
+            entities.list_entities,
+            parameters=entities.EntityListParameters,
+            response_model=entities.Entities,
+        ),
+        route(
+            "/entities/{id}",
+            entities.get_entity,
+            parameters=entities.EntityParameters,
+            response_model=entities.Entity,
+        ),
     ]

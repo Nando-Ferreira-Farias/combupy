@@ -1,0 +1,163 @@
+"""The parameters of a request, from its path and its query string, read and checked.
+
+A route declares the parameters it takes as a `Parameters` model, with
+`route(..., parameters=Model)`. Each field is a parameter, named as the path or the query string
+names it, and its docstring is the parameter's description in the OpenAPI document. A field that
+the route's path names is a path parameter; any other is a query parameter. The view reads them
+with `Model.from_request(request)`, which answers 400 when any parameter is malformed, with one
+problem for each, naming it. A query parameter the model doesn't declare is ignored.
+
+The parameters many routes share are models to inherit from:
+
+- `TimeZoneParameters`: `tz`, the time zone of the response's timestamps;
+- `AsOfParameters`: `as_of`, the as-of instant of a registry read, and `tz`, in which it reads
+  plain dates and timestamps without an offset;
+- `combupy.web.paging.PageParameters`: `cursor` and `limit`, which page a list.
+
+For example::
+
+    class EntityParameters(AsOfParameters):
+        id: EntityId
+        \"\"\"The entity's id.\"\"\"
+
+    def get_entity(request: Request) -> Response:
+        parameters = EntityParameters.from_request(request)
+        found = entity(parameters.id, parameters.as_of)
+        return json_response(Entity.of(found), time_zone=parameters.time_zone)
+
+To add a parameter, give the route's model a field. A field whose text needs reading, such as a
+number, takes the type `Annotated[T, read_with(read)]`, where `read` turns the parameter's text
+into a `T`, or raises ValueError saying what is wrong with it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Annotated, Any, Self
+from zoneinfo import ZoneInfo
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    WithJsonSchema,
+    field_validator,
+)
+from pydantic_core import PydanticCustomError
+from starlette.requests import Request
+
+from combupy import conf
+from combupy.periods import PeriodError, instant
+from combupy.registry import current
+from combupy.text import listed
+from combupy.web.problems import ProblemError, ProblemItem
+
+
+class Parameters(BaseModel):
+    """The base of the models of the parameters routes take. Each field's docstring is its
+    description in the OpenAPI document."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True, frozen=True)
+
+    @classmethod
+    def from_request(cls, request: Request) -> Self:
+        """The parameters of `request`, read.
+
+        Raises `combupy.web.problems.ProblemError`, which answers 400, when any is malformed.
+        """
+        try:
+            return cls.model_validate({**request.query_params, **request.path_params})
+        except ValidationError as error:
+            raise malformed(error) from None
+
+    def pinned(self) -> dict[str, str]:
+        """The query parameters that a link to more of the same answer, such as the next page of a
+        list, states beside the request's own, so that it reads what the request read."""
+        return {}
+
+
+def read_with[T](read: Callable[[str], T]) -> BeforeValidator:
+    """The validator of a parameter whose text `read` turns into a value, raising ValueError
+    with the problem when it can't. A value that isn't text, such as a default, is kept."""
+
+    def validate(value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        try:
+            return read(value)
+        except ValueError as error:
+            raise problem(str(error)) from None
+
+    return BeforeValidator(validate)
+
+
+def problem(text: str) -> PydanticCustomError:
+    """The validation error of a parameter whose problem is `text`."""
+    return PydanticCustomError("parameter", "{problem}", {"problem": text})
+
+
+def malformed(error: ValidationError) -> ProblemError:
+    """The 400 problem of the parameters that failed to read: one item for each parameter."""
+    items: dict[str, ProblemItem] = {}
+    for failure in error.errors(include_url=False):
+        name = ".".join(str(part) for part in failure["loc"])
+        items.setdefault(name, ProblemItem(detail=f"{name}: {failure['msg']}", parameter=name))
+    names = list(items)
+    detail = (
+        f"the parameter {names[0]} is malformed"
+        if len(names) == 1
+        else f"the parameters {listed(names)} are malformed"
+    )
+    return ProblemError(400, detail, list(items.values()))
+
+
+class TimeZoneParameters(Parameters):
+    """The `tz` parameter: the time zone of the response's timestamps."""
+
+    tz: Annotated[str | None, read_with(conf.time_zone)] = None
+    """A time zone of the IANA database, such as `America/Santiago`. The response's timestamps
+    are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+    offset in the request. Default: the project's TIME_ZONE."""
+
+    @property
+    def time_zone(self) -> str:
+        """The time zone of the response's timestamps: `tz`, or TIME_ZONE."""
+        return self.tz or current().settings.TIME_ZONE
+
+
+class AsOfParameters(TimeZoneParameters):
+    """The parameters of a registry read: its as-of instant, `as_of`, and `tz`."""
+
+    as_of: Annotated[datetime, WithJsonSchema({"type": "string"})] = Field(
+        default_factory=lambda: datetime.now(UTC)
+    )
+    """The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+    `2020-07-01T12:00:00-04:00` (a timestamp without an offset is local time in `tz`), or a plain
+    date, such as `2020-07-01`, which means the start of that local day in `tz`. Default: now. In
+    a URL, write a `+` in an offset as `%2B`."""
+
+    @field_validator("as_of", mode="before")
+    @classmethod
+    def _read_as_of(cls, value: Any, info: ValidationInfo) -> Any:
+        if not isinstance(value, str):
+            return value
+        zone = info.data.get("tz") or current().settings.TIME_ZONE
+        try:
+            return instant(value, zone)
+        except PeriodError as error:
+            text = str(error)
+            if " " in value:
+                text += " (a + in a query string reads as a space: write it as %2B)"
+            raise problem(text) from None
+
+    def pinned(self) -> dict[str, str]:
+        """`as_of`, when the request left it out: the next page of a list reads the instant its
+        first page read, not a later now."""
+        pinned = super().pinned()
+        if "as_of" not in self.model_fields_set:
+            pinned["as_of"] = self.as_of.astimezone(ZoneInfo(self.time_zone)).isoformat()
+        return pinned

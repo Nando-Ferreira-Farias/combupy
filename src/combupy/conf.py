@@ -193,6 +193,8 @@ SETTINGS = (
     Setting("ROOT_URLCONF", None, module_name),
     Setting("DEBUG", False, boolean, yes_or_no),
     Setting("CORS_ALLOWED_ORIGINS", (), origins, comma_separated_origins),
+    Setting("API_PAGE_LIMIT", 100, positive_integer, digits),
+    Setting("API_MAX_PAGE_LIMIT", 1000, positive_integer, digits),
 )
 KNOWN = {setting.name: setting for setting in SETTINGS}
 
@@ -227,6 +229,11 @@ class Settings:
             raise SettingsError(
                 f"TIMESERIES_SCHEMA is {self.TIMESERIES_SCHEMA!r}, but time series need a schema"
                 " of their own, neither REGISTRY_SCHEMA nor public"
+            )
+        if self.API_PAGE_LIMIT > self.API_MAX_PAGE_LIMIT:
+            raise SettingsError(
+                f"API_PAGE_LIMIT is {self.API_PAGE_LIMIT}, but a page holds at most"
+                f" API_MAX_PAGE_LIMIT results, {self.API_MAX_PAGE_LIMIT}"
             )
 
     @property
@@ -312,6 +319,18 @@ class Settings:
         """The module of the project's routes, such as `grid.urls`: the web application serves
         the routes of its `urlpatterns` list. `startproject` writes one."""
         return cast(str | None, self._values["ROOT_URLCONF"])
+
+    @property
+    def API_PAGE_LIMIT(self) -> int:
+        """The number of results a page of a list of the HTTP API holds when the request gives no
+        `limit` (default 100)."""
+        return cast(int, self._values["API_PAGE_LIMIT"])
+
+    @property
+    def API_MAX_PAGE_LIMIT(self) -> int:
+        """The most results a page of a list of the HTTP API holds: the largest `limit` a request
+        may give (default 1000)."""
+        return cast(int, self._values["API_MAX_PAGE_LIMIT"])
 
     @property
     def DEBUG(self) -> bool:

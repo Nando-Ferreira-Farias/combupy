@@ -14,11 +14,18 @@ REQUESTS = [
     ("GET", "/api/entity-types"),
     ("GET", "/api/hierarchies"),
     ("GET", "/api/datasets"),
+    ("GET", "/api/entity-types/site/entities?as_of=2020-07-01"),
+    ("GET", "/api/entity-types/admin_area/entities?as_of=2020-01-01&limit=2&tz=UTC"),
+    ("GET", "/api/entity-types/plant/entities"),
+    ("GET", "/api/entity-types/site/entities?as_of=soon&limit=0&cursor=x"),
+    ("GET", "/api/entities/1?as_of=2020-07-01"),
+    ("GET", "/api/entities/one"),
     ("GET", "/api/plants"),
     ("POST", "/api/datasets"),
     ("GET", "/openapi.json"),
 ]
-"""Requests to send to both applications, as (method, path). No HEAD request: a WSGI server, not
+"""Requests to send to both applications, as (method, path). Reads state their as_of, as both
+answers must read the same instant. No HEAD request: a WSGI server, not
 the application, leaves out the body of a HEAD answer, and the test client's transport doesn't."""
 
 HEADERS_THAT_MATTER = ("content-type", "content-length", "allow")

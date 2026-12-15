@@ -9,7 +9,12 @@
 
 A read looks at one as-of instant: the one it was given, else the innermost `combupy.as_of`'s,
 else now. An entity type reads its own entities and those of its subtypes, each as an instance of
-its own type's class, ordered by key.
+its own type's class, ordered by key. A slice of a read, such as `[:100]`, reads only those
+entities. `entities` starts a read from an entity type's code, and `entity` reads one entity by
+its id, whatever its type::
+
+    entities("site").as_of("2019-01-01")    # as Site.objects.as_of("2019-01-01")
+    entity(7, "2019-01-01")                 # the entity 7, as an instance of its own type
 
 Each entity comes with the attributes of its type and of the types above it, as they stand at the
 instant. For each of those types, a reader sees the whole version of the dataset with the lowest
@@ -41,7 +46,7 @@ import sqlalchemy as sa
 from sqlalchemy.sql.selectable import LateralFromClause
 
 from combupy.facts import AttributeVersion, Claim, Dataset
-from combupy.models import Attribute
+from combupy.models import Attribute, DoesNotExist
 from combupy.periods import InstantLike, Period
 from combupy.registry import Registry, current
 
@@ -144,16 +149,25 @@ class QuerySet[E: EntityType]:
     def __iter__(self) -> Iterator[E]:
         return iter(self._fetch(current()))
 
+    def __getitem__(self, index: slice) -> list[E]:
+        """The entities of the slice `index` of these, such as `[:100]` for the first 100, read
+        without the rest. Its bounds can't be negative, and it takes no step."""
+        start, stop = index.start or 0, index.stop
+        if index.step is not None or start < 0 or (stop is not None and stop < 0):
+            raise TypeError(f"a queryset takes a slice such as [:100], not {index}")
+        limit = None if stop is None else max(stop - start, 0)
+        return self._fetch(current(), start, limit)
+
     def _code(self) -> str:
         code = self.entity_type._meta.code
         assert code is not None, "EntityType itself has no entities to read"
         return code
 
-    def _fetch(self, registry: Registry) -> list[E]:
+    def _fetch(self, registry: Registry, offset: int = 0, limit: int | None = None) -> list[E]:
         catalog = registry.catalog
         query, attributes = self._query(registry)
         with registry.engine.connect() as connection:
-            rows = connection.execute(query).all()
+            rows = connection.execute(query.offset(offset or None).limit(limit)).all()
         entities = []
         for row in rows:
             lineage = catalog.lineage(row.code)
@@ -319,6 +333,37 @@ def attribute_versions_of(entity: EntityType) -> list[tuple[Dataset, AttributeVe
                 version = AttributeVersion(entity.key, table_code, values, period.start, period.end)
                 versions.append((dataset, version))
     return versions
+
+
+def entities(code: str) -> Manager[EntityType]:
+    """The manager of the entity type `code`, as `<EntityType>.objects` is its class's: where reads
+    of the type start when only its code is at hand, such as `entities("site").as_of(...)`.
+
+    Raises `LookupError` for a code the catalog doesn't have.
+    """
+    catalog = current().catalog
+    if code not in catalog.entity_types:
+        raise LookupError(f"there is no entity type {code}")
+    return Manager(cast(type["EntityType"], catalog.entity_types[code].declaration))
+
+
+def entity(id: int, instant: InstantLike | None = None) -> EntityType:
+    """The entity `id`, whatever its type, as it stands at `instant` (default: the innermost
+    `combupy.as_of`'s instant, or now): an instance of its own type's class, as a read of its type
+    gives it.
+
+    Raises `DoesNotExist` for an id that names no entity, and for an entity that doesn't exist at
+    the instant.
+    """
+    registry = current()
+    t = registry.tables
+    query = sa.select(t.entity_type.c.code).join_from(t.entity, t.entity_type)
+    with registry.engine.connect() as connection:
+        code = connection.execute(query.where(t.entity.c.id == id)).scalar_one_or_none()
+    if code is None:
+        raise DoesNotExist(f"there is no entity {id}")
+    declaration = cast(type["EntityType"], registry.catalog.entity_types[code].declaration)
+    return QuerySet(declaration, current_instant(instant)).get(id=id)
 
 
 class Manager[E: EntityType]:

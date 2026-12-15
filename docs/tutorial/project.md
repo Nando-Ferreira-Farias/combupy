@@ -84,6 +84,11 @@ DEBUG = False
 # The origins whose web pages may call the web application from a browser, such as
 # "https://dashboard.example.com".
 CORS_ALLOWED_ORIGINS: list[str] = []
+
+# The lists of the HTTP API come in pages: the number of results a page holds when a request
+# gives no limit, and the most a request may ask for.
+API_PAGE_LIMIT = 100
+API_MAX_PAGE_LIMIT = 1000
 ```
 
 combupy also prints instants in this time zone, and an instant at the start of a day as a plain

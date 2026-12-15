@@ -10,8 +10,9 @@ A project's ROOT_URLCONF module lists its routes in `urlpatterns`::
         route("/status", status, response_model=Status),
     ]
 
-`route` declares a route: its path, its view, and the Pydantic models of the JSON body it reads and
-of what it answers, which the OpenAPI document describes, with the view's docstring as the route's
+`route` declares a route: its path, its view, the model of its path and query parameters
+(`combupy.web.parameters`), and the Pydantic models of the JSON body it reads and of what it
+answers, which the OpenAPI document describes, with the view's docstring as the route's
 description. A view takes the Starlette request and returns its answer: a model of the declared
 response model, which is answered as JSON with instants in TIME_ZONE (see
 `combupy.web.responses`), or any Starlette response. A view may be sync or async; a sync view runs
@@ -31,12 +32,14 @@ the body), and it runs its database work in the threadpool::
 
 A model's docstring and its fields' are their descriptions in the OpenAPI document (see
 `combupy.web.responses.ResponseModel`; a request model sets `use_attribute_docstrings` itself).
+A view with a parameters model reads them with `Model.from_request(request)`, which answers 400
+when any is malformed.
 
 Starlette's own `Route` and `Mount` work in `urlpatterns` too; the OpenAPI document lists such a
 route without models.
 
-To declare more about a route (its parameters, say), give `ApiRoute` an attribute for it, `route`
-a parameter that sets it, and `combupy.web.openapi` a part that describes it.
+To declare more about a route, give `ApiRoute` an attribute for it, `route` a parameter that sets
+it, and `combupy.web.openapi` a part that describes it.
 """
 
 from __future__ import annotations
@@ -53,6 +56,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Mount, Route
 
 from combupy.registry import current
+from combupy.web.parameters import Parameters
 from combupy.web.responses import json_response
 
 type Answer = Response | BaseModel
@@ -73,8 +77,12 @@ class ApiRoute(Route):
         name: str | None,
         request_model: type[BaseModel] | None,
         response_model: type[BaseModel] | None,
+        parameters: type[Parameters] | None = None,
     ) -> None:
         super().__init__(path, _answering(view), methods=methods, name=name)
+        self.parameters = parameters
+        """The model of the path and query parameters the route takes, or None when it takes
+        none."""
         self.request_model = request_model
         """The model of the JSON body the route reads, or None when it doesn't declare one."""
         self.response_model = response_model
@@ -89,6 +97,7 @@ def route(
     name: str | None = None,
     request_model: type[BaseModel] | None = None,
     response_model: type[BaseModel] | None = None,
+    parameters: type[Parameters] | None = None,
 ) -> ApiRoute:
     """A route that answers requests for `path` with `view`.
 
@@ -96,7 +105,8 @@ def route(
     answers (a `GET` route answers `HEAD` too), and any other method gets 405. `name` names the
     route for `request.url_for` (default: the view's name). `request_model` is the model of the
     JSON body the view reads, and `response_model` the model of what it answers, for the OpenAPI
-    document.
+    document. `parameters` is the model of the path and query parameters the route takes, which
+    the view reads with `parameters.from_request(request)`.
     """
     return ApiRoute(
         path,
@@ -105,6 +115,7 @@ def route(
         name=name,
         request_model=request_model,
         response_model=response_model,
+        parameters=parameters,
     )
 
 

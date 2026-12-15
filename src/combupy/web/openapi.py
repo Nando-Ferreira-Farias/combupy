@@ -4,6 +4,8 @@ It is generated from the routes themselves, mounts included, so that it lists ev
 application serves and nothing else. Each operation (a route's method, `HEAD` left out) takes:
 
 - its description from the view's docstring;
+- the path and query parameters of the model a route made with `combupy.web.routing.route`
+  declares (`combupy.web.parameters`), each with its field's description;
 - the request model a route made with `combupy.web.routing.route` declares, as the JSON Schema
   of its JSON request body (Pydantic's, in validation mode, under `components/schemas`);
 - the response model it declares, as the JSON Schema of its `200` answer (in serialization
@@ -19,9 +21,8 @@ the document. A model's description is its docstring, and a field's is its docst
 `Field(description=...)`. Pydantic makes a schema of each type alias (`type Kind = ...`) too,
 which has a description only from a `Field` in its `Annotated` value.
 
-To describe more of a route (its parameters, say), declare it on `combupy.web.routing.ApiRoute`,
-then add it to the operation in `_operation`, and any model it names to the components in
-`_models`.
+To describe more of a route, declare it on `combupy.web.routing.ApiRoute`, then add it to the
+operation in `_operation`, and any model it names to the components in `_models`.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode, JsonSchemaValue, models_json_schema
 from starlette.routing import BaseRoute, Mount, Route
 
+from combupy.web.parameters import Parameters
 from combupy.web.problems import PROBLEM_MEDIA_TYPE, Problem
 from combupy.web.responses import JSON_MEDIA_TYPE
 from combupy.web.routing import ApiRoute
@@ -96,6 +98,8 @@ def _operation(route: Route, references: References) -> dict[str, Any]:
     description = inspect.getdoc(route.endpoint)
     if description:
         operation["description"] = description
+    if isinstance(route, ApiRoute) and route.parameters is not None:
+        operation["parameters"] = _parameters(route, route.parameters)
     ok: dict[str, Any] = {"description": HTTPStatus.OK.phrase}
     if isinstance(route, ApiRoute) and route.response_model is not None:
         ok["content"] = {
@@ -111,6 +115,38 @@ def _operation(route: Route, references: References) -> dict[str, Any]:
     if isinstance(route, ApiRoute) and route.request_model is not None:
         operation["requestBody"] = _request_body(route.request_model, references)
     return operation
+
+
+def _parameters(route: Route, model: type[Parameters]) -> list[dict[str, Any]]:
+    """The OpenAPI parameters of `route`, which `model` declares: those its path names are path
+    parameters, which are required and come first, and the others are query parameters."""
+    schema = model.model_json_schema(ref_template=SCHEMAS)
+    required = set(schema.get("required", ()))
+    parameters = []
+    for name, field in schema["properties"].items():
+        in_path = name in route.param_convertors
+        field_schema = {
+            key: value for key, value in field.items() if key not in ("title", "description")
+        }
+        # A parameter is left out, never null.
+        if field_schema.get("default", ...) is None:
+            del field_schema["default"]
+        if {"type": "null"} in field_schema.get("anyOf", ()):
+            others = [part for part in field_schema.pop("anyOf") if part != {"type": "null"}]
+            field_schema = {
+                **(others[0] if len(others) == 1 else {"anyOf": others}),
+                **field_schema,
+            }
+        parameter = {
+            "name": name,
+            "in": "path" if in_path else "query",
+            "required": in_path or name in required,
+            "schema": field_schema,
+        }
+        if "description" in field:
+            parameter["description"] = field["description"]
+        parameters.append(parameter)
+    return sorted(parameters, key=lambda parameter: parameter["in"] != "path")  # Path first.
 
 
 def _request_body(model: type[BaseModel], references: References) -> dict[str, Any]:

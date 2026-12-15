@@ -117,6 +117,26 @@ def test_the_module_of_the_project_s_routes_must_be_a_module_name(
     assert str(raised.value) == f"ROOT_URLCONF (from demo.settings): {written} is not a module name"
 
 
+def test_a_page_of_a_list_holds_100_results_by_default_and_at_most_1000(project: Project) -> None:
+    settings = load_settings()
+
+    assert settings.API_PAGE_LIMIT == 100
+    assert settings.API_MAX_PAGE_LIMIT == 1000
+
+
+def test_the_page_limits_are_whole_numbers_from_the_environment_or_the_settings_module(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project.write("demo/__init__.py", "")
+    project.write("demo/settings.py", "API_MAX_PAGE_LIMIT = 5000\n")
+    monkeypatch.setenv("COMBUPY_API_PAGE_LIMIT", " 250 ")
+
+    settings = load_settings("demo.settings")
+
+    assert settings.API_PAGE_LIMIT == 250
+    assert settings.API_MAX_PAGE_LIMIT == 5000
+
+
 def test_debug_is_off_by_default(project: Project) -> None:
     assert load_settings().DEBUG is False
 
@@ -225,6 +245,10 @@ def test_an_allowed_origin_is_a_scheme_a_host_and_an_optional_port_in_lower_case
         ("DATABASE_POOL_MAX_OVERFLOW", "none", "'none' is not a whole number, zero or more"),
         ("DATABASE_POOL_TIMEOUT", "0", "0 is not a whole number above zero"),
         ("DATABASE_POOL_TIMEOUT", "30s", "'30s' is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "many", "'many' is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "0", "0 is not a whole number above zero"),
+        ("API_MAX_PAGE_LIMIT", "-5", "-5 is not a whole number above zero"),
+        ("API_MAX_PAGE_LIMIT", "2.5", "'2.5' is not a whole number above zero"),
     ],
 )
 def test_an_unreadable_web_application_setting_is_an_error(
@@ -252,6 +276,9 @@ def test_an_unreadable_web_application_setting_is_an_error(
         ("DATABASE_POOL_SIZE", "'5'", "'5' is not a whole number above zero"),
         ("DATABASE_POOL_MAX_OVERFLOW", "2.0", "2.0 is not a whole number, zero or more"),
         ("DATABASE_POOL_TIMEOUT", "-30", "-30 is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "True", "True is not a whole number above zero"),
+        ("API_PAGE_LIMIT", "100.0", "100.0 is not a whole number above zero"),
+        ("API_MAX_PAGE_LIMIT", "'1000'", "'1000' is not a whole number above zero"),
     ],
 )
 def test_a_malformed_web_application_setting_in_the_settings_module_is_an_error(
@@ -264,6 +291,19 @@ def test_a_malformed_web_application_setting_in_the_settings_module_is_an_error(
         load_settings("demo.settings")
 
     assert str(raised.value) == f"{name} (from demo.settings): {problem}"
+
+
+def test_the_default_page_limit_can_t_exceed_the_maximum(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COMBUPY_API_PAGE_LIMIT", "2000")
+
+    with pytest.raises(SettingsError) as raised:
+        load_settings()
+
+    assert str(raised.value) == (
+        "API_PAGE_LIMIT is 2000, but a page holds at most API_MAX_PAGE_LIMIT results, 1000"
+    )
 
 
 def test_folders_default_to_data_and_migrations_in_the_project_root(

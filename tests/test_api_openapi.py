@@ -152,7 +152,7 @@ def test_the_openapi_document_lists_the_catalog_routes_with_their_response_model
     document = response.json()
     assert document["openapi"] == "3.1.0"
     assert document["info"] == {"title": "combupy", "version": version("combupy")}
-    assert set(document["paths"]) == {"/api/entity-types", "/api/hierarchies", "/api/datasets"}
+    assert set(document["paths"]) >= {"/api/entity-types", "/api/hierarchies", "/api/datasets"}
     for path, model, item in [
         ("/api/entity-types", "EntityTypes", "EntityType"),
         ("/api/hierarchies", "Hierarchies", "Hierarchy"),
@@ -200,6 +200,59 @@ def test_every_route_may_answer_a_problem(client: TestClient) -> None:
             }, path
     problem = document["components"]["schemas"]["Problem"]
     assert set(problem["properties"]) == {"type", "title", "status", "detail", "errors"}
+
+
+def test_the_entity_routes_are_described_with_their_parameters_and_response_models(
+    client: TestClient,
+) -> None:
+    document = client.get("/openapi.json").json()
+
+    assert set(document["paths"]) >= {"/api/entity-types/{code}/entities", "/api/entities/{id}"}
+    listing = document["paths"]["/api/entity-types/{code}/entities"]["get"]
+    one = document["paths"]["/api/entities/{id}"]["get"]
+    assert listing["description"]
+    assert one["description"]
+    assert listing["responses"]["200"]["content"] == {
+        "application/json": {"schema": {"$ref": "#/components/schemas/Entities"}}
+    }
+    assert one["responses"]["200"]["content"] == {
+        "application/json": {"schema": {"$ref": "#/components/schemas/Entity"}}
+    }
+    parameters = {parameter["name"]: parameter for parameter in listing["parameters"]}
+    assert set(parameters) == {"code", "key", "as_of", "tz", "cursor", "limit"}
+    assert {
+        name: (parameter["in"], parameter["required"]) for name, parameter in parameters.items()
+    } == {
+        "code": ("path", True),
+        "key": ("query", False),
+        "as_of": ("query", False),
+        "tz": ("query", False),
+        "cursor": ("query", False),
+        "limit": ("query", False),
+    }
+    assert all(parameter["description"] for parameter in parameters.values())
+    assert parameters["limit"]["schema"] == {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 100,
+    }
+    for name in ("code", "key", "as_of", "tz", "cursor"):
+        assert parameters[name]["schema"] == {"type": "string"}, name
+    assert [(p["name"], p["in"], p["required"], p["schema"]) for p in one["parameters"]] == [
+        ("id", "path", True, {"type": "integer"}),
+        ("tz", "query", False, {"type": "string"}),
+        ("as_of", "query", False, {"type": "string"}),
+    ]
+
+
+def test_the_openapi_document_describes_an_entity(client: TestClient) -> None:
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+
+    entity = schemas["Entity"]
+    assert set(entity["properties"]) == {"id", "key", "type", "name", "lifetime", "attributes"}
+    assert all(field["description"] for field in entity["properties"].values())
+    assert set(schemas["Period"]["properties"]) == {"from", "to"}
 
 
 def test_a_project_route_with_declared_request_and_response_models_appears_with_their_schemas(

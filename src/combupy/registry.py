@@ -44,8 +44,14 @@ class Registry:
 
     @cached_property
     def engine(self) -> sa.Engine:
-        """The engine that reads and syncs use."""
-        return sa.create_engine(self.url)
+        """The engine that reads and syncs use, with a pool of connections as the DATABASE_POOL_*
+        settings size it."""
+        return sa.create_engine(
+            self.url,
+            pool_size=self.settings.DATABASE_POOL_SIZE,
+            max_overflow=self.settings.DATABASE_POOL_MAX_OVERFLOW,
+            pool_timeout=self.settings.DATABASE_POOL_TIMEOUT,
+        )
 
     @cached_property
     def tables(self) -> RegistryTables:

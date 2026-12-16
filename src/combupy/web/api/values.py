@@ -13,41 +13,51 @@ then either the query model's validation errors, each pointing where it is in th
 against the ticker once it has read it, so a body it can't read gets those problems first.
 
 `Points` is the answer: the result's column names and records, and the `columns` map of a pivoted
-result. A route that answers points answers it with `answer_points`, which reads a `Query` and
-writes its `QueryResult` with `Points.of`, and takes `combupy.web.parameters.RangeParameters` for
-its range and `tz`. The view reads its body, then reads and writes the answer in the threadpool.
+result. It is streamed, a batch of records at a time, as `read_batches` reads them in Python
+(`points_response`), so that the answer starts arriving at once, and never sits whole in memory.
+Once the answer has started, an error can no longer be a problem, so every check is made before:
+the query against the ticker's definition, the clashes of pivoted columns, and the point cap,
+API_MAX_POINTS: the read counts its rows first, and a query that reads more is refused (413). The
+read takes its connection from the pool before the answer starts too, so that a busy pool still
+answers 503.
+
+A route that answers points takes `combupy.web.parameters.RangeParameters` for its range and `tz`,
+and answers with `points_response`, in the threadpool. The view reads its body, then checks the
+query and starts the answer in the threadpool.
 
 `GET /api/series/{id}/points` reads one series' points, by the series' id: the query of its
 ticker that filters each dimension to the series' value (`combupy.timeseries.query_series`), with
 the range, `tz` and the issue mode from the query string
-(`combupy.web.parameters.IssueParameters`). It answers as the values route does for that query.
+(`combupy.web.parameters.IssueParameters`). It answers with `points_response` too, as the values
+route does for that query.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from http import HTTPStatus
 from typing import Annotated, Any, Literal
 
 from pydantic import ConfigDict, Field, ValidationError, WithJsonSchema, create_model
 from pydantic_core import ErrorDetails
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import Response, StreamingResponse
 
 from combupy.registry import current
 from combupy.timeseries import (
+    BatchedResult,
     Query,
     QueryBuilder,
     QueryError,
-    QueryResult,
     get_ticker,
     query_series,
-    read_points,
+    read_batches,
 )
 from combupy.web.parameters import IssueParameters, RangeParameters, read_with
 from combupy.web.problems import ProblemError, ProblemItem
-from combupy.web.responses import ResponseModel, json_response
+from combupy.web.responses import JSON_MEDIA_TYPE, ResponseModel, json_body
 
 type ValueType = Annotated[
     Literal["float", "int", "numeric", "bool", "text"],
@@ -75,6 +85,8 @@ class Points(ResponseModel):
     """The points a query reads: a table of records, in the long format, or in the wide format if
     the query pivots dimensions."""
 
+    # The records come last: the answer is streamed, and its other fields go first.
+
     ticker: str
     """The code of the ticker that was read."""
     time_zone: str
@@ -101,15 +113,16 @@ class Points(ResponseModel):
     NaN and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
 
     @classmethod
-    def of(cls, result: QueryResult) -> Points:
-        """The points of `result`, as the Python API read them."""
+    def without_records(cls, result: BatchedResult) -> Points:
+        """The points of `result`, as the Python API reads them, but their records: what a
+        streamed answer writes before them."""
         return cls(
             ticker=result.ticker.code,
             time_zone=result.time_zone,
             value_type=result.value_type,
             names=list(result.names),
             columns={name: dict(values) for name, values in result.columns.items()},
-            records=[list(record) for record in result.records],
+            records=[],
         )
 
 
@@ -162,14 +175,17 @@ async def query_values(request: Request) -> Response:
     resample. The answer's timestamps are in the query's time zone, `tz` or the project's
     TIME_ZONE, which also reads the range's plain dates and timestamps without an offset.
 
-    An unknown ticker is not found (404). A body that isn't JSON, or a malformed parameter, is a
-    bad request (400). An invalid query is refused (422) with each problem in `errors`: a body
-    that states `ticker`, `from`, `until`, `until_inclusive` or `time_zone`, which the path and
-    the query string give; then a body the query model can't read, each problem pointing where it
-    is in the body; or else a query unfit for the ticker's definition, such as one that leaves a
+    The answer is streamed as the points are read. Every error is answered before it starts. An
+    unknown ticker is not found (404). A body that isn't JSON, or a malformed parameter, is a bad
+    request (400). An invalid query is refused (422) with each problem in `errors`: a body that
+    states `ticker`, `from`, `until`, `until_inclusive` or `time_zone`, which the path and the
+    query string give; then a body the query model can't read, each problem pointing where it is
+    in the body; or else a query unfit for the ticker's definition, such as one that leaves a
     dimension out, names an unknown one, reduces a ticker that doesn't hold numbers, gives a
-    single-axis ticker an issue mode, or selects the entities under an unknown hierarchy or
-    entity."""
+    single-axis ticker an issue mode, selects the entities under an unknown hierarchy or entity,
+    or pivots values into columns named alike. A query that reads more rows than the point cap,
+    the project's API_MAX_POINTS, is refused as too large (413), with its row count and the cap:
+    narrow its range, or resample it."""
     parameters = ValuesParameters.from_request(request)
     body = _json(await request.body())
     return await run_in_threadpool(_answer, parameters, body)
@@ -198,22 +214,52 @@ def _answer(parameters: ValuesParameters, body: object) -> Response:
         problems += [ProblemItem(detail=text) for text in query.problems(ticker, current().catalog)]
     if query is None or problems:
         raise _refused(ticker.code, problems)
-    return answer_points(query)
+    return points_response(query)
 
 
-def answer_points(query: Query) -> Response:
-    """The answer of a route that reads the points of `query`: its points, or the problem of a
-    query unfit for its ticker's definition (422), or of a ticker that doesn't exist (404). Both
-    routes that answer points answer with it, in the threadpool."""
+BATCH_SIZE = 1000
+"""How many records an answer of points reads from the database, and writes, at a time."""
+
+
+def points_response(query: Query) -> Response:
+    """The answer to `query`, which must fit its ticker's definition: its points, streamed as
+    `Points` a batch of records at a time. Runs in the threadpool.
+
+    Before the answer starts, the read is checked, takes its connection, and counts its rows.
+    Raises a 404 `ProblemError` if the ticker is gone, a 422 one for a problem the read finds
+    (an `under` selector's unknown entity, or a clash of pivoted columns), and a 413 one if it
+    reads more rows than the point cap, API_MAX_POINTS."""
     try:
-        result = read_points(query)
+        result = read_batches(query, size=BATCH_SIZE)
     except LookupError as error:  # The ticker was deleted since.
         raise ProblemError(404, str(error)) from None
     except QueryError as error:
         raise _refused(
             error.ticker, [ProblemItem(detail=text) for text in error.problems]
         ) from None
-    return json_response(Points.of(result), time_zone=result.time_zone)
+    cap = current().settings.API_MAX_POINTS
+    if result.rows > cap:
+        result.close()
+        raise ProblemError(
+            HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+            f"the query of {result.ticker.code} reads {result.rows} rows, more than the {cap} a"
+            " response may hold (API_MAX_POINTS): narrow its range, or resample it",
+        )
+    return StreamingResponse(_json_parts(result), media_type=JSON_MEDIA_TYPE)
+
+
+def _json_parts(result: BatchedResult) -> Iterator[bytes]:
+    """The JSON of the `Points` that `result` reads, in parts, as `json_response` writes it: the
+    fields before the records, then each batch of records. The read ends with the last part, or
+    when the answer is cut short."""
+    with result:
+        head = json_body(Points.without_records(result), result.time_zone)
+        yield head.removesuffix(b"]}")
+        separator = b""
+        for records in result:
+            yield separator + json_body(records, result.time_zone)[1:-1]
+            separator = b","
+        yield b"]}"
 
 
 def _query(parameters: ValuesParameters, body: object) -> tuple[Query | None, list[ProblemItem]]:
@@ -308,8 +354,11 @@ def read_series_points(request: Request) -> Response:
     instant) or `issue` (`all`, or `known_at` to read known at now), at most one of them.
     Without one, a double-axis ticker's points are read known at now.
 
-    An unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
-    bad request (400). An issue mode on a single-axis ticker is refused (422)."""
+    The answer is streamed as the points are read. Every error is answered before it starts. An
+    unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
+    bad request (400). An issue mode on a single-axis ticker is refused (422). A read of more rows
+    than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with its row
+    count and the cap: narrow its range."""
     parameters = SeriesPointsParameters.from_request(request)
     try:
         read = query_series(parameters.id, time_zone=parameters.tz)
@@ -318,7 +367,7 @@ def read_series_points(request: Request) -> Response:
     read = read.range(
         parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
     )
-    return answer_points(_with_issue_mode(read, parameters).model)
+    return points_response(_with_issue_mode(read, parameters).model)
 
 
 def _with_issue_mode(read: QueryBuilder, parameters: IssueParameters) -> QueryBuilder:

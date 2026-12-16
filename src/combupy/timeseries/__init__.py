@@ -78,7 +78,14 @@ from combupy.timeseries.query_model import (
     Under,
     Values,
 )
-from combupy.timeseries.reads import QueryResult, read_points
+from combupy.timeseries.reads import (
+    BatchedResult,
+    PointCount,
+    QueryResult,
+    count_points,
+    read_batches,
+    read_points,
+)
 from combupy.timeseries.store import (
     Series,
     SeriesError,
@@ -98,6 +105,7 @@ __all__ = [
     "TIME_AXIS_MODES",
     "VALUE_TYPES",
     "Aggregation",
+    "BatchedResult",
     "Dimension",
     "EntityDimension",
     "Filter",
@@ -106,6 +114,7 @@ __all__ = [
     "KnownAt",
     "Operation",
     "Pivot",
+    "PointCount",
     "PointError",
     "Query",
     "QueryBuilder",
@@ -123,6 +132,7 @@ __all__ = [
     "ValueType",
     "Values",
     "add_dimension",
+    "count_points",
     "create_ticker",
     "delete_points",
     "delete_series",
@@ -130,6 +140,7 @@ __all__ = [
     "get_ticker",
     "query",
     "query_series",
+    "read_batches",
     "read_points",
     "series_of",
     "tickers",

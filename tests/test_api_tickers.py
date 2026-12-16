@@ -19,6 +19,8 @@ from starlette.testclient import TestClient
 
 from combupy.query import entities
 from combupy.timeseries import Series, Ticker, query_series, series_of, tickers
+from tests.support import Project
+from tests.test_api_streaming import capped
 from tests.test_api_values import api, generation
 from tests.test_api_values import as_json as points_as_json
 
@@ -431,6 +433,37 @@ def test_issue_options_on_a_single_axis_series_are_refused(
         "detail": "the query of FPOWERGEN is refused",
         "errors": [
             {"detail": "FPOWERGEN is a single-axis ticker, so a query of it takes no issue mode"}
+        ],
+    }
+
+
+@pytest.mark.usefixtures("generation")
+def test_a_series_points_are_streamed_and_refused_over_the_point_cap(
+    demo: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = capped(demo, monkeypatch, 3)
+    diesel_of_site_s = series_id(
+        "FPOWERGEN", power_plant="cl.site.s", fuel="diesel", scenario="avg"
+    )
+    url = f"/api/series/{diesel_of_site_s}/points"
+
+    within = client.get(url, params={"until": "2026-01-02"})
+    over = client.get(url)
+
+    assert within.status_code == 200
+    assert "content-length" not in within.headers  # Streamed: its length isn't known at first.
+    assert len(within.json()["records"]) == 2
+    assert problem(over, 413) == {
+        "type": "about:blank",
+        "title": HTTPStatus(413).phrase,  # Its phrase changed in Python 3.13.
+        "status": 413,
+        "detail": "the query of FPOWERGEN reads 4 rows, more than the 3 a response may hold"
+        " (API_MAX_POINTS): narrow its range, or resample it",
+        "errors": [
+            {
+                "detail": "the query of FPOWERGEN reads 4 rows, more than the 3 a response may"
+                " hold (API_MAX_POINTS): narrow its range, or resample it"
+            }
         ],
     }
 

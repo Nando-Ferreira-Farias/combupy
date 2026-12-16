@@ -195,6 +195,7 @@ SETTINGS = (
     Setting("CORS_ALLOWED_ORIGINS", (), origins, comma_separated_origins),
     Setting("API_PAGE_LIMIT", 100, positive_integer, digits),
     Setting("API_MAX_PAGE_LIMIT", 1000, positive_integer, digits),
+    Setting("API_MAX_POINTS", 1_000_000, positive_integer, digits),
 )
 KNOWN = {setting.name: setting for setting in SETTINGS}
 
@@ -331,6 +332,13 @@ class Settings:
         """The most results a page of a list of the HTTP API holds: the largest `limit` a request
         may give (default 1000)."""
         return cast(int, self._values["API_MAX_PAGE_LIMIT"])
+
+    @property
+    def API_MAX_POINTS(self) -> int:
+        """The point cap: the most rows a response of points of the HTTP API holds (default
+        1000000). A query that reads more is refused with 413 before any of its points is sent,
+        so that the caller narrows its range or resamples it."""
+        return cast(int, self._values["API_MAX_POINTS"])
 
     @property
     def DEBUG(self) -> bool:

@@ -173,16 +173,21 @@ def delete_points(
 
 
 @contextmanager
-def transaction() -> Iterator[TickerStore]:
+def transaction(*, snapshot: bool = False) -> Iterator[TickerStore]:
     """A ticker store on the current registry, in a transaction of its own: what the public
-    functions of the time-series API each run in.
+    functions of the time-series API each run in. In a `snapshot`, every statement sees the
+    database as the first one did (PostgreSQL's REPEATABLE READ), so that reads one after another
+    agree.
 
     Raises `SettingsError` if time series are off."""
     registry = current()
     if not registry.settings.TIMESERIES:
         raise SettingsError("time series are off: turn TIMESERIES on, then run migrate")
-    with registry.engine.begin() as connection:
-        yield TickerStore(connection, registry)
+    with registry.engine.connect() as connection:
+        if snapshot:
+            connection.execution_options(isolation_level="REPEATABLE READ")
+        with connection.begin():
+            yield TickerStore(connection, registry)
 
 
 class SeriesError(RefusedError):

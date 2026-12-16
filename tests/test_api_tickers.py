@@ -15,7 +15,8 @@ from typing import Any
 import pytest
 from starlette.testclient import TestClient
 
-from combupy.timeseries import Ticker, tickers
+from combupy.query import entities
+from combupy.timeseries import Series, Ticker, series_of, tickers
 from tests.test_api_values import api, generation
 
 __all__ = ["api", "generation"]  # The fixtures, imported for pytest to find here.
@@ -154,3 +155,128 @@ def test_a_malformed_parameter_of_the_tickers_list_is_a_bad_request_naming_it(
         "detail": f"the parameter {name} is malformed",
         "errors": [{"detail": f"{name}: {text}", "parameter": name}],
     }
+
+
+def site(key: str) -> int:
+    """The numeric id of the site `key`."""
+    return entities("site").get(key=key).id
+
+
+def as_json(series: Series) -> dict[str, Any]:
+    """A series read through the Python API, as the HTTP API answers it."""
+    return {"id": series.id, "ticker": series.ticker, "dimensions": dict(series.dimensions)}
+
+
+FPOWERGEN_SERIES = "/api/tickers/FPOWERGEN/series"
+
+
+def test_a_ticker_s_series_are_listed_in_id_order_with_entities_by_id(api: TestClient) -> None:
+    listed = body(api, FPOWERGEN_SERIES)
+
+    s, t = site("cl.site.s"), site("cl.site.t")
+    assert sorted(tuple(series["dimensions"].values()) for series in listed["results"]) == sorted(
+        [(s, "diesel", "avg"), (s, "coal", "avg"), (s, "diesel", "p90"), (t, "diesel", "avg")]
+    )
+    assert [list(series["dimensions"]) for series in listed["results"]] == [
+        ["power_plant", "fuel", "scenario"]
+    ] * 4
+    ids = [series["id"] for series in listed["results"]]
+    assert ids == sorted(ids)
+    assert listed == {
+        "results": [as_json(series) for series in series_of("FPOWERGEN")],
+        "next": None,
+    }
+
+
+def test_a_ticker_s_series_are_filtered_by_dimension_values_entities_by_id(
+    api: TestClient,
+) -> None:
+    s = site("cl.site.s")
+
+    diesel_avg = body(api, FPOWERGEN_SERIES, fuel="diesel", scenario="avg")
+    of_site_s = body(api, FPOWERGEN_SERIES, power_plant=str(s))
+    coal_of_site_s = body(api, FPOWERGEN_SERIES, power_plant=str(s), fuel="coal")
+
+    assert [series["dimensions"]["power_plant"] for series in diesel_avg["results"]] == [
+        series.dimensions["power_plant"]
+        for series in series_of("FPOWERGEN", {"fuel": "diesel", "scenario": "avg"})
+    ]
+    assert diesel_avg["results"] == [
+        as_json(series) for series in series_of("FPOWERGEN", {"fuel": "diesel", "scenario": "avg"})
+    ]
+    assert len(diesel_avg["results"]) == 2
+    assert of_site_s["results"] == [
+        as_json(series) for series in series_of("FPOWERGEN", {"power_plant": s})
+    ]
+    assert len(of_site_s["results"]) == 3
+    assert [series["dimensions"] for series in coal_of_site_s["results"]] == [
+        {"power_plant": s, "fuel": "coal", "scenario": "avg"}
+    ]
+    assert body(api, FPOWERGEN_SERIES, fuel="wind") == {"results": [], "next": None}
+    assert body(api, FPOWERGEN_SERIES, power_plant="999999") == {"results": [], "next": None}
+
+
+@pytest.mark.parametrize(("limit", "sizes"), [("1", [1, 1, 1, 1]), ("3", [3, 1])])
+def test_walking_next_gives_every_series_once_in_order(
+    api: TestClient, limit: str, sizes: list[int]
+) -> None:
+    pages = walked(api, f"{FPOWERGEN_SERIES}?limit={limit}")
+
+    assert [len(page) for page in pages] == sizes
+    assert [series for page in pages for series in page] == [
+        as_json(series) for series in series_of("FPOWERGEN")
+    ]
+
+
+def test_walking_next_of_filtered_series_keeps_the_filter(api: TestClient) -> None:
+    pages = walked(api, f"{FPOWERGEN_SERIES}?fuel=diesel&limit=2")
+
+    assert [len(page) for page in pages] == [2, 1]
+    assert [series for page in pages for series in page] == [
+        as_json(series) for series in series_of("FPOWERGEN", {"fuel": "diesel"})
+    ]
+
+
+def test_the_series_of_an_unknown_ticker_are_not_found(api: TestClient) -> None:
+    response = api.get("/api/tickers/FNOTHING/series")
+
+    assert problem(response, 404)["errors"] == [{"detail": "there is no ticker FNOTHING"}]
+
+
+def test_filters_on_unknown_dimensions_or_with_values_a_dimension_can_t_hold_are_bad_requests(
+    api: TestClient,
+) -> None:
+    response = api.get(
+        FPOWERGEN_SERIES,
+        params={"colour": "red", "power_plant": "cl.site.s", "fuel": "", "scenario": "avg"},
+    )
+
+    assert problem(response, 400) == {
+        "type": "about:blank",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "the parameters colour, power_plant and fuel are malformed",
+        "errors": [
+            {"detail": "colour: FPOWERGEN has no dimension colour", "parameter": "colour"},
+            {
+                "detail": "power_plant: 'cl.site.s' is not an entity id, which is a whole number",
+                "parameter": "power_plant",
+            },
+            {"detail": "fuel: a value is required", "parameter": "fuel"},
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("parameters", "name", "text"),
+    [
+        ({"cursor": "abc"}, "cursor", "'abc' is not a cursor: use the next URL of the page before"),
+        ({"limit": "0"}, "limit", "0 is not a whole number from 1 to 1000"),
+    ],
+)
+def test_a_malformed_parameter_of_the_series_list_is_a_bad_request_naming_it(
+    api: TestClient, parameters: dict[str, str], name: str, text: str
+) -> None:
+    response = api.get(FPOWERGEN_SERIES, params=parameters)
+
+    assert problem(response, 400)["errors"] == [{"detail": f"{name}: {text}", "parameter": name}]

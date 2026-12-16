@@ -10,15 +10,22 @@ their list is paged in the order of their codes, by code point, as `tickers` rea
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 from starlette.requests import Request
 
 from combupy import timeseries
+from combupy.timeseries.definitions import text_value
+from combupy.web.api.entities import entity_id
 from combupy.web.api.values import ValueType
-from combupy.web.paging import KeysetPageParameters, not_a_cursor
-from combupy.web.parameters import Parameters, malformed_parameter
+from combupy.web.paging import KeysetPageParameters, PageParameters, not_a_cursor
+from combupy.web.parameters import (
+    Parameters,
+    malformed,
+    malformed_parameter,
+    malformed_parameters,
+)
 from combupy.web.problems import ProblemError
 from combupy.web.responses import Page, ResponseModel
 
@@ -143,3 +150,96 @@ def get_ticker(request: Request) -> Ticker:
         return Ticker.of(timeseries.get_ticker(parameters.code))
     except LookupError as error:
         raise ProblemError(404, str(error)) from None
+
+
+class Series(ResponseModel):
+    """A series: a ticker with one value chosen for each of its dimensions. Its points form one
+    time series."""
+
+    id: int
+    """The series' numeric id, which never changes: read its points with it."""
+    ticker: str
+    """The code of its ticker."""
+    dimensions: dict[str, int | str]
+    """Its value of each of the ticker's dimensions, by name, in the ticker's order: an entity
+    dimension's value is the entity's numeric id, and a value dimension's its text."""
+
+
+class SeriesPage(Page[Series]):
+    """A page of a ticker's series, in id order."""
+
+
+class SeriesListParameters(PageParameters):
+    """The parameters of the list of a ticker's series: the ticker, the dimension values that
+    filter its series, `cursor` and `limit`."""
+
+    code: str
+    """The ticker's code, such as `FPOWERGEN`."""
+    dimensions: dict[str, str] = Field(default_factory=dict)
+    """The values that filter the series, written as one query parameter for each dimension,
+    named after it, such as `fuel=diesel&power_plant=12`: only the series with each value are
+    listed. An entity dimension's value is an entity's numeric id. Every query parameter but
+    `cursor` and `limit` filters a dimension."""
+
+    @classmethod
+    def from_request(cls, request: Request) -> Self:
+        """The parameters of `request`, read: each query parameter but those of a page is a
+        dimension's value. Raises `combupy.web.problems.ProblemError`, which answers 400, when
+        any is malformed."""
+        paging = {"cursor", "limit"}
+        dimensions = {
+            name: value for name, value in request.query_params.items() if name not in paging
+        }
+        try:
+            return cls.model_validate(
+                {**request.query_params, **request.path_params, "dimensions": dimensions}
+            )
+        except ValidationError as error:
+            raise malformed(error) from None
+
+
+def list_series(request: Request) -> SeriesPage:
+    """A ticker's series, each with its id and its value of each dimension, in id order: every
+    one, or only those with the dimension values that the other query parameters give, one for
+    each dimension they name, such as `fuel=diesel`. An entity dimension's value is an entity's
+    numeric id.
+
+    An unknown ticker is not found (404). A filter that names a dimension the ticker doesn't
+    have, or gives a dimension a value it can't hold, is a bad request (400)."""
+    parameters = SeriesListParameters.from_request(request)
+    try:
+        ticker = timeseries.get_ticker(parameters.code)
+        found = timeseries.series_of(
+            ticker.code,
+            _filters(ticker, parameters.dimensions),
+            after=parameters.after,
+            limit=parameters.limit + 1,
+        )
+    except LookupError as error:
+        raise ProblemError(404, str(error)) from None
+    results, next = parameters.paged(request, found, lambda series: series.id)
+    return SeriesPage(results=[Series.model_validate(series) for series in results], next=next)
+
+
+def _filters(ticker: timeseries.Ticker, given: dict[str, str]) -> dict[str, object]:
+    """The dimension values that the query parameters `given` filter the series of `ticker` by,
+    by dimension name: an entity dimension's as an entity id. Raises the 400 problem of the
+    parameters that name no dimension of the ticker, or give a value the dimension can't
+    hold."""
+    dimensions = {dimension.name: dimension for dimension in ticker.dimensions}
+    values: dict[str, object] = {}
+    problems: dict[str, str] = {}
+    for name, text in given.items():
+        dimension = dimensions.get(name)
+        try:
+            if dimension is None:
+                problems[name] = f"{ticker.code} has no dimension {name}"
+            elif isinstance(dimension, timeseries.EntityDimension):
+                values[name] = entity_id(text)
+            else:
+                values[name] = text_value(text)
+        except ValueError as error:
+            problems[name] = str(error)
+    if problems:
+        raise malformed_parameters(problems)
+    return values

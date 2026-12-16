@@ -114,6 +114,12 @@ def api_routes() -> list[BaseRoute]:
                 response_model=tickers.Ticker,
             ),
             route(
+                "/tickers/{code}/series",
+                tickers.list_series,
+                parameters=tickers.SeriesListParameters,
+                response_model=tickers.SeriesPage,
+            ),
+            route(
                 "/tickers/{code}/values",
                 values.query_values,
                 methods=("POST",),

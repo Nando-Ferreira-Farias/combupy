@@ -1,8 +1,8 @@
 """The ticker store: the tickers, with their dimensions, and their series, as the database holds
 them.
 
-`create_ticker`, `get_ticker`, `tickers`, `update_ticker`, `add_dimension`, `delete_ticker`,
-`delete_series` and `delete_points` each run in a transaction of their own. `TickerStore` does
+`create_ticker`, `get_ticker`, `tickers`, `series_of`, `update_ticker`, `add_dimension`,
+`delete_ticker`, `delete_series` and `delete_points` each run in a transaction of their own. `TickerStore` does
 the same on a connection that the caller's transaction owns, so that one transaction can change
 several tickers, or change tickers and write points.
 
@@ -76,6 +76,27 @@ def tickers(*, after: str | None = None, limit: int | None = None) -> list[Ticke
     code of the page before, and `limit` reads at most that many."""
     with transaction() as store:
         return store.all(after=after, limit=limit)
+
+
+def series_of(
+    code: str,
+    values: Mapping[str, object] | None = None,
+    *,
+    after: int | None = None,
+    limit: int | None = None,
+) -> list[Series]:
+    """The series of the ticker `code`, in id order: every one, or those whose value of each
+    dimension `values` names, by name, is the value it gives. An entity dimension's value may be
+    an entity, an id or a key.
+
+    A page of them: `after` keeps only the series whose ids come after it, such as the last id of
+    the page before, and `limit` reads at most that many.
+
+    Raises `LookupError` if there is no ticker `code`, and `SeriesError` if `values` names a
+    dimension the ticker lacks, or gives a dimension a value it can't hold.
+    """
+    with transaction() as store:
+        return store.series_of(code, values or {}, after=after, limit=limit)
 
 
 def update_ticker(
@@ -192,6 +213,19 @@ class SeriesError(RefusedError):
     """A series is named wrongly. `problems` lists every reason."""
 
     refused = "the series of {ticker} is"
+
+
+@dataclass(frozen=True)
+class Series:
+    """A series of a ticker: its id, and its value of each of the ticker's dimensions."""
+
+    id: int
+    """The series' numeric id, which never changes."""
+    ticker: str
+    """The code of its ticker."""
+    dimensions: Mapping[str, int | str]
+    """Its value of each of the ticker's dimensions, by name, in the ticker's order: an entity
+    dimension's value is the entity's id, and a value dimension's its text."""
 
 
 @dataclass(frozen=True)
@@ -383,22 +417,8 @@ class TickerStore:
             found.append(f"the {dimensions_named(missing)} {verb} missing")
         if unknown := [str(name) for name in values if name not in names]:
             found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
-        entity = self.registry.tables.entity
-        elements: list[sa.ColumnElement[str]] = []
-        for dimension in ticker.dimensions:
-            if dimension.name not in values:
-                continue
-            value = values[dimension.name]
-            try:
-                if isinstance(dimension, EntityDimension):
-                    named = _entity_named(entity, *entity_value(value))
-                    elements.append(
-                        sa.select(sa.cast(entity.c.id, sa.Text)).where(named).scalar_subquery()
-                    )
-                else:
-                    elements.append(sa.literal(text_value(value), sa.Text))
-            except ValueError as error:
-                found.append(f"{dimension.name}: {error}")
+        elements, wrong = self._stored_values(ticker, values)
+        found.extend(wrong)
         if found:
             raise SeriesError(ticker.code, found)
         series = self.tables.series
@@ -406,7 +426,7 @@ class TickerStore:
             sa.select(series.c.id).where(
                 series.c.ticker_id == self.tables.ticker_id(ticker.code),
                 series.c.dimension_values
-                == sa.cast(postgresql.array(elements), postgresql.ARRAY(sa.Text)),
+                == sa.cast(postgresql.array(list(elements.values())), postgresql.ARRAY(sa.Text)),
             )
         ).scalar_one_or_none()
         if series_id is None:
@@ -415,6 +435,66 @@ class TickerStore:
                 f"there is no series of {ticker.code}" + (f" with {listed(given)}" if given else "")
             )
         return int(series_id)
+
+    def series_of(
+        self,
+        code: str,
+        values: Mapping[str, object],
+        *,
+        after: int | None = None,
+        limit: int | None = None,
+    ) -> list[Series]:
+        """See `series_of`."""
+        definition = self.get(code)
+        names = [dimension.name for dimension in definition.dimensions]
+        found = []
+        if unknown := [str(name) for name in values if name not in names]:
+            found.append(f"{code} has no {dimensions_named(unknown)}")
+        elements, wrong = self._stored_values(definition, values)
+        found.extend(wrong)
+        if found:
+            raise SeriesError(code, found)
+        series = self.tables.series
+        selected = [series.c.ticker_id == self.tables.ticker_id(code)]
+        selected += [
+            series.c.dimension_values[names.index(name) + 1] == element
+            for name, element in elements.items()
+        ]
+        if after is not None:
+            selected.append(series.c.id > after)
+        rows = self.connection.execute(
+            sa.select(series.c.id, series.c.dimension_values)
+            .where(*selected)
+            .order_by(series.c.id)
+            .limit(limit)
+        )
+        return [_series(definition, row.id, row.dimension_values) for row in rows]
+
+    def _stored_values(
+        self, ticker: Ticker, values: Mapping[str, object]
+    ) -> tuple[dict[str, sa.ColumnElement[str]], list[str]]:
+        """The values that `values` gives the dimensions of `ticker` it names, by name, as
+        `series.dimension_values` holds them (an entity's id as text, which is NULL for an entity
+        the registry lacks), in the ticker's order, and the problems of those that can't be the
+        dimension's."""
+        entity = self.registry.tables.entity
+        elements: dict[str, sa.ColumnElement[str]] = {}
+        found = []
+        for dimension in ticker.dimensions:
+            if dimension.name not in values:
+                continue
+            value = values[dimension.name]
+            try:
+                if isinstance(dimension, EntityDimension):
+                    named = _entity_named(entity, *entity_value(value))
+                    elements[dimension.name] = (
+                        sa.select(sa.cast(entity.c.id, sa.Text)).where(named).scalar_subquery()
+                    )
+                else:
+                    elements[dimension.name] = sa.literal(text_value(value), sa.Text)
+            except ValueError as error:
+                found.append(f"{dimension.name}: {error}")
+        return elements, found
 
     def _delete_series(self, ticker: Ticker, selected: sa.ColumnElement[bool]) -> None:
         """Delete the series of `ticker` that meet `selected`, and their points.
@@ -687,6 +767,19 @@ def _entity_named(
     """Whether a row of `entity` is the entity with the id `entity_id`, or else the key `key`, as
     `entity_value` gives them."""
     return entity.c.id == entity_id if entity_id is not None else entity.c.key == key
+
+
+def _series(ticker: Ticker, series_id: int, stored: Sequence[str]) -> Series:
+    """The series `series_id` of `ticker`, from its `dimension_values` as the series table holds
+    them: an entity's id as text."""
+    return Series(
+        series_id,
+        ticker.code,
+        {
+            dimension.name: int(value) if isinstance(dimension, EntityDimension) else value
+            for dimension, value in zip(ticker.dimensions, stored, strict=True)
+        },
+    )
 
 
 def _shown(value: object) -> str:

@@ -32,6 +32,7 @@ from combupy.timeseries import (
     delete_ticker,
     get_ticker,
     query,
+    series_of,
     tickers,
     update_ticker,
     write_points,
@@ -45,7 +46,6 @@ from tests.test_points import (
     diesel_of_site_s,
     plants,  # noqa: F401  (a fixture, used through pytestmark)
     point,
-    series_of,
 )
 from tests.test_tickers import MARGINAL_COST, SPOT_PRICE, in_another_session, stored_data_table
 from tests.testproject.models import Country, Machine, Site
@@ -460,7 +460,9 @@ def test_deleting_a_series_deletes_its_points(registry: Registry) -> None:
 
     delete_series("FPOWERGEN", SITE_S_DIESEL | {"power_plant": site_s})
 
-    assert series_of(registry, "FPOWERGEN") == [[str(site_s.id), "coal", "avg"]]
+    assert [series.dimensions for series in series_of("FPOWERGEN")] == [
+        {"power_plant": site_s.id, "fuel": "coal", "scenario": "avg"}
+    ]
     assert diesel_of_site_s() == []
     assert coal_of_site_s() == coal
     assert points_in(registry, "generation") == len(coal)
@@ -520,7 +522,7 @@ def test_deleting_points_over_a_range_deletes_only_the_series_points_from_its_st
 
     assert ref_ts_of(diesel_of_site_s()) == [NEW_YEARS_EVE_23H, at(2, 0), at(2, 12)]
     assert coal_of_site_s() == coal
-    assert len(series_of(registry, "FPOWERGEN")) == 2
+    assert len(series_of("FPOWERGEN")) == 2
 
 
 @pytest.mark.usefixtures("january")

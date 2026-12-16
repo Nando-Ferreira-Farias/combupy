@@ -219,6 +219,15 @@ The HTTP API needs `combupy[api]`.
    :members: Problem, ProblemItem, ProblemError
 ```
 
+### Formats: `combupy.web.formats`
+
+Arrow and Parquet need `combupy[arrow]`.
+
+```{eval-rst}
+.. automodule:: combupy.web.formats
+   :members: Format, chosen_format, FORMAT_PARAMETER
+```
+
 ### The OpenAPI document: `combupy.web.openapi`
 
 ```{eval-rst}

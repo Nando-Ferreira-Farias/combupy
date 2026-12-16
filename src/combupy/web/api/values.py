@@ -1,5 +1,6 @@
 """Querying a ticker over HTTP: `POST /api/tickers/{code}/values` runs any query of the query model
-(`combupy.timeseries.query_model`), as `read_points` does, and answers its points as JSON.
+(`combupy.timeseries.query_model`), as `read_points` does, and answers its points as JSON, CSV,
+Arrow or Parquet.
 
 The request splits the query in three: the path gives the ticker, the query string the `ref_ts`
 range and the time zone (`from`, `until`, `until_inclusive` and `tz`), and the JSON body the rest
@@ -21,9 +22,24 @@ API_MAX_POINTS: the read counts its rows first, and a query that reads more is r
 read takes its connection from the pool before the answer starts too, so that a busy pool still
 answers 503.
 
+The answer is in the format that the `format` parameter or the `Accept` header chooses
+(`combupy.web.formats`), among `FORMATS`:
+
+- JSON, the default: `Points`;
+- CSV: a row of the names, then a row for each record, with the `columns` map in the
+  `Combupy-Columns` header (`COLUMNS_HEADER`);
+- Arrow (an IPC stream) and Parquet, which need pyarrow (`combupy[arrow]`): a column for each name,
+  of the type of its values, and the `columns` map in the schema's metadata. Parquet is written in
+  row groups of `ROW_GROUP_SIZE` records.
+
+Each format is written as the batches are read, and asking for one that isn't supported, or whose
+package is missing, is refused (406) before the read starts. To add a format, write a generator of
+the answer's parts from a `BatchedResult`, which reads it in a `with` statement so that the read
+ends however the answer does, and add it to `_PARTS`, and its `Format` to `FORMATS`.
+
 A route that answers points takes `combupy.web.parameters.RangeParameters` for its range and `tz`,
-and answers with `points_response`, in the threadpool. The view reads its body, then checks the
-query and starts the answer in the threadpool.
+declares `formats=FORMATS`, and answers with `points_response`, in the threadpool. The view reads
+its body, then checks the query and starts the answer in the threadpool.
 
 `GET /api/series/{id}/points` reads one series' points, by the series' id: the query of its
 ticker that filters each dimension to the series' value (`combupy.timeseries.query_series`), with
@@ -183,7 +199,9 @@ async def query_values(request: Request) -> Response:
     `until_inclusive`) and the time zone (`tz`), and the JSON body the rest of the query: one
     operation for each of the ticker's dimensions, the issue mode of a double-axis ticker, and
     resample. The answer's timestamps are in the query's time zone, `tz` or the project's
-    TIME_ZONE, which also reads the range's plain dates and timestamps without an offset.
+    TIME_ZONE, which also reads the range's plain dates and timestamps without an offset. The
+    answer is JSON, CSV, Arrow or Parquet, as the `format` parameter or the `Accept` header
+    chooses.
 
     The answer is streamed as the points are read. Every error is answered before it starts. An
     unknown ticker is not found (404). A body that isn't JSON, or a malformed parameter, is a bad
@@ -193,7 +211,8 @@ async def query_values(request: Request) -> Response:
     in the body; or else a query unfit for the ticker's definition, such as one that leaves a
     dimension out, names an unknown one, reduces a ticker that doesn't hold numbers, gives a
     single-axis ticker an issue mode, selects the entities under an unknown hierarchy or entity,
-    or pivots values into columns named alike. A query that reads more rows than the point cap,
+    or pivots values into columns named alike. A format that isn't supported, or whose package
+    isn't installed, is not acceptable (406). A query that reads more rows than the point cap,
     the project's API_MAX_POINTS, is refused as too large (413), with its row count and the cap:
     narrow its range, or resample it."""
     parameters = ValuesParameters.from_request(request)
@@ -232,14 +251,16 @@ BATCH_SIZE = 1000
 
 
 def points_response(query: Query, request: Request) -> Response:
-    """The answer to `query`, which must fit its ticker's definition: its points, streamed as
-    `Points` a batch of records at a time. Runs in the threadpool.
+    """The answer to `request`, which asks for `query`, which must fit its ticker's definition:
+    its points, in the format of `FORMATS` the request chooses, streamed a batch of records at a
+    time. Runs in the threadpool.
 
-    Before the answer starts, the read is checked, takes its connection, and counts its rows.
-    Raises a 404 `ProblemError` if the ticker is gone, a 422 one for a problem the read finds
-    (an `under` selector's unknown entity, or a clash of pivoted columns), and a 413 one if it
-    reads more rows than the point cap, API_MAX_POINTS."""
-    format = chosen_format(FORMATS, request)
+    Before the answer starts, the format is chosen, and the read is checked, takes its
+    connection, and counts its rows. Raises a 406 `ProblemError` if the request asks for a format
+    that isn't supported or whose package is missing, a 404 one if the ticker is gone, a 422 one
+    for a problem the read finds (an `under` selector's unknown entity, or a clash of pivoted
+    columns), and a 413 one if it reads more rows than the point cap, API_MAX_POINTS."""
+    chosen = chosen_format(FORMATS, request)
     try:
         result = read_batches(query, size=BATCH_SIZE)
     except LookupError as error:  # The ticker was deleted since.
@@ -256,9 +277,9 @@ def points_response(query: Query, request: Request) -> Response:
             f"the query of {result.ticker.code} reads {result.rows} rows, more than the {cap} a"
             " response may hold (API_MAX_POINTS): narrow its range, or resample it",
         )
-    headers = {COLUMNS_HEADER: _columns(result)} if COLUMNS_HEADER in format.headers else None
+    headers = {COLUMNS_HEADER: _columns(result)} if COLUMNS_HEADER in chosen.headers else None
     return StreamingResponse(
-        _PARTS[format.name](result), media_type=format.media_type, headers=headers
+        _PARTS[chosen.name](result), media_type=chosen.media_type, headers=headers
     )
 
 
@@ -345,7 +366,7 @@ def _parquet_parts(result: BatchedResult) -> Iterator[bytes]:
                     yield sink.taken()
             if group:
                 _write_row_group(file, schema, group)
-        yield sink.taken()
+        yield sink.taken()  # The last row group, and the footer.
 
 
 def _write_row_group(
@@ -400,9 +421,10 @@ def _record_batch(schema: pa.Schema, records: Sequence[Sequence[object]]) -> pa.
 
 
 DECIMAL_DIGITS = 38
+"""How many digits a `numeric` value has in Arrow and Parquet: those of the widest decimal that
+most tools read (`decimal128`)."""
 DECIMAL_PLACES = 18
-"""A `numeric` value in Arrow and Parquet is a decimal of `DECIMAL_DIGITS` digits, `DECIMAL_PLACES`
-of them after the point: the widest decimal that most tools read."""
+"""How many of a `numeric` value's digits in Arrow and Parquet come after the point."""
 
 _PLACES = Decimal(1).scaleb(-DECIMAL_PLACES)
 _ROUNDING = Context(prec=DECIMAL_DIGITS + 1)  # Room for a carry, as 9.99... rounds up to 10.
@@ -578,13 +600,15 @@ def read_series_points(request: Request) -> Response:
     The query string gives the `ref_ts` range (`from`, `until`, `until_inclusive`), the time zone
     (`tz`) and, on a double-axis ticker, the issue mode: `known_at` (an instant), `issued_at` (an
     instant) or `issue` (`all`, or `known_at` to read known at now), at most one of them.
-    Without one, a double-axis ticker's points are read known at now.
+    Without one, a double-axis ticker's points are read known at now. The answer is JSON, CSV,
+    Arrow or Parquet, as the `format` parameter or the `Accept` header chooses.
 
     The answer is streamed as the points are read. Every error is answered before it starts. An
     unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
-    bad request (400). An issue mode on a single-axis ticker is refused (422). A read of more rows
-    than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with its row
-    count and the cap: narrow its range."""
+    bad request (400). An issue mode on a single-axis ticker is refused (422). A format that
+    isn't supported, or whose package isn't installed, is not acceptable (406). A read of more
+    rows than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with
+    its row count and the cap: narrow its range."""
     parameters = SeriesPointsParameters.from_request(request)
     try:
         read = query_series(parameters.id, time_zone=parameters.tz)

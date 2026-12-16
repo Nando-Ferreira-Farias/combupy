@@ -35,6 +35,10 @@ A model's docstring and its fields' are their descriptions in the OpenAPI docume
 A view with a parameters model reads them with `Model.from_request(request)`, which answers 400
 when any is malformed.
 
+A route that answers in more formats than JSON, as the built-in routes of points do in CSV, Arrow
+and Parquet, declares them with `formats` (see `combupy.web.formats`), and its view answers in
+the one `chosen_format` chooses for the request.
+
 Starlette's own `Route` and `Mount` work in `urlpatterns` too; the OpenAPI document lists such a
 route without models.
 

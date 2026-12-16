@@ -463,6 +463,7 @@ ACCEPTED = {
     "*/*, text/csv": "csv",  # The more specific of equals.
     "text/csv;q=0, */*": "json",
     "application/json;q=0, text/csv;q=0.001": "csv",
+    "text/csv;q=high, application/json;q=0.5": "json",  # An unreadable q accepts nothing.
 }
 """`Accept` headers, each with the format it chooses."""
 

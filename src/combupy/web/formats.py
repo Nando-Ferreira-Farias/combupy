@@ -11,12 +11,20 @@ request:
   one named first;
 - else, with no `Accept` header, the first.
 
-The OpenAPI document lists each format's media type among the route's answers, and the `format`
-parameter.
+A format may need a package that an extra of combupy installs, such as pyarrow for Arrow
+(`combupy[arrow]`): the `Accept` header then chooses among the formats whose package is
+installed. A format that isn't one of the route's, or whose package is missing when the `format`
+parameter names it or the `Accept` header accepts no other, is not acceptable (406): the problem
+names the supported formats, or the extra to install.
+
+The OpenAPI document lists each format's media type among the route's answers (with the response
+model's schema for JSON's), the headers its answers have, and the `format` parameter. A web page
+on an allowed origin may read those headers (CORS).
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
@@ -64,90 +72,94 @@ class Format:
 
 def chosen_format(formats: Sequence[Format], request: Request) -> Format:
     """The format of `formats` to answer `request` in: the one its `format` parameter names, or
-    else the one its `Accept` header prefers, or else the first.
+    else the one its `Accept` header prefers among those whose package is installed, or else the
+    first.
 
-    The `Accept` header chooses among the formats whose package is installed. Raises a 406
-    `ProblemError`, naming the supported formats, if the `format` parameter names none of them,
-    or the `Accept` header asks for none of them, and one naming the extra to install if the
-    format asked for needs a package that is missing."""
-    names = [format.name for format in formats]
+    Raises a 406 `ProblemError`, naming the supported formats, if the `format` parameter names
+    none of them, or the `Accept` header asks for none of them, and one naming the extra to
+    install if the format asked for needs a package that is missing."""
     requested = request.query_params.get(FORMAT_PARAMETER)
     if requested is not None:
-        if requested not in names:
-            raise ProblemError(
-                HTTPStatus.NOT_ACCEPTABLE,
-                f"the format {requested!r} isn't supported: ask for {listed(names, 'or')}",
-                [
-                    ProblemItem(
-                        detail=f"{FORMAT_PARAMETER}: {requested!r} is not {listed(names, 'or')}",
-                        parameter=FORMAT_PARAMETER,
-                    )
-                ],
-            )
-        format = formats[names.index(requested)]
-        if missing := format.missing():
-            item = ProblemItem(detail=f"{FORMAT_PARAMETER}: {missing}", parameter=FORMAT_PARAMETER)
-            raise ProblemError(HTTPStatus.NOT_ACCEPTABLE, missing, [item])
-        return format
+        return _named(formats, requested)
     accept = request.headers.get("accept")
-    if not accept:
-        return formats[0]
-    preferred = [
+    return _accepted(formats, accept) if accept else formats[0]
+
+
+def _named(formats: Sequence[Format], requested: str) -> Format:
+    """The format of `formats` that the `format` parameter names `requested`."""
+    names = [format.name for format in formats]
+    if requested not in names:
+        supported = listed(names, "or")
+        raise ProblemError(
+            HTTPStatus.NOT_ACCEPTABLE,
+            f"the format {requested!r} isn't supported: ask for {supported}",
+            [_item(f"{requested!r} is not {supported}")],
+        )
+    format = formats[names.index(requested)]
+    if missing := format.missing():
+        raise ProblemError(HTTPStatus.NOT_ACCEPTABLE, missing, [_item(missing)])
+    return format
+
+
+def _item(text: str) -> ProblemItem:
+    """The problem `text` with the `format` parameter."""
+    return ProblemItem(detail=f"{FORMAT_PARAMETER}: {text}", parameter=FORMAT_PARAMETER)
+
+
+def _accepted(formats: Sequence[Format], accept: str) -> Format:
+    """The format of `formats` that `accept`, an `Accept` header, prefers, among those whose
+    package is installed."""
+    preferred = sorted(
         (preference, position)
         for position, format in enumerate(formats)
         if (preference := _preference(format.media_type, accept)) is not None
-    ]
+    )
     if not preferred:
-        media_types = [format.media_type for format in formats]
+        media_types = listed([format.media_type for format in formats], "or")
         raise ProblemError(
             HTTPStatus.NOT_ACCEPTABLE,
-            "the Accept header asks for no supported media type: ask for"
-            f" {listed(media_types, 'or')}",
+            f"the Accept header asks for no supported media type: ask for {media_types}",
         )
-    preferred.sort()
-    for _, position in preferred:
-        if not formats[position].missing():
-            return formats[position]
-    raise ProblemError(HTTPStatus.NOT_ACCEPTABLE, str(formats[preferred[0][1]].missing()))
+    installed = [formats[position] for _, position in preferred if not formats[position].missing()]
+    if not installed:
+        raise ProblemError(HTTPStatus.NOT_ACCEPTABLE, str(formats[preferred[0][1]].missing()))
+    return installed[0]
 
 
 type Preference = tuple[float, int, int]
-"""How much an `Accept` header prefers a media type, least first: its quality, how precisely the
-header names it, and where (each negated, so that the most preferred sorts first)."""
+"""How much an `Accept` header prefers a media type, the most preferred least: its quality and how
+precisely the header names it, both negated, then where the header names it."""
 
 
 def _preference(media_type: str, accept: str) -> Preference | None:
-    """How much `accept`, an `Accept` header, prefers `media_type`: as its media range that names
-    the type most precisely says, or None if none of its ranges does, or one says that the type
-    isn't acceptable (`q=0`)."""
+    """How much `accept`, an `Accept` header, prefers `media_type`, as its media range that names
+    the type most precisely says, or None if none of its ranges names it, or that one says that
+    the type isn't acceptable (`q=0`)."""
     kind, subtype = media_type.split("/")
+    precisions = {(kind, subtype): 2, (kind, "*"): 1, ("*", "*"): 0}
     found: tuple[int, float, int] | None = None
     for place, part in enumerate(accept.split(",")):
         media_range, *parameters = part.split(";")
         their_kind, _, their_subtype = media_range.strip().lower().partition("/")
-        if (their_kind, their_subtype) == (kind, subtype):
-            precision = 2
-        elif (their_kind, their_subtype) == (kind, "*"):
-            precision = 1
-        elif (their_kind, their_subtype) == ("*", "*"):
-            precision = 0
-        else:
-            continue
-        if found is None or precision > found[0]:
+        precision = precisions.get((their_kind, their_subtype))
+        if precision is not None and (found is None or precision > found[0]):
             found = (precision, _quality(parameters), place)
-    if found is None or found[1] <= 0:
+    if found is None or found[1] == 0:
         return None
     precision, quality, place = found
     return (-quality, -precision, place)
 
 
+QUALITY = re.compile(r"0(\.[0-9]{0,3})?|1(\.0{0,3})?")
+"""A media range's quality, as RFC 9110 writes it: from 0 to 1, with three decimals at most."""
+
+
 def _quality(parameters: Sequence[str]) -> float:
-    """The quality that a media range's `parameters` give it: its `q`, or 1."""
+    """The quality that a media range's `parameters` give it: its `q`, or 1 without one, or 0
+    when its `q` can't be read."""
     for parameter in parameters:
         name, _, value = parameter.partition("=")
         if name.strip().lower() == "q":
-            try:
-                return min(max(float(value.strip()), 0.0), 1.0)
-            except ValueError:
-                return 0.0
+            value = value.strip()
+            return float(value) if QUALITY.fullmatch(value) else 0.0
     return 1.0

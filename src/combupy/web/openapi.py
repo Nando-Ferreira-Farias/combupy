@@ -10,6 +10,8 @@ application serves and nothing else. Each operation (a route's method, `HEAD` le
   of its JSON request body (Pydantic's, in validation mode, under `components/schemas`);
 - the response model it declares, as the JSON Schema of its `200` answer (in serialization
   mode);
+- the formats it declares (`combupy.web.formats`): the media type of each among its `200`
+  answer's, with the headers they answer, and the `format` parameter that chooses one;
 - `combupy.web.problems.Problem` as its `default` answer, as any route may answer an error.
 
 A route that leaves itself out of the schema (Starlette's `include_in_schema=False`) isn't listed.

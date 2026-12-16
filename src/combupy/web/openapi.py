@@ -10,6 +10,8 @@ application serves and nothing else. Each operation (a route's method, `HEAD` le
   of its JSON request body (Pydantic's, in validation mode, under `components/schemas`);
 - the response model it declares, as the JSON Schema of its `200` answer (in serialization
   mode);
+- the formats it declares (`combupy.web.formats`): the media type of each among its `200`
+  answer's, with the headers they answer, and the `format` parameter that chooses one;
 - `combupy.web.problems.Problem` as its `default` answer, as any route may answer an error.
 
 A route that leaves itself out of the schema (Starlette's `include_in_schema=False`) isn't listed.
@@ -37,6 +39,8 @@ from pydantic import BaseModel
 from pydantic.json_schema import JsonSchemaMode, JsonSchemaValue, models_json_schema
 from starlette.routing import BaseRoute, Mount, Route
 
+from combupy.text import listed
+from combupy.web.formats import FORMAT_PARAMETER, Format
 from combupy.web.parameters import Parameters
 from combupy.web.problems import PROBLEM_MEDIA_TYPE, Problem
 from combupy.web.responses import JSON_MEDIA_TYPE
@@ -105,6 +109,19 @@ def _operation(route: Route, references: References) -> dict[str, Any]:
         ok["content"] = {
             JSON_MEDIA_TYPE: {"schema": references[(route.response_model, "serialization")]}
         }
+    if isinstance(route, ApiRoute) and route.formats:
+        operation.setdefault("parameters", []).append(_format_parameter(route.formats))
+        described = ok.get("content", {})  # JSON's, by the response model.
+        ok["content"] = {
+            format.media_type: described.get(format.media_type, {"schema": _format_schema(format)})
+            for format in route.formats
+        }
+        headers = {name: text for format in route.formats for name, text in format.headers.items()}
+        if headers:
+            ok["headers"] = {
+                name: {"description": text, "schema": {"type": "string"}}
+                for name, text in headers.items()
+            }
     operation["responses"] = {
         "200": ok,
         "default": {
@@ -147,6 +164,27 @@ def _parameters(route: Route, model: type[Parameters]) -> list[dict[str, Any]]:
             parameter["description"] = field["description"]
         parameters.append(parameter)
     return sorted(parameters, key=lambda parameter: parameter["in"] != "path")  # Path first.
+
+
+def _format_parameter(formats: Sequence[Format]) -> dict[str, Any]:
+    """The OpenAPI parameter that chooses which of `formats` a route answers in."""
+    named = listed([f"`{format.name}` (`{format.media_type}`)" for format in formats], "or")
+    return {
+        "name": FORMAT_PARAMETER,
+        "in": "query",
+        "required": False,
+        "schema": {"type": "string", "enum": [format.name for format in formats]},
+        "description": f"The format of the answer: {named}. Without it, the `Accept` header"
+        f" chooses one by its media type, and without that, the answer is `{formats[0].name}`."
+        " A format that isn't one of them, or whose package isn't installed, is not acceptable"
+        " (406).",
+    }
+
+
+def _format_schema(format: Format) -> dict[str, Any]:
+    """The JSON Schema of an answer in `format`, which is text or else bytes."""
+    text = {"type": "string"} if format.media_type.startswith("text/") else {}
+    return {**text, "description": format.description}
 
 
 def _request_body(model: type[BaseModel], references: References) -> dict[str, Any]:

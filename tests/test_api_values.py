@@ -342,8 +342,8 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
         "required": True,
         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QueryBody"}}},
     }
-    assert operation["responses"]["200"]["content"] == {
-        "application/json": {"schema": {"$ref": "#/components/schemas/Points"}}
+    assert operation["responses"]["200"]["content"]["application/json"] == {
+        "schema": {"$ref": "#/components/schemas/Points"}
     }
     schemas = document["components"]["schemas"]
     query = Query.model_json_schema(ref_template="#/components/schemas/{model}")
@@ -365,6 +365,7 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
         "from": ("query", False, {"type": "string"}),
         "until": ("query", False, {"type": "string"}),
         "until_inclusive": ("query", False, {"type": "boolean", "default": False}),
+        "format": ("query", False, {"type": "string", "enum": ["json", "csv", "arrow", "parquet"]}),
     }
     assert set(schemas["Points"]["properties"]) == {
         "ticker",
@@ -651,6 +652,10 @@ def test_with_time_series_off_the_values_route_is_not_mounted(client: TestClient
 PARITY: list[tuple[str, dict[str, str], bytes]] = [
     (FPOWERGEN, {"from": "2026-01-01", "tz": "UTC"}, json.dumps(DIESEL_OF_SITE_S).encode()),
     (FPOWERGEN, {}, json.dumps(SCENARIOS["pivot"][1]).encode()),
+    *(
+        (FPOWERGEN, {"format": format}, json.dumps(SCENARIOS["pivot"][1]).encode())
+        for format in ("csv", "arrow", "parquet", "xml")
+    ),
     ("/api/tickers/FSOLARFC/values", {}, json.dumps(SCENARIOS["every issue"][1]).encode()),
     (FPOWERGEN, {"until_inclusive": "maybe"}, json.dumps(DIESEL_OF_SITE_S).encode()),
     (FPOWERGEN, {}, b'{"ticker": "FPOWERGEN", "dimensions": {"fuel": true}}'),

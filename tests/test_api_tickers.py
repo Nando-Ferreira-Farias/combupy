@@ -565,9 +565,9 @@ def test_the_routes_are_described_with_their_parameters_and_response_models(
         }
 
     for path, model in ROUTES.items():
-        assert document["paths"][path]["get"]["responses"]["200"]["content"] == {
-            "application/json": {"schema": {"$ref": f"#/components/schemas/{model}"}}
-        }
+        assert document["paths"][path]["get"]["responses"]["200"]["content"][
+            "application/json"
+        ] == {"schema": {"$ref": f"#/components/schemas/{model}"}}
     limit = {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}
     assert parameters("/api/tickers") == {
         "cursor": ("query", False, {"type": "string"}),
@@ -594,6 +594,7 @@ def test_the_routes_are_described_with_their_parameters_and_response_models(
         "issue": ("query", False, {"type": "string", "enum": ["known_at", "all"]}),
         "known_at": ("query", False, {"type": "string"}),
         "issued_at": ("query", False, {"type": "string"}),
+        "format": ("query", False, {"type": "string", "enum": ["json", "csv", "arrow", "parquet"]}),
     }
     schemas = document["components"]["schemas"]
     assert list(schemas["Ticker"]["properties"]) == list(GENERATION_DEFINITION)

@@ -35,6 +35,10 @@ A model's docstring and its fields' are their descriptions in the OpenAPI docume
 A view with a parameters model reads them with `Model.from_request(request)`, which answers 400
 when any is malformed.
 
+A route that answers in more formats than JSON, as the built-in routes of points do in CSV, Arrow
+and Parquet, declares them with `formats` (see `combupy.web.formats`), and its view answers in
+the one `chosen_format` chooses for the request.
+
 Starlette's own `Route` and `Mount` work in `urlpatterns` too; the OpenAPI document lists such a
 route without models.
 
@@ -56,6 +60,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Mount, Route
 
 from combupy.registry import current
+from combupy.web.formats import Format
 from combupy.web.parameters import Parameters
 from combupy.web.responses import json_response
 
@@ -78,6 +83,7 @@ class ApiRoute(Route):
         request_model: type[BaseModel] | None,
         response_model: type[BaseModel] | None,
         parameters: type[Parameters] | None = None,
+        formats: Sequence[Format] = (),
     ) -> None:
         super().__init__(path, _answering(view), methods=methods, name=name)
         self.parameters = parameters
@@ -87,6 +93,9 @@ class ApiRoute(Route):
         """The model of the JSON body the route reads, or None when it doesn't declare one."""
         self.response_model = response_model
         """The model of what the route answers, or None when the route doesn't declare one."""
+        self.formats = tuple(formats)
+        """The formats the route answers in, the first its default, or none when it answers only
+        JSON. A format of JSON's media type is the response model's."""
 
 
 def route(
@@ -98,6 +107,7 @@ def route(
     request_model: type[BaseModel] | None = None,
     response_model: type[BaseModel] | None = None,
     parameters: type[Parameters] | None = None,
+    formats: Sequence[Format] = (),
 ) -> ApiRoute:
     """A route that answers requests for `path` with `view`.
 
@@ -106,7 +116,9 @@ def route(
     route for `request.url_for` (default: the view's name). `request_model` is the model of the
     JSON body the view reads, and `response_model` the model of what it answers, for the OpenAPI
     document. `parameters` is the model of the path and query parameters the route takes, which
-    the view reads with `parameters.from_request(request)`.
+    the view reads with `parameters.from_request(request)`. `formats` are the formats it answers
+    in, when it answers in more than JSON, which the view chooses among with
+    `combupy.web.formats.chosen_format` (the `format` parameter isn't in `parameters`).
     """
     return ApiRoute(
         path,
@@ -116,6 +128,7 @@ def route(
         request_model=request_model,
         response_model=response_model,
         parameters=parameters,
+        formats=formats,
     )
 
 

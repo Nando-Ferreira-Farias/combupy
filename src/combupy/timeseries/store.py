@@ -2,9 +2,9 @@
 them.
 
 `create_ticker`, `get_ticker`, `tickers`, `series_of`, `update_ticker`, `add_dimension`,
-`delete_ticker`, `delete_series` and `delete_points` each run in a transaction of their own. `TickerStore` does
-the same on a connection that the caller's transaction owns, so that one transaction can change
-several tickers, or change tickers and write points.
+`delete_ticker`, `delete_series` and `delete_points` each run in a transaction of their own.
+`TickerStore` does the same on a connection that the caller's transaction owns, so that one
+transaction can change several tickers, or change tickers and write points.
 
 Once a ticker has series, its code, value type, time axis mode and data table are frozen, and its
 dimensions can only be appended, with a default that every series takes. Data tables have no
@@ -461,7 +461,7 @@ class TickerStore:
             for name, element in elements.items()
         ]
         if after is not None:
-            selected.append(series.c.id > after)
+            selected.append(series.c.id > max(min(after, _BIGINT_MAX), _BIGINT_MIN))
         rows = self.connection.execute(
             sa.select(series.c.id, series.c.dimension_values)
             .where(*selected)
@@ -469,6 +469,20 @@ class TickerStore:
             .limit(limit)
         )
         return [_series(definition, row.id, row.dimension_values) for row in rows]
+
+    def get_series(self, series_id: int) -> Series:
+        """The series whose id is `series_id`. Raises `LookupError` if there is none."""
+        series, ticker = self.tables.series, self.tables.ticker
+        row = None
+        if _BIGINT_MIN <= series_id <= _BIGINT_MAX:
+            row = self.connection.execute(
+                sa.select(ticker.c.code, series.c.dimension_values)
+                .join_from(series, ticker)
+                .where(series.c.id == series_id)
+            ).one_or_none()
+        if row is None:
+            raise LookupError(f"there is no series {series_id}")
+        return _series(self.get(row.code), series_id, row.dimension_values)
 
     def _stored_values(
         self, ticker: Ticker, values: Mapping[str, object]
@@ -748,6 +762,9 @@ class TickerStore:
             )
         return row
 
+
+_BIGINT_MIN, _BIGINT_MAX = -(2**63), 2**63 - 1
+"""The ids a series may have: those of a bigint."""
 
 _TICKER_FIELDS = (
     "code",

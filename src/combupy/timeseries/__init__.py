@@ -28,6 +28,7 @@
     read_points(Query.model_validate_json(text))  # the same query, as JSON
     query("FPOWERGEN").filter(...).read().to_pandas()  # or .to_polars()
     series_of("FPOWERGEN", {"fuel": "diesel"})    # its diesel series, in id order
+    query_series(42).range("2026-01-01", "2026-02-01").rows()  # one series' points, by its id
 
     add_dimension("FPOWERGEN", ValueDimension("source"), default="cen")  # every series takes cen
     series = {"power_plant": "cl.site.s", "fuel": "diesel", "source": "cen"}
@@ -48,7 +49,7 @@ SQL), `reads` (running queries, and their results) and `frames` (pandas and pola
 and out).
 """
 
-from combupy.timeseries.builder import QueryBuilder, query
+from combupy.timeseries.builder import QueryBuilder, query, query_series
 from combupy.timeseries.definitions import (
     TIME_AXIS_MODES,
     VALUE_TYPES,
@@ -128,6 +129,7 @@ __all__ = [
     "delete_ticker",
     "get_ticker",
     "query",
+    "query_series",
     "read_points",
     "series_of",
     "tickers",

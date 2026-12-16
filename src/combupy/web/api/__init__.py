@@ -120,6 +120,12 @@ def api_routes() -> list[BaseRoute]:
                 response_model=tickers.SeriesPage,
             ),
             route(
+                "/series/{id}/points",
+                values.read_series_points,
+                parameters=values.SeriesPointsParameters,
+                response_model=values.Points,
+            ),
+            route(
                 "/tickers/{code}/values",
                 values.query_values,
                 methods=("POST",),

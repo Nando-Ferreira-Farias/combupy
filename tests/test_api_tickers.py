@@ -10,14 +10,17 @@ which holds text. Plain dates are local days in America/Santiago, the demo proje
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import Any
 
+import httpx2
 import pytest
 from starlette.testclient import TestClient
 
 from combupy.query import entities
-from combupy.timeseries import Series, Ticker, series_of, tickers
+from combupy.timeseries import Series, Ticker, query_series, series_of, tickers
 from tests.test_api_values import api, generation
+from tests.test_api_values import as_json as points_as_json
 
 __all__ = ["api", "generation"]  # The fixtures, imported for pytest to find here.
 
@@ -280,3 +283,324 @@ def test_a_malformed_parameter_of_the_series_list_is_a_bad_request_naming_it(
     response = api.get(FPOWERGEN_SERIES, params=parameters)
 
     assert problem(response, 400)["errors"] == [{"detail": f"{name}: {text}", "parameter": name}]
+
+
+def series_id(code: str, **values: object) -> int:
+    """The id of the one series of the ticker `code` with `values`."""
+    [series] = series_of(code, values)
+    return series.id
+
+
+def points(client: TestClient, series: int, **parameters: str) -> dict[str, Any]:
+    """The answer of the series' points route for the series `series`, with the query string
+    `parameters`."""
+    return body(client, f"/api/series/{series}/points", **parameters)
+
+
+def queried(
+    client: TestClient, code: str, body: dict[str, Any], **parameters: str
+) -> dict[str, Any]:
+    """The answer of the values route to the query `body` of the ticker `code`, with the query
+    string `parameters`."""
+    response = client.post(f"/api/tickers/{code}/values", params=parameters, json=body)
+    assert response.status_code == 200, response.text
+    answer: dict[str, Any] = response.json()
+    return answer
+
+
+def filtering_each_dimension(series: int) -> dict[str, Any]:
+    """The body of a query that filters every dimension of the series' ticker to the series'
+    value."""
+    [found] = [
+        each for code in ("FPOWERGEN", "FSOLARFC") for each in series_of(code) if each.id == series
+    ]
+    return {"dimensions": {name: value for name, value in found.dimensions.items()}}
+
+
+def test_one_series_points_are_read_by_its_id(api: TestClient) -> None:
+    diesel_of_site_s = series_id(
+        "FPOWERGEN", power_plant="cl.site.s", fuel="diesel", scenario="avg"
+    )
+
+    answer = points(api, diesel_of_site_s)
+
+    assert answer == {
+        "ticker": "FPOWERGEN",
+        "time_zone": "America/Santiago",
+        "value_type": "float",
+        "names": ["power_plant", "fuel", "scenario", "ref_ts", "value"],
+        "columns": {},
+        "records": [
+            ["cl.site.s", "diesel", "avg", "2026-01-01T00:00:00-03:00", 1.0],
+            ["cl.site.s", "diesel", "avg", "2026-01-01T01:00:00-03:00", 2.0],
+            ["cl.site.s", "diesel", "avg", "2026-01-02T00:00:00-03:00", 3.0],
+            ["cl.site.s", "diesel", "avg", "2026-01-02T01:00:00-03:00", 4.0],
+        ],
+    }
+    assert answer == queried(api, "FPOWERGEN", filtering_each_dimension(diesel_of_site_s))
+    assert answer == points_as_json(query_series(diesel_of_site_s).read())
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        {"from": "2026-01-01T01:00", "until": "2026-01-02T01:00"},
+        {"until": "2026-01-02", "until_inclusive": "true"},
+        {"from": "2026-01-01", "tz": "Pacific/Pago_Pago"},
+        {"from": "2026-01-01T03:00Z", "until": "2026-01-02T03:00:00+00:00", "tz": "UTC"},
+    ],
+)
+def test_a_series_points_are_read_over_a_range_in_a_time_zone_as_the_values_route_reads_them(
+    api: TestClient, parameters: dict[str, str]
+) -> None:
+    site_t = series_id("FPOWERGEN", power_plant="cl.site.t")
+
+    answer = points(api, site_t, **parameters)
+
+    assert answer["records"]
+    assert answer == queried(api, "FPOWERGEN", filtering_each_dimension(site_t), **parameters)
+
+
+ISSUE_MODES: dict[str, tuple[dict[str, str], Any]] = {
+    "known at now, by default": ({}, None),
+    "known at now": ({"issue": "known_at"}, "known_at"),
+    "known at an instant": ({"known_at": "2026-01-02T12:00"}, {"known_at": "2026-01-02T12:00"}),
+    "at one issue": ({"issued_at": "2026-01-02T06:00"}, {"at": "2026-01-02T06:00"}),
+    "every issue": ({"issue": "all"}, "all"),
+}
+"""Each issue mode, as the query string of the series' points route and as the issue of the
+values route's body."""
+
+
+@pytest.mark.parametrize(("parameters", "issue"), ISSUE_MODES.values(), ids=ISSUE_MODES.keys())
+def test_a_double_axis_series_points_are_read_in_each_issue_mode(
+    api: TestClient, parameters: dict[str, str], issue: Any
+) -> None:
+    forecast_of_site_s = series_id("FSOLARFC", power_plant="cl.site.s")
+    query = filtering_each_dimension(forecast_of_site_s)
+    if issue is not None:
+        query["issue"] = issue
+
+    answer = points(api, forecast_of_site_s, **parameters)
+
+    assert answer["records"]
+    assert answer == queried(api, "FSOLARFC", query)
+
+
+def test_known_at_an_instant_reads_the_forecast_current_then(api: TestClient) -> None:
+    forecast_of_site_s = series_id("FSOLARFC", power_plant="cl.site.s")
+
+    answer = points(api, forecast_of_site_s, known_at="2026-01-02T12:00")
+
+    assert answer["names"] == ["power_plant", "ref_ts", "value"]
+    assert answer["records"] == [
+        ["cl.site.s", "2026-01-02T00:00:00-03:00", 100.0],
+        ["cl.site.s", "2026-01-02T12:00:00-03:00", 111.0],
+        ["cl.site.s", "2026-01-03T00:00:00-03:00", 121.0],
+    ]
+    every_issue = points(api, forecast_of_site_s, issue="all", until="2026-01-02T12:01")
+    assert every_issue["names"] == ["power_plant", "ref_ts", "issue_ts", "value"]
+    assert every_issue["records"] == [
+        ["cl.site.s", "2026-01-02T00:00:00-03:00", "2026-01-01T06:00:00-03:00", 100.0],
+        ["cl.site.s", "2026-01-02T12:00:00-03:00", "2026-01-01T06:00:00-03:00", 110.0],
+        ["cl.site.s", "2026-01-02T12:00:00-03:00", "2026-01-02T06:00:00-03:00", 111.0],
+    ]
+
+
+@pytest.mark.parametrize(
+    "parameters",
+    [
+        {"issue": "all"},
+        {"issue": "known_at"},
+        {"known_at": "2026-01-02"},
+        {"issued_at": "2026-01-02"},
+    ],
+)
+def test_issue_options_on_a_single_axis_series_are_refused(
+    api: TestClient, parameters: dict[str, str]
+) -> None:
+    site_t = series_id("FPOWERGEN", power_plant="cl.site.t")
+
+    response = api.get(f"/api/series/{site_t}/points", params=parameters)
+
+    assert problem(response, 422) == {
+        "type": "about:blank",
+        "title": HTTPStatus(422).phrase,  # Its phrase changed in Python 3.13.
+        "status": 422,
+        "detail": "the query of FPOWERGEN is refused",
+        "errors": [
+            {"detail": "FPOWERGEN is a single-axis ticker, so a query of it takes no issue mode"}
+        ],
+    }
+
+
+def test_an_unknown_series_is_not_found(api: TestClient) -> None:
+    response = api.get("/api/series/999999/points")
+
+    assert problem(response, 404) == {
+        "type": "about:blank",
+        "title": "Not Found",
+        "status": 404,
+        "detail": "there is no series 999999",
+        "errors": [{"detail": "there is no series 999999"}],
+    }
+
+
+def test_every_malformed_parameter_of_a_series_points_is_listed_in_a_bad_request(
+    api: TestClient,
+) -> None:
+    response = api.get(
+        "/api/series/one/points",
+        params={"from": "soon", "until_inclusive": "yes", "issue": "latest", "known_at": "x"},
+    )
+
+    assert problem(response, 400) == {
+        "type": "about:blank",
+        "title": "Bad Request",
+        "status": 400,
+        "detail": "the parameters from, until_inclusive, issue, known_at and id are malformed",
+        "errors": [
+            {"detail": "from: 'soon' is not a date or an ISO timestamp", "parameter": "from"},
+            {
+                "detail": "until_inclusive: 'yes' is not true or false",
+                "parameter": "until_inclusive",
+            },
+            {"detail": "issue: 'latest' is not known_at or all", "parameter": "issue"},
+            {"detail": "known_at: 'x' is not a date or an ISO timestamp", "parameter": "known_at"},
+            {"detail": "id: 'one' is not a series id, which is a whole number", "parameter": "id"},
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    ("parameters", "name", "text"),
+    [
+        (
+            {"issue": "all", "known_at": "2026-01-02"},
+            "known_at",
+            "a read takes one issue mode, and issue states one already",
+        ),
+        (
+            {"known_at": "2026-01-02", "issued_at": "2026-01-02T06:00"},
+            "issued_at",
+            "a read takes one issue mode, and known_at states one already",
+        ),
+        (
+            {"issue": "known_at", "known_at": "2026-01-02", "issued_at": "2026-01-02T06:00"},
+            "issued_at",
+            # known_at is malformed, so it doesn't count.
+            "a read takes one issue mode, and issue states one already",
+        ),
+    ],
+)
+def test_more_than_one_issue_mode_is_a_bad_request(
+    api: TestClient, parameters: dict[str, str], name: str, text: str
+) -> None:
+    forecast_of_site_s = series_id("FSOLARFC", power_plant="cl.site.s")
+
+    response = api.get(f"/api/series/{forecast_of_site_s}/points", params=parameters)
+
+    found = problem(response, 400)
+    assert {"detail": f"{name}: {text}", "parameter": name} in found["errors"]
+
+
+ROUTES = {
+    "/api/tickers": "Tickers",
+    "/api/tickers/{code}": "Ticker",
+    "/api/tickers/{code}/series": "SeriesPage",
+    "/api/series/{id}/points": "Points",
+}
+"""The routes of tickers and series, each with its response model."""
+
+
+def test_the_routes_are_described_with_their_parameters_and_response_models(
+    api: TestClient,
+) -> None:
+    document = api.get("/openapi.json").json()
+
+    def parameters(path: str) -> dict[str, tuple[str, bool, Any]]:
+        operation = document["paths"][path]["get"]
+        assert operation["description"]
+        assert all(parameter["description"] for parameter in operation["parameters"])
+        return {
+            parameter["name"]: (parameter["in"], parameter["required"], parameter["schema"])
+            for parameter in operation["parameters"]
+        }
+
+    for path, model in ROUTES.items():
+        assert document["paths"][path]["get"]["responses"]["200"]["content"] == {
+            "application/json": {"schema": {"$ref": f"#/components/schemas/{model}"}}
+        }
+    limit = {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100}
+    assert parameters("/api/tickers") == {
+        "cursor": ("query", False, {"type": "string"}),
+        "limit": ("query", False, limit),
+    }
+    assert parameters("/api/tickers/{code}") == {"code": ("path", True, {"type": "string"})}
+    assert parameters("/api/tickers/{code}/series") == {
+        "code": ("path", True, {"type": "string"}),
+        "cursor": ("query", False, {"type": "string"}),
+        "limit": ("query", False, limit),
+        # An object in a query string: one parameter for each of its properties, as `fuel=diesel`.
+        "dimensions": (
+            "query",
+            False,
+            {"type": "object", "additionalProperties": {"type": "string"}},
+        ),
+    }
+    assert parameters("/api/series/{id}/points") == {
+        "id": ("path", True, {"type": "integer"}),
+        "tz": ("query", False, {"type": "string"}),
+        "from": ("query", False, {"type": "string"}),
+        "until": ("query", False, {"type": "string"}),
+        "until_inclusive": ("query", False, {"type": "boolean", "default": False}),
+        "issue": ("query", False, {"type": "string", "enum": ["known_at", "all"]}),
+        "known_at": ("query", False, {"type": "string"}),
+        "issued_at": ("query", False, {"type": "string"}),
+    }
+    schemas = document["components"]["schemas"]
+    assert list(schemas["Ticker"]["properties"]) == list(GENERATION_DEFINITION)
+    assert list(schemas["Dimension"]["properties"]) == ["name", "kind", "entity_type"]
+    assert list(schemas["Series"]["properties"]) == ["id", "ticker", "dimensions"]
+
+
+def test_with_time_series_off_the_ticker_and_series_routes_are_not_mounted(
+    client: TestClient,
+) -> None:
+    for path in ("/api/tickers", "/api/tickers/FPOWERGEN", "/api/tickers/FPOWERGEN/series"):
+        assert problem(client.get(path), 404)["detail"] == f"no route matches {path}"
+    assert problem(client.get("/api/series/1/points"), 404)["detail"] == (
+        "no route matches /api/series/1/points"
+    )
+    document = client.get("/openapi.json").json()
+    assert not [path for path in document["paths"] if path in ROUTES]
+    assert not {"Ticker", "SeriesPage", "Points"} & set(document["components"]["schemas"])
+
+
+PARITY = [
+    "/api/tickers",
+    "/api/tickers?limit=1",
+    "/api/tickers?cursor=abc",
+    "/api/tickers/FSOLARFC",
+    "/api/tickers/FNOTHING",
+    "/api/tickers/FPOWERGEN/series?fuel=diesel&limit=2",
+    "/api/tickers/FPOWERGEN/series?colour=red",
+    "/api/series/1/points?from=2026-01-01&tz=UTC",
+    "/api/series/1/points?issue=all",
+    "/api/series/999999/points",
+]
+"""Requests to send to the ASGI and the WSGI applications. Series 1 is the first series the
+`generation` fixture writes."""
+
+
+@pytest.mark.parametrize("url", PARITY)
+def test_the_wsgi_application_answers_the_ticker_and_series_routes_as_the_asgi_application(
+    api: TestClient, wsgi_client: httpx2.Client, url: str
+) -> None:
+    asgi = api.get(url)
+
+    wsgi = wsgi_client.get(url)
+
+    assert wsgi.status_code == asgi.status_code
+    assert wsgi.headers["content-type"] == asgi.headers["content-type"]
+    assert wsgi.content == asgi.content

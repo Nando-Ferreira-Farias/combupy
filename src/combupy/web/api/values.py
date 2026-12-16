@@ -13,9 +13,14 @@ then either the query model's validation errors, each pointing where it is in th
 against the ticker once it has read it, so a body it can't read gets those problems first.
 
 `Points` is the answer: the result's column names and records, and the `columns` map of a pivoted
-result. A route that answers points answers it, from the `QueryResult` that the Python API reads,
-with `Points.of`, and takes `combupy.web.parameters.RangeParameters` for its range and `tz`. The
-view reads its body, then reads and writes the answer in the threadpool.
+result. A route that answers points answers it with `answer_points`, which reads a `Query` and
+writes its `QueryResult` with `Points.of`, and takes `combupy.web.parameters.RangeParameters` for
+its range and `tz`. The view reads its body, then reads and writes the answer in the threadpool.
+
+`GET /api/series/{id}/points` reads one series' points, by the series' id: the query of its
+ticker that filters each dimension to the series' value (`combupy.timeseries.query_series`), with
+the range, `tz` and the issue mode from the query string
+(`combupy.web.parameters.IssueParameters`). It answers as the values route does for that query.
 """
 
 from __future__ import annotations
@@ -31,8 +36,16 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy.registry import current
-from combupy.timeseries import Query, QueryError, QueryResult, get_ticker, read_points
-from combupy.web.parameters import RangeParameters
+from combupy.timeseries import (
+    Query,
+    QueryBuilder,
+    QueryError,
+    QueryResult,
+    get_ticker,
+    query_series,
+    read_points,
+)
+from combupy.web.parameters import IssueParameters, RangeParameters, read_with
 from combupy.web.problems import ProblemError, ProblemItem
 from combupy.web.responses import ResponseModel, json_response
 
@@ -185,6 +198,13 @@ def _answer(parameters: ValuesParameters, body: object) -> Response:
         problems += [ProblemItem(detail=text) for text in query.problems(ticker, current().catalog)]
     if query is None or problems:
         raise _refused(ticker.code, problems)
+    return answer_points(query)
+
+
+def answer_points(query: Query) -> Response:
+    """The answer of a route that reads the points of `query`: its points, or the problem of a
+    query unfit for its ticker's definition (422), or of a ticker that doesn't exist (404). Both
+    routes that answer points answer with it, in the threadpool."""
     try:
         result = read_points(query)
     except LookupError as error:  # The ticker was deleted since.
@@ -257,3 +277,58 @@ def _located(failure: ErrorDetails, body: dict[str, Any]) -> ProblemItem:
 def _refused(code: str, problems: Sequence[ProblemItem]) -> ProblemError:
     """The 422 problem of a query of the ticker `code` refused for `problems`."""
     return ProblemError(422, f"{QueryError.refused.format(ticker=code)} refused", problems)
+
+
+def series_id(text: str) -> int:
+    """The series id `text` writes. Raises ValueError when it writes none."""
+    if not text.isascii() or not text.isdigit():
+        raise ValueError(f"{text!r} is not a series id, which is a whole number")
+    return int(text)
+
+
+SeriesId = Annotated[int, read_with(series_id), WithJsonSchema({"type": "integer"})]
+"""A series' numeric id, as a path parameter. (Not a `type` alias: Pydantic would make it a
+component of its own, which a parameter can't refer to.)"""
+
+
+class SeriesPointsParameters(IssueParameters, RangeParameters):
+    """The parameters of a read of one series' points: the series, by its id, the `ref_ts` range,
+    the time zone, and on a double-axis ticker the issue mode."""
+
+    id: SeriesId
+    """The series' numeric id, as the list of its ticker's series gives it."""
+
+
+def read_series_points(request: Request) -> Response:
+    """One series' points, by the series' id, as a query of its ticker that filters each
+    dimension to the series' value reads them: the answer is the values route's for that query.
+
+    The query string gives the `ref_ts` range (`from`, `until`, `until_inclusive`), the time zone
+    (`tz`) and, on a double-axis ticker, the issue mode: `known_at` (an instant), `issued_at` (an
+    instant) or `issue` (`all` or `known_at`, for now), at most one of them. Without one, a
+    double-axis ticker's points are read known at now.
+
+    An unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
+    bad request (400). An issue mode on a single-axis ticker is refused (422)."""
+    parameters = SeriesPointsParameters.from_request(request)
+    try:
+        read = query_series(parameters.id, time_zone=parameters.tz)
+    except LookupError as error:
+        raise ProblemError(404, str(error)) from None
+    read = read.range(
+        parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
+    )
+    return answer_points(_with_issue_mode(read, parameters).model)
+
+
+def _with_issue_mode(read: QueryBuilder, parameters: IssueParameters) -> QueryBuilder:
+    """`read`, with the issue mode that `parameters` state, if any."""
+    if parameters.issue == "all":
+        return read.all_issues()
+    if parameters.issue == "known_at":
+        return read.known_at()
+    if parameters.known_at is not None:
+        return read.known_at(parameters.known_at)
+    if parameters.issued_at is not None:
+        return read.issued_at(parameters.issued_at)
+    return read

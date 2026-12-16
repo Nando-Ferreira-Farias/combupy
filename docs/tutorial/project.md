@@ -89,6 +89,9 @@ CORS_ALLOWED_ORIGINS: list[str] = []
 # gives no limit, and the most a request may ask for.
 API_PAGE_LIMIT = 100
 API_MAX_PAGE_LIMIT = 1000
+
+# The most rows a response of points of the HTTP API holds: a query that reads more is refused.
+API_MAX_POINTS = 1_000_000
 ```
 
 combupy also prints instants in this time zone, and an instant at the start of a day as a plain

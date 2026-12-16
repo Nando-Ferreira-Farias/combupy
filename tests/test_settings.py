@@ -137,6 +137,21 @@ def test_the_page_limits_are_whole_numbers_from_the_environment_or_the_settings_
     assert settings.API_MAX_PAGE_LIMIT == 5000
 
 
+def test_a_point_response_holds_at_most_a_million_rows_by_default(project: Project) -> None:
+    assert load_settings().API_MAX_POINTS == 1_000_000
+
+
+def test_the_point_cap_is_a_whole_number_from_the_environment_or_the_settings_module(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project.write("demo/__init__.py", "")
+    project.write("demo/settings.py", "API_MAX_POINTS = 50_000\n")
+
+    assert load_settings("demo.settings").API_MAX_POINTS == 50_000
+    monkeypatch.setenv("COMBUPY_API_MAX_POINTS", " 2000000 ")
+    assert load_settings("demo.settings").API_MAX_POINTS == 2_000_000
+
+
 def test_debug_is_off_by_default(project: Project) -> None:
     assert load_settings().DEBUG is False
 
@@ -249,6 +264,8 @@ def test_an_allowed_origin_is_a_scheme_a_host_and_an_optional_port_in_lower_case
         ("API_PAGE_LIMIT", "0", "0 is not a whole number above zero"),
         ("API_MAX_PAGE_LIMIT", "-5", "-5 is not a whole number above zero"),
         ("API_MAX_PAGE_LIMIT", "2.5", "'2.5' is not a whole number above zero"),
+        ("API_MAX_POINTS", "1e6", "'1e6' is not a whole number above zero"),
+        ("API_MAX_POINTS", "0", "0 is not a whole number above zero"),
     ],
 )
 def test_an_unreadable_web_application_setting_is_an_error(
@@ -279,6 +296,8 @@ def test_an_unreadable_web_application_setting_is_an_error(
         ("API_PAGE_LIMIT", "True", "True is not a whole number above zero"),
         ("API_PAGE_LIMIT", "100.0", "100.0 is not a whole number above zero"),
         ("API_MAX_PAGE_LIMIT", "'1000'", "'1000' is not a whole number above zero"),
+        ("API_MAX_POINTS", "1e6", "1000000.0 is not a whole number above zero"),
+        ("API_MAX_POINTS", "False", "False is not a whole number above zero"),
     ],
 )
 def test_a_malformed_web_application_setting_in_the_settings_module_is_an_error(

@@ -342,8 +342,8 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
         "required": True,
         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QueryBody"}}},
     }
-    assert operation["responses"]["200"]["content"] == {
-        "application/json": {"schema": {"$ref": "#/components/schemas/Points"}}
+    assert operation["responses"]["200"]["content"]["application/json"] == {
+        "schema": {"$ref": "#/components/schemas/Points"}
     }
     schemas = document["components"]["schemas"]
     query = Query.model_json_schema(ref_template="#/components/schemas/{model}")
@@ -365,6 +365,7 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
         "from": ("query", False, {"type": "string"}),
         "until": ("query", False, {"type": "string"}),
         "until_inclusive": ("query", False, {"type": "boolean", "default": False}),
+        "format": ("query", False, {"type": "string", "enum": ["json", "csv", "arrow", "parquet"]}),
     }
     assert set(schemas["Points"]["properties"]) == {
         "ticker",

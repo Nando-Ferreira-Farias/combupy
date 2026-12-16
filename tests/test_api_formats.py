@@ -39,6 +39,7 @@ from tests.test_api_streaming import (
     hourly,
     one_connection,
 )
+from tests.test_api_tickers import series_id
 from tests.test_api_values import SCENARIOS, api, generation, python
 from tests.test_points import at
 from tests.testproject.models import Site
@@ -620,3 +621,77 @@ def test_the_built_in_routes_need_no_pyarrow() -> None:
     )
 
     assert (imported.returncode, imported.stderr) == (0, "")
+
+
+OPENAPI_MEDIA_TYPES = {
+    "json": "application/json",
+    "csv": "text/csv",
+    "arrow": "application/vnd.apache.arrow.stream",
+    "parquet": "application/vnd.apache.parquet",
+}
+"""The media type of each format, as the OpenAPI document names it."""
+
+
+def test_the_openapi_document_lists_each_format_of_points_with_its_media_type(
+    api: TestClient,
+) -> None:
+    document = api.get("/openapi.json").json()
+
+    answering_points = {
+        (method.upper(), path): operation
+        for path, item in document["paths"].items()
+        for method, operation in item.items()
+        if operation["responses"]["200"].get("content", {}).get("application/json")
+        == {"schema": {"$ref": "#/components/schemas/Points"}}
+    }
+    assert set(answering_points) == {
+        ("POST", "/api/tickers/{code}/values"),
+        ("GET", "/api/series/{id}/points"),
+    }
+    for operation in answering_points.values():
+        ok = operation["responses"]["200"]
+        assert list(ok["content"]) == list(OPENAPI_MEDIA_TYPES.values())
+        for name in FORMATS:
+            assert ok["content"][OPENAPI_MEDIA_TYPES[name]]["schema"]["description"]
+        assert ok["content"]["text/csv"]["schema"]["type"] == "string"
+        assert list(ok["headers"]) == ["Combupy-Columns"]
+        assert ok["headers"]["Combupy-Columns"]["description"]
+        assert ok["headers"]["Combupy-Columns"]["schema"] == {"type": "string"}
+        [format] = [each for each in operation["parameters"] if each["name"] == "format"]
+        assert (format["in"], format["required"], format["schema"]) == (
+            "query",
+            False,
+            {"type": "string", "enum": ["json", "csv", "arrow", "parquet"]},
+        )
+        for name, media_type in OPENAPI_MEDIA_TYPES.items():
+            assert f"`{name}` (`{media_type}`)" in format["description"]
+        assert "Accept" in format["description"]
+
+
+@pytest.mark.parametrize("format", FORMATS)
+@pytest.mark.parametrize(
+    ("code", "values", "parameters"),
+    [
+        ("FPOWERGEN", {"power_plant": "cl.site.s", "fuel": "diesel", "scenario": "avg"}, {}),
+        ("FSOLARFC", {"power_plant": "cl.site.s"}, {"issue": "all", "tz": "UTC"}),
+    ],
+    ids=["single axis", "double axis"],
+)
+def test_one_series_points_come_in_each_format_as_in_json(
+    api: TestClient,
+    format: str,
+    code: str,
+    values: dict[str, str],
+    parameters: dict[str, str],
+) -> None:
+    url = f"/api/series/{series_id(code, **values)}/points"
+    answer = api.get(url, params=parameters).json()
+
+    asked_by_name = api.get(url, params={**parameters, "format": format})
+    asked_by_type = api.get(url, params=parameters, headers={"Accept": MEDIA_TYPES[format]})
+
+    assert answer["records"]
+    for response in (asked_by_name, asked_by_type):
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == MEDIA_TYPES[format]
+        assert decoded(response) == EXPECTED[format](answer)

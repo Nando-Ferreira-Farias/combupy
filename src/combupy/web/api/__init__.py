@@ -124,6 +124,7 @@ def api_routes() -> list[BaseRoute]:
                 values.read_series_points,
                 parameters=values.SeriesPointsParameters,
                 response_model=values.Points,
+                formats=values.FORMATS,
             ),
             route(
                 "/tickers/{code}/values",
@@ -132,6 +133,7 @@ def api_routes() -> list[BaseRoute]:
                 parameters=values.ValuesParameters,
                 request_model=values.QueryBody,
                 response_model=values.Points,
+                formats=values.FORMATS,
             ),
         ]
     return routes

@@ -305,8 +305,8 @@ def read_series_points(request: Request) -> Response:
 
     The query string gives the `ref_ts` range (`from`, `until`, `until_inclusive`), the time zone
     (`tz`) and, on a double-axis ticker, the issue mode: `known_at` (an instant), `issued_at` (an
-    instant) or `issue` (`all` or `known_at`, for now), at most one of them. Without one, a
-    double-axis ticker's points are read known at now.
+    instant) or `issue` (`all`, or `known_at` to read known at now), at most one of them.
+    Without one, a double-axis ticker's points are read known at now.
 
     An unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
     bad request (400). An issue mode on a single-axis ticker is refused (422)."""

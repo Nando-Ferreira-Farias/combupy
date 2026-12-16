@@ -764,7 +764,7 @@ class TickerStore:
 
 
 _BIGINT_MIN, _BIGINT_MAX = -(2**63), 2**63 - 1
-"""The ids a series may have: those of a bigint."""
+"""The ids a series or an entity may have: those of a bigint."""
 
 _TICKER_FIELDS = (
     "code",
@@ -782,8 +782,10 @@ def _entity_named(
     entity: sa.Table, entity_id: int | None, key: str | None
 ) -> sa.ColumnElement[bool]:
     """Whether a row of `entity` is the entity with the id `entity_id`, or else the key `key`, as
-    `entity_value` gives them."""
-    return entity.c.id == entity_id if entity_id is not None else entity.c.key == key
+    `entity_value` gives them. An id beyond those the database holds names none."""
+    if entity_id is None:
+        return entity.c.key == key
+    return entity.c.id == entity_id if _BIGINT_MIN <= entity_id <= _BIGINT_MAX else sa.false()
 
 
 def _series(ticker: Ticker, series_id: int, stored: Sequence[str]) -> Series:

@@ -217,6 +217,7 @@ def test_a_ticker_s_series_are_filtered_by_dimension_values_entities_by_id(
     ]
     assert body(api, FPOWERGEN_SERIES, fuel="wind") == {"results": [], "next": None}
     assert body(api, FPOWERGEN_SERIES, power_plant="999999") == {"results": [], "next": None}
+    assert body(api, FPOWERGEN_SERIES, power_plant="9" * 30) == {"results": [], "next": None}
 
 
 @pytest.mark.parametrize(("limit", "sizes"), [("1", [1, 1, 1, 1]), ("3", [3, 1])])
@@ -436,6 +437,9 @@ def test_issue_options_on_a_single_axis_series_are_refused(
 
 def test_an_unknown_series_is_not_found(api: TestClient) -> None:
     response = api.get("/api/series/999999/points")
+    beyond = api.get(f"/api/series/{'9' * 30}/points")  # Beyond the ids the database holds.
+
+    assert problem(beyond, 404)["detail"] == f"there is no series {'9' * 30}"
 
     assert problem(response, 404) == {
         "type": "about:blank",

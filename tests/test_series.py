@@ -89,6 +89,7 @@ def test_series_are_filtered_by_the_values_of_the_dimensions_given(
     ]
     assert listed({"fuel": "coal"}) == []
     assert listed({"power_plant": "cl.site.atlantis"}) == []
+    assert listed({"power_plant": 10**30}) == []  # An id beyond those the database holds.
     assert listed({}) == listed({"fuel": "diesel"}) + listed({"fuel": "solar"})
 
 

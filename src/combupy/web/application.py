@@ -2,9 +2,10 @@
 
 The application serves the routes of the project's ROOT_URLCONF module, and its OpenAPI document
 at `/openapi.json`. Web pages on the origins of CORS_ALLOWED_ORIGINS may call it from a browser,
-and the DEBUG setting decides whether its answer to an unexpected error shows the traceback (see
-`combupy.web.problems`). Starlette's own debug mode stays off: it would answer such an error with
-a page of its own, not a problem.
+and read the headers that the document says its routes answer, such as the `columns` map of
+points in CSV. The DEBUG setting decides whether its answer to an unexpected error shows the
+traceback (see `combupy.web.problems`). Starlette's own debug mode stays off: it would answer
+such an error with a page of its own, not a problem.
 
 The application is built once per server process, and sets up the registry and its engine then,
 not on the first request: requests run in threads, and the registry's lazy set-up isn't safe
@@ -48,7 +49,12 @@ def build_application(settings: Settings | None = None) -> Starlette:
         routes=[*routes, Route(OPENAPI_PATH, _serving(document), include_in_schema=False)],
         middleware=[
             # The first is the outermost, so that the answer to an error has CORS headers too.
-            Middleware(CORS, allow_origins=origins, allow_methods=CORS_METHODS),
+            Middleware(
+                CORS,
+                allow_origins=origins,
+                allow_methods=CORS_METHODS,
+                expose_headers=_answered_headers(document),
+            ),
             Middleware(InternalErrors, debug=registry.settings.DEBUG),
         ],
         exception_handlers=EXCEPTION_HANDLERS,
@@ -69,6 +75,20 @@ class CORS(CORSMiddleware):
                 await self.app(scope, receive, send)
                 return
         await super().__call__(scope, receive, send)
+
+
+def _answered_headers(document: dict[str, Any]) -> list[str]:
+    """The headers that the routes of the OpenAPI `document` answer, such as the one that holds
+    the `columns` map of points in CSV."""
+    return sorted(
+        {
+            name
+            for item in document["paths"].values()
+            for operation in item.values()
+            for answer in operation["responses"].values()
+            for name in answer.get("headers", {})
+        }
+    )
 
 
 def _serving(document: dict[str, Any]) -> Callable[[Request], Awaitable[Response]]:

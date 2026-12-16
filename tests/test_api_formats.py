@@ -28,8 +28,11 @@ import pytest
 from starlette.testclient import TestClient
 
 from combupy.timeseries import EntityDimension, Ticker, ValueType, create_ticker, write_points
+from combupy.web import get_asgi_application
 from combupy.web.api import values
 from combupy.web.api.values import BATCH_SIZE
+from tests.support import Project
+from tests.test_api_cors import DASHBOARD, allowed, cors_headers
 from tests.test_api_streaming import (
     DIESEL_OF_SITE_S,
     FPOWERGEN,
@@ -45,7 +48,7 @@ from tests.test_points import at
 from tests.testproject.models import Site
 
 # The fixtures, imported for pytest to find here.
-__all__ = ["api", "generation", "hourly", "one_connection"]
+__all__ = ["allowed", "api", "generation", "hourly", "one_connection"]
 
 FORMATS = ["csv", "arrow", "parquet"]
 """The formats of points other than JSON."""
@@ -695,3 +698,37 @@ def test_one_series_points_come_in_each_format_as_in_json(
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == MEDIA_TYPES[format]
         assert decoded(response) == EXPECTED[format](answer)
+
+
+@pytest.mark.usefixtures("generation", "allowed")
+def test_a_web_page_on_an_allowed_origin_may_read_the_columns_header(demo: Project) -> None:
+    client = TestClient(get_asgi_application())
+
+    response = client.post(
+        FPOWERGEN,
+        params={"format": "csv"},
+        json=SITE_S_BY_FUEL,
+        headers={"Origin": DASHBOARD},
+    )
+
+    assert response.status_code == 200
+    assert cors_headers(response) == {
+        "access-control-allow-origin": DASHBOARD,
+        "access-control-expose-headers": "Combupy-Columns",
+    }
+    assert json.loads(response.headers["Combupy-Columns"]) == {
+        "coal": {"fuel": "coal"},
+        "diesel": {"fuel": "diesel"},
+    }
+
+
+@pytest.mark.parametrize("format", FORMATS)
+def test_an_error_is_a_problem_whatever_the_format_asked_for(api: TestClient, format: str) -> None:
+    invalid = api.post(
+        FPOWERGEN, params={"format": format}, json={"dimensions": {"power_plant": "keep"}}
+    )
+    unknown = api.get("/api/series/999999/points", headers={"Accept": MEDIA_TYPES[format]})
+
+    assert (invalid.status_code, unknown.status_code) == (422, 404)
+    for response in (invalid, unknown):
+        assert response.headers["content-type"] == "application/problem+json"

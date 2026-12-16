@@ -652,6 +652,10 @@ def test_with_time_series_off_the_values_route_is_not_mounted(client: TestClient
 PARITY: list[tuple[str, dict[str, str], bytes]] = [
     (FPOWERGEN, {"from": "2026-01-01", "tz": "UTC"}, json.dumps(DIESEL_OF_SITE_S).encode()),
     (FPOWERGEN, {}, json.dumps(SCENARIOS["pivot"][1]).encode()),
+    *(
+        (FPOWERGEN, {"format": format}, json.dumps(SCENARIOS["pivot"][1]).encode())
+        for format in ("csv", "arrow", "parquet", "xml")
+    ),
     ("/api/tickers/FSOLARFC/values", {}, json.dumps(SCENARIOS["every issue"][1]).encode()),
     (FPOWERGEN, {"until_inclusive": "maybe"}, json.dumps(DIESEL_OF_SITE_S).encode()),
     (FPOWERGEN, {}, b'{"ticker": "FPOWERGEN", "dimensions": {"fuel": true}}'),

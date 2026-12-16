@@ -49,6 +49,10 @@ api = [
     "starlette>=1.10",
     "uvicorn>=0.57",
 ]
+# Points answered as Arrow or Parquet by the HTTP API.
+arrow = [
+    "pyarrow>=26",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.22,<0.14"]
@@ -68,6 +72,9 @@ dev = [
     "pandas>=3.1",
     "pandas-stubs>=3.1.2",
     "polars>=2.2",
+    # combupy[arrow]'s dependency, and its types, for the tests of points as Arrow and Parquet.
+    "pyarrow>=26",
+    "pyarrow-stubs>=26",
     # combupy[timeseries]'s dependency, for the time-series tests.
     "pydantic>=2.12",
     "pytest>=8.3",

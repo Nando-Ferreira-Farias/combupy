@@ -1,0 +1,276 @@
+"""Points as CSV, Arrow or Parquet: an API caller asks a route that answers points for another
+format than JSON, with the `format` parameter or the `Accept` header, and decodes from the answer
+the points that the JSON answer holds, the `columns` map of a pivoted result included.
+
+The story is the values route's (`test_api_values`): the hourly generation of sites S and T of the
+test project (`FPOWERGEN`), at 00:00 and 01:00 on January 1 and 2, 2026, and site S's solar
+forecast (`FSOLARFC`), run at 06:00 on January 1, 2 and 3. Plain dates are local days in
+America/Santiago, the demo project's TIME_ZONE.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import math
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+import pyarrow as pa
+import pyarrow.ipc
+import pyarrow.parquet as pq
+import pytest
+from starlette.testclient import TestClient
+
+from combupy.web.api import values
+from combupy.web.api.values import BATCH_SIZE
+from tests.test_api_streaming import (
+    DIESEL_OF_SITE_S,
+    FPOWERGEN,
+    QUERIES,
+    SITE_S_BY_FUEL,
+    SIX_HOURS,
+    hourly,
+    one_connection,
+)
+from tests.test_api_values import SCENARIOS, api, generation, python
+
+# The fixtures, imported for pytest to find here.
+__all__ = ["api", "generation", "hourly", "one_connection"]
+
+MEDIA_TYPES = {
+    "csv": "text/csv; charset=utf-8",
+    "arrow": "application/vnd.apache.arrow.stream",
+    "parquet": "application/vnd.apache.parquet",
+}
+"""The media type of each format other than JSON, as an answer's `Content-Type` names it."""
+
+
+def asked(
+    client: TestClient,
+    code: str,
+    body: dict[str, Any],
+    headers: dict[str, str] | None = None,
+    **parameters: str,
+) -> httpx2.Response:
+    """The successful answer of the values route to the query `body` of the ticker `code`, with
+    the query string `parameters` and the request's `headers`."""
+    response = client.post(
+        f"/api/tickers/{code}/values", params=parameters, json=body, headers=headers
+    )
+    assert response.status_code == 200, response.text
+    return response
+
+
+def csv_text(value: object) -> str:
+    """A value of a JSON answer's records, as a CSV answer writes it: as JSON writes it, but a
+    boolean as `true` or `false`, and no value as an empty field."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def from_csv(response: httpx2.Response) -> dict[str, Any]:
+    """The names, columns and records of a CSV answer, each record's values as JSON writes them
+    in text (see `csv_text`)."""
+    rows = list(csv.reader(io.StringIO(response.text, newline="")))
+    return {
+        "names": rows[0],
+        "columns": json.loads(response.headers["combupy-columns"]),
+        "records": rows[1:],
+    }
+
+
+def as_csv(answer: dict[str, Any]) -> dict[str, Any]:
+    """The names, columns and records of a JSON answer, as `from_csv` reads a CSV answer."""
+    return {
+        "names": answer["names"],
+        "columns": answer["columns"],
+        "records": [[csv_text(value) for value in record] for record in answer["records"]],
+    }
+
+
+def from_arrow(table: pa.Table) -> dict[str, Any]:
+    """The names, columns and records of an answer in Arrow or Parquet, read as `table`, each
+    record's values as JSON holds them, but a numeric value as a Decimal (see `as_arrow`)."""
+    metadata = table.schema.metadata or {}
+    return {
+        "names": table.column_names,
+        "columns": json.loads(metadata[b"columns"]),
+        "records": [[arrow_cell(value) for value in row.values()] for row in table.to_pylist()],
+    }
+
+
+def arrow_cell(value: object) -> object:
+    """A value read from Arrow, as JSON holds it, but a Decimal kept."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, float) and not math.isfinite(value):
+        return "NaN" if math.isnan(value) else ("Infinity" if value > 0 else "-Infinity")
+    return value
+
+
+def as_arrow(answer: dict[str, Any]) -> dict[str, Any]:
+    """The names, columns and records of a JSON answer, as `from_arrow` reads an answer in Arrow
+    or Parquet: a numeric value is a Decimal, which equals the same number with more zeros."""
+    names = answer["names"]
+    # The values' columns come after `ref_ts` (and `issue_ts`).
+    first = 1 + max(names.index(name) for name in ("ref_ts", "issue_ts") if name in names)
+    numeric = answer["value_type"] == "numeric"
+
+    def cell(position: int, value: Any) -> Any:
+        return Decimal(value) if numeric and position >= first and value is not None else value
+
+    return {
+        "names": names,
+        "columns": answer["columns"],
+        "records": [
+            [cell(position, value) for position, value in enumerate(record)]
+            for record in answer["records"]
+        ],
+    }
+
+
+def from_arrow_stream(response: httpx2.Response) -> dict[str, Any]:
+    """The names, columns and records of an answer in Arrow, as `from_arrow` reads them."""
+    return from_arrow(pa.ipc.open_stream(response.content).read_all())
+
+
+def parquet_file(response: httpx2.Response) -> pq.ParquetFile:
+    """The Parquet file of an answer in Parquet."""
+    return pq.ParquetFile(io.BytesIO(response.read()))
+
+
+def from_parquet(response: httpx2.Response) -> dict[str, Any]:
+    """The names, columns and records of an answer in Parquet, as `from_arrow` reads them."""
+    # Read without threads: pyarrow 26 sometimes aborts at exit after a threaded read.
+    return from_arrow(parquet_file(response).read(use_threads=False))
+
+
+@pytest.mark.parametrize(("code", "body"), SCENARIOS.values(), ids=SCENARIOS.keys())
+def test_a_csv_answer_holds_the_points_of_the_json_answer(
+    api: TestClient, code: str, body: dict[str, Any]
+) -> None:
+    answer = asked(api, code, body).json()
+
+    response = asked(api, code, body, format="csv")
+
+    assert response.headers["content-type"] == MEDIA_TYPES["csv"]
+    assert from_csv(response) == as_csv(answer)
+    assert len(from_csv(response)["records"]) == len(answer["records"]) > 0
+
+
+@pytest.mark.parametrize(("code", "body"), SCENARIOS.values(), ids=SCENARIOS.keys())
+def test_an_arrow_answer_holds_the_points_of_the_json_answer(
+    api: TestClient, code: str, body: dict[str, Any]
+) -> None:
+    answer = asked(api, code, body).json()
+
+    response = asked(api, code, body, format="arrow")
+
+    assert response.headers["content-type"] == MEDIA_TYPES["arrow"]
+    assert from_arrow_stream(response) == as_arrow(answer)
+
+
+@pytest.mark.parametrize(("code", "body"), SCENARIOS.values(), ids=SCENARIOS.keys())
+def test_a_parquet_answer_holds_the_points_of_the_json_answer(
+    api: TestClient, code: str, body: dict[str, Any]
+) -> None:
+    answer = asked(api, code, body).json()
+
+    response = asked(api, code, body, format="parquet")
+
+    assert response.headers["content-type"] == MEDIA_TYPES["parquet"]
+    assert from_parquet(response) == as_arrow(answer)
+
+
+@pytest.fixture
+def hours(hourly: None, client: TestClient) -> TestClient:
+    """A client of the demo project's application, built with time series on, once sites S's and
+    T's hourly generation over 25 days is written (`test_api_streaming.hourly`)."""
+    return client
+
+
+def decoded(response: httpx2.Response) -> dict[str, Any]:
+    """The names, columns and records of an answer in any format, as `from_csv` reads CSV and
+    `from_arrow` Arrow and Parquet."""
+    media_type = response.headers["content-type"]
+    if media_type == "application/json":
+        answer: dict[str, Any] = response.json()
+        return {key: answer[key] for key in ("names", "columns", "records")}
+    return {
+        MEDIA_TYPES["csv"]: from_csv,
+        MEDIA_TYPES["arrow"]: from_arrow_stream,
+        MEDIA_TYPES["parquet"]: from_parquet,
+    }[media_type](response)
+
+
+EXPECTED = {"csv": as_csv, "arrow": as_arrow, "parquet": as_arrow}
+"""How each format's answer holds a JSON answer's points, as `decoded` reads it."""
+
+
+@pytest.mark.parametrize("format", ["csv", "arrow"])
+@pytest.mark.parametrize("body", QUERIES.values(), ids=QUERIES.keys())
+def test_a_range_larger_than_a_batch_arrives_in_parts_in_csv_and_arrow(
+    hours: TestClient, format: str, body: dict[str, Any]
+) -> None:
+    with hours.stream("POST", FPOWERGEN, params={"format": format}, json=body) as response:
+        parts = list(response.iter_raw())
+
+    assert response.status_code == 200
+    assert "content-length" not in response.headers  # Its length isn't known when it starts.
+    assert len(parts) > 2
+    found = decoded(httpx2.Response(200, headers=response.headers, content=b"".join(parts)))
+    assert len(found["records"]) > BATCH_SIZE
+    assert found == EXPECTED[format](python("FPOWERGEN", body))
+
+
+def row_groups(response: httpx2.Response) -> list[int]:
+    """How many records each row group of an answer in Parquet holds."""
+    metadata = parquet_file(response).metadata
+    return [metadata.row_group(group).num_rows for group in range(metadata.num_row_groups)]
+
+
+@pytest.mark.parametrize(
+    ("body", "groups"),
+    [(QUERIES["long"], [1000, 1000, 400]), (QUERIES["wide"], [1000, 200])],
+    ids=QUERIES.keys(),
+)
+def test_a_parquet_answer_arrives_a_row_group_of_many_batches_at_a_time(
+    hours: TestClient, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any], groups: list[int]
+) -> None:
+    whole = hours.post(FPOWERGEN, params={"format": "parquet"}, json=body)
+    monkeypatch.setattr(values, "ROW_GROUP_SIZE", BATCH_SIZE)
+    with hours.stream("POST", FPOWERGEN, params={"format": "parquet"}, json=body) as response:
+        parts = list(response.iter_raw())
+    grouped = httpx2.Response(200, headers=response.headers, content=b"".join(parts))
+
+    assert row_groups(whole) == [sum(groups)]  # Fewer records than ROW_GROUP_SIZE.
+    assert row_groups(grouped) == groups
+    assert len(parts) == len(groups)  # The last row group comes with the file's footer.
+    assert from_parquet(grouped) == from_parquet(whole) == as_arrow(python("FPOWERGEN", body))
+
+
+@pytest.mark.usefixtures("hourly")
+@pytest.mark.filterwarnings("error")  # Such as psycopg's, for a cursor left to the collector.
+@pytest.mark.parametrize("format", MEDIA_TYPES)
+def test_an_answer_in_each_format_gives_its_connection_back_however_it_ends(
+    one_connection: TestClient, format: str
+) -> None:
+    client = one_connection
+    asked = {"format": format}
+    finished = client.post(FPOWERGEN, params=SIX_HOURS | asked, json=DIESEL_OF_SITE_S)
+    refused = client.post(FPOWERGEN, params=asked, json=DIESEL_OF_SITE_S)  # Over the cap.
+    with client.stream(
+        "POST", FPOWERGEN, params=SIX_HOURS | asked, json=SITE_S_BY_FUEL
+    ) as response:
+        next(response.iter_raw())  # The caller hangs up after the first part.
+
+    after = client.post(FPOWERGEN, params=SIX_HOURS | asked, json=DIESEL_OF_SITE_S)
+
+    assert [finished.status_code, refused.status_code, after.status_code] == [200, 413, 200]

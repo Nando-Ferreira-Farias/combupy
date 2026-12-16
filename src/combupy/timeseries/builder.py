@@ -23,6 +23,9 @@
         .rows()
     )
 
+`query_series(id)` starts a query of one series, by its id: its ticker's, with each dimension
+filtered to the series' value.
+
 Each method returns a new builder, and checks the query it builds at once, so that a mistake
 raises `pydantic.ValidationError` where it is made. `model` is the query as the query model holds
 it: equal to the same query parsed from JSON. The builder turns Python values into the model's
@@ -39,6 +42,7 @@ from combupy.models import EntityType, Hierarchy
 from combupy.periods import InstantLike
 from combupy.timeseries.query_model import KNOWN_AT_NOW, Aggregation, Query
 from combupy.timeseries.reads import QueryResult, read_points
+from combupy.timeseries.store import transaction
 
 
 def query(ticker: str, *, time_zone: str | None = None) -> QueryBuilder:
@@ -48,6 +52,18 @@ def query(ticker: str, *, time_zone: str | None = None) -> QueryBuilder:
     if time_zone is not None:
         document["time_zone"] = time_zone
     return QueryBuilder(Query.model_validate(document))
+
+
+def query_series(series_id: int, *, time_zone: str | None = None) -> QueryBuilder:
+    """Start a query of one series, by its id: a query of its ticker that filters each dimension
+    to the series' value. `time_zone` is as `query`'s. Raises `LookupError` if there is no series
+    `series_id`.
+
+    The query reads the series' points: give it a range, and on a double-axis ticker an issue
+    mode."""
+    with transaction() as store:
+        series = store.get_series(series_id)
+    return query(series.ticker, time_zone=time_zone).filter(**series.dimensions)
 
 
 class QueryBuilder:

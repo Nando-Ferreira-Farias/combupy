@@ -15,6 +15,7 @@
     )
     get_ticker("FPOWERGEN")                       # its definition
     tickers()                                     # every ticker's, by code
+    tickers(after="FPOWERGEN", limit=100)         # the next 100, for a page at a time
     update_ticker("FPOWERGEN", unit="GWh")        # new labels
 
     write_points("FPOWERGEN", [                   # rows in long format
@@ -26,6 +27,8 @@
     ).rows()                                      # one operation per dimension
     read_points(Query.model_validate_json(text))  # the same query, as JSON
     query("FPOWERGEN").filter(...).read().to_pandas()  # or .to_polars()
+    series_of("FPOWERGEN", {"fuel": "diesel"})    # its diesel series, in id order
+    query_series(42).range("2026-01-01", "2026-02-01").rows()  # one series' points, by its id
 
     add_dimension("FPOWERGEN", ValueDimension("source"), default="cen")  # every series takes cen
     series = {"power_plant": "cl.site.s", "fuel": "diesel", "source": "cen"}
@@ -46,7 +49,7 @@ SQL), `reads` (running queries, and their results) and `frames` (pandas and pola
 and out).
 """
 
-from combupy.timeseries.builder import QueryBuilder, query
+from combupy.timeseries.builder import QueryBuilder, query, query_series
 from combupy.timeseries.definitions import (
     TIME_AXIS_MODES,
     VALUE_TYPES,
@@ -84,6 +87,7 @@ from combupy.timeseries.reads import (
     read_points,
 )
 from combupy.timeseries.store import (
+    Series,
     SeriesError,
     add_dimension,
     create_ticker,
@@ -91,6 +95,7 @@ from combupy.timeseries.store import (
     delete_series,
     delete_ticker,
     get_ticker,
+    series_of,
     tickers,
     update_ticker,
 )
@@ -117,6 +122,7 @@ __all__ = [
     "QueryResult",
     "Reduce",
     "Resample",
+    "Series",
     "SeriesError",
     "Ticker",
     "TickerError",
@@ -133,8 +139,10 @@ __all__ = [
     "delete_ticker",
     "get_ticker",
     "query",
+    "query_series",
     "read_batches",
     "read_points",
+    "series_of",
     "tickers",
     "update_ticker",
     "write_points",

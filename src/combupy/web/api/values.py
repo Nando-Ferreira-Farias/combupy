@@ -24,6 +24,12 @@ answers 503.
 A route that answers points takes `combupy.web.parameters.RangeParameters` for its range and `tz`,
 and answers with `points_response`, in the threadpool. The view reads its body, then checks the
 query and starts the answer in the threadpool.
+
+`GET /api/series/{id}/points` reads one series' points, by the series' id: the query of its
+ticker that filters each dimension to the series' value (`combupy.timeseries.query_series`), with
+the range, `tz` and the issue mode from the query string
+(`combupy.web.parameters.IssueParameters`). It answers with `points_response` too, as the values
+route does for that query.
 """
 
 from __future__ import annotations
@@ -40,8 +46,16 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from combupy.registry import current
-from combupy.timeseries import BatchedResult, Query, QueryError, get_ticker, read_batches
-from combupy.web.parameters import RangeParameters
+from combupy.timeseries import (
+    BatchedResult,
+    Query,
+    QueryBuilder,
+    QueryError,
+    get_ticker,
+    query_series,
+    read_batches,
+)
+from combupy.web.parameters import IssueParameters, RangeParameters, read_with
 from combupy.web.problems import ProblemError, ProblemItem
 from combupy.web.responses import JSON_MEDIA_TYPE, ResponseModel, json_body
 
@@ -309,3 +323,61 @@ def _located(failure: ErrorDetails, body: dict[str, Any]) -> ProblemItem:
 def _refused(code: str, problems: Sequence[ProblemItem]) -> ProblemError:
     """The 422 problem of a query of the ticker `code` refused for `problems`."""
     return ProblemError(422, f"{QueryError.refused.format(ticker=code)} refused", problems)
+
+
+def series_id(text: str) -> int:
+    """The series id `text` writes. Raises ValueError when it writes none."""
+    if not text.isascii() or not text.isdigit():
+        raise ValueError(f"{text!r} is not a series id, which is a whole number")
+    return int(text)
+
+
+SeriesId = Annotated[int, read_with(series_id), WithJsonSchema({"type": "integer"})]
+"""A series' numeric id, as a path parameter. (Not a `type` alias: Pydantic would make it a
+component of its own, which a parameter can't refer to.)"""
+
+
+class SeriesPointsParameters(IssueParameters, RangeParameters):
+    """The parameters of a read of one series' points: the series, by its id, the `ref_ts` range,
+    the time zone, and on a double-axis ticker the issue mode."""
+
+    id: SeriesId
+    """The series' numeric id, as the list of its ticker's series gives it."""
+
+
+def read_series_points(request: Request) -> Response:
+    """One series' points, by the series' id, as a query of its ticker that filters each
+    dimension to the series' value reads them: the answer is the values route's for that query.
+
+    The query string gives the `ref_ts` range (`from`, `until`, `until_inclusive`), the time zone
+    (`tz`) and, on a double-axis ticker, the issue mode: `known_at` (an instant), `issued_at` (an
+    instant) or `issue` (`all`, or `known_at` to read known at now), at most one of them.
+    Without one, a double-axis ticker's points are read known at now.
+
+    The answer is streamed as the points are read. Every error is answered before it starts. An
+    unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
+    bad request (400). An issue mode on a single-axis ticker is refused (422). A read of more rows
+    than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with its row
+    count and the cap: narrow its range."""
+    parameters = SeriesPointsParameters.from_request(request)
+    try:
+        read = query_series(parameters.id, time_zone=parameters.tz)
+    except LookupError as error:
+        raise ProblemError(404, str(error)) from None
+    read = read.range(
+        parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
+    )
+    return points_response(_with_issue_mode(read, parameters).model)
+
+
+def _with_issue_mode(read: QueryBuilder, parameters: IssueParameters) -> QueryBuilder:
+    """`read`, with the issue mode that `parameters` state, if any."""
+    if parameters.issue == "all":
+        return read.all_issues()
+    if parameters.issue == "known_at":
+        return read.known_at()
+    if parameters.known_at is not None:
+        return read.known_at(parameters.known_at)
+    if parameters.issued_at is not None:
+        return read.issued_at(parameters.issued_at)
+    return read

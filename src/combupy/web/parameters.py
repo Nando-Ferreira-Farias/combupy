@@ -14,6 +14,8 @@ The parameters many routes share are models to inherit from:
   plain dates and timestamps without an offset;
 - `RangeParameters`: `from`, `until` and `until_inclusive`, the `ref_ts` range of a read of
   points, and `tz`, in which the range reads plain dates and timestamps without an offset;
+- `IssueParameters`: `issue`, `known_at` and `issued_at`, the issue mode of a read of a
+  double-axis ticker's points;
 - `combupy.web.paging.PageParameters`: `cursor` and `limit`, which page a list.
 
 For example::
@@ -28,7 +30,7 @@ For example::
         return json_response(Entity.of(found), time_zone=parameters.time_zone)
 
 A view that finds a parameter malformed only once it reads, such as a cursor that reads but isn't
-one of its list's, raises `malformed_parameter`'s problem.
+one of its list's, raises `malformed_parameter`'s problem (`malformed_parameters`' for several).
 
 To add a parameter, give the route's model a field. A field whose text needs reading, such as a
 number, takes the type `Annotated[T, read_with(read)]`, where `read` turns the parameter's text
@@ -37,9 +39,9 @@ into a `T`, or raises ValueError saying what is wrong with it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -59,6 +61,7 @@ from combupy import conf
 from combupy.periods import PeriodError, instant
 from combupy.registry import current
 from combupy.text import listed
+from combupy.timeseries.query_model import ISSUE_WORDS
 from combupy.web.problems import ProblemError, ProblemItem
 
 
@@ -107,27 +110,32 @@ def problem(text: str) -> PydanticCustomError:
 
 def malformed(error: ValidationError) -> ProblemError:
     """The 400 problem of the parameters that failed to read: one item for each parameter."""
-    items: dict[str, ProblemItem] = {}
+    problems: dict[str, str] = {}
     for failure in error.errors(include_url=False):
         name = ".".join(str(part) for part in failure["loc"])
-        items.setdefault(name, _item(name, failure["msg"]))
-    names = list(items)
-    detail = (
-        f"the parameter {names[0]} is malformed"
-        if len(names) == 1
-        else f"the parameters {listed(names)} are malformed"
-    )
-    return ProblemError(400, detail, list(items.values()))
+        problems.setdefault(name, failure["msg"])
+    return malformed_parameters(problems)
 
 
 def malformed_parameter(name: str, text: str) -> ProblemError:
     """The 400 problem of the parameter `name`, which reads, but which the view finds malformed
     once it knows more, such as a cursor from another list: `text` says what is wrong."""
-    return ProblemError(400, f"the parameter {name} is malformed", [_item(name, text)])
+    return malformed_parameters({name: text})
 
 
-def _item(name: str, text: str) -> ProblemItem:
-    return ProblemItem(detail=f"{name}: {text}", parameter=name)
+def malformed_parameters(problems: Mapping[str, str]) -> ProblemError:
+    """The 400 problem of the malformed parameters that `problems` names, each with what is wrong
+    with it: one item for each parameter."""
+    names = list(problems)
+    detail = (
+        f"the parameter {names[0]} is malformed"
+        if len(names) == 1
+        else f"the parameters {listed(names)} are malformed"
+    )
+    items = [
+        ProblemItem(detail=f"{name}: {text}", parameter=name) for name, text in problems.items()
+    ]
+    return ProblemError(400, detail, items)
 
 
 class TimeZoneParameters(Parameters):
@@ -219,3 +227,46 @@ class RangeParameters(TimeZoneParameters):
     is. Default: no upper bound."""
     until_inclusive: Annotated[bool, read_with(_true_or_false)] = False
     """Whether `until` itself is read: `true` or `false`."""
+
+
+ISSUE_PARAMETERS = ("issue", "known_at", "issued_at")
+"""The parameters that state an issue mode, of which a read takes one at most."""
+
+
+def _issue_word(value: str) -> str:
+    """`known_at` or `all`, the issue modes a word states. Raises ValueError for any other
+    text."""
+    if value not in ISSUE_WORDS:
+        raise ValueError(f"{value!r} is not {listed(ISSUE_WORDS, 'or')}")
+    return value
+
+
+class IssueParameters(Parameters):
+    """The parameters of a read of a double-axis ticker's points that state its issue mode, how
+    it reads the points' issues: `issue`, `known_at` or `issued_at`, at most one of them. A read
+    that states none reads the points known at now. A read of a single-axis ticker states
+    none."""
+
+    issue: Annotated[Literal["known_at", "all"] | None, read_with(_issue_word)] = None
+    """`all` reads every point, with `issue_ts` as a column; `known_at` reads, for each `ref_ts`,
+    the point with the latest `issue_ts` at or before now, as a read that states no issue mode
+    does."""
+    known_at: Annotated[str | None, read_with(_readable_instant)] = None
+    """Read, for each `ref_ts`, the point with the latest `issue_ts` at or before this instant:
+    an ISO 8601 timestamp, or a plain date, read in `tz` as `from` is."""
+    issued_at: Annotated[str | None, read_with(_readable_instant)] = None
+    """Read only the points issued at this `issue_ts`, such as one run of a forecast: an ISO 8601
+    timestamp, or a plain date, read in `tz` as `from` is."""
+
+    @field_validator("known_at", "issued_at")
+    @classmethod
+    def _one_issue_mode(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is not None and info.field_name is not None:
+            earlier = ISSUE_PARAMETERS[: ISSUE_PARAMETERS.index(info.field_name)]
+            stated = [name for name in earlier if info.data.get(name) is not None]
+            if stated:
+                verb = "states" if len(stated) == 1 else "state"
+                raise problem(
+                    f"a read takes one issue mode, and {listed(stated)} {verb} one already"
+                )
+        return value

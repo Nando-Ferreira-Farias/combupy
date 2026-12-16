@@ -160,6 +160,34 @@ def test_tickers_of_every_value_type_on_either_time_axis_are_listed_by_code() ->
     assert [get_ticker(ticker.code) for ticker in created] == created
 
 
+def test_tickers_are_listed_a_page_at_a_time_after_a_code() -> None:
+    codes = ["FÑUBLE", "Fdemand", "FPOWERGEN", "AB", "FDEMAND"]
+    for code in codes:
+        create_ticker(Ticker(code, f"Ticker {code}", "float", "single", "demand"))
+
+    first = tickers(limit=2)
+    second = tickers(after=first[-1].code, limit=2)
+    last = tickers(after=second[-1].code, limit=2)
+
+    # By code point, as Python sorts text, whatever the database's collation.
+    assert [ticker.code for ticker in tickers()] == [
+        "AB",
+        "FDEMAND",
+        "FPOWERGEN",
+        "Fdemand",
+        "FÑUBLE",
+    ]
+    assert [*first, *second, *last] == tickers()
+    assert [len(first), len(second), len(last)] == [2, 2, 1]
+    assert tickers(after="FÑUBLE") == []
+    assert [ticker.code for ticker in tickers(after="E")] == [
+        "FDEMAND",
+        "FPOWERGEN",
+        "Fdemand",
+        "FÑUBLE",
+    ]
+
+
 def test_a_ticker_may_have_no_dimension_and_no_description_or_unit() -> None:
     demand = Ticker("FDEMAND", "National demand", "float", "single", "demand")
 

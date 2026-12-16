@@ -465,12 +465,16 @@ ARROW = Format(
     f" hold, NaN, an infinity, or one of more than {DECIMAL_DIGITS - DECIMAL_PLACES} digits"
     " before the point, is null. The schema's metadata holds the `columns` map, as JSON, under"
     " `columns`.",
+    package="pyarrow",
+    extra="combupy[arrow]",
 )
 PARQUET = Format(
     "parquet",
     "application/vnd.apache.parquet",
     description="The points as a Parquet file, with the columns and the metadata of the Arrow"
     f" format, in row groups of {ROW_GROUP_SIZE:,} records (the last may hold fewer).",
+    package="pyarrow",
+    extra="combupy[arrow]",
 )
 FORMATS = (JSON, CSV, ARROW, PARQUET)
 """The formats an answer of points is in: JSON, the default, CSV, Arrow and Parquet."""

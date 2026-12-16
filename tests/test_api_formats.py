@@ -14,6 +14,8 @@ import csv
 import io
 import json
 import math
+import subprocess
+import sys
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -436,3 +438,185 @@ def test_a_query_that_reads_no_points_answers_their_names_and_no_records_in_each
 
     assert answer["records"] == []
     assert decoded(response) == EXPECTED[format](answer)
+
+
+CONTENT_TYPES = {"json": "application/json", **MEDIA_TYPES}
+"""The media type of an answer in each format, as its `Content-Type` names it."""
+
+ACCEPTED = {
+    "application/json": "json",
+    "text/csv": "csv",
+    "application/vnd.apache.arrow.stream": "arrow",
+    "application/vnd.apache.parquet": "parquet",
+    "*/*": "json",
+    "text/*": "csv",
+    "application/*": "json",
+    "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8": "json",  # A browser's.
+    "Text/CSV; charset=utf-8": "csv",
+    "application/json;q=0.5, text/csv": "csv",
+    "text/csv;q=0.5, application/vnd.apache.parquet;q=0.6": "parquet",
+    "application/vnd.apache.parquet, text/csv": "parquet",  # The first of equals.
+    "*/*, text/csv": "csv",  # The more specific of equals.
+    "text/csv;q=0, */*": "json",
+    "application/json;q=0, text/csv;q=0.001": "csv",
+}
+"""`Accept` headers, each with the format it chooses."""
+
+
+@pytest.mark.parametrize(("accept", "format"), ACCEPTED.items())
+def test_the_accept_header_chooses_the_format(api: TestClient, accept: str, format: str) -> None:
+    response = api.post(FPOWERGEN, json=DIESEL_OF_SITE_S, headers={"Accept": accept})
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == CONTENT_TYPES[format]
+
+
+@pytest.mark.parametrize(
+    ("format", "accept"),
+    [("json", "text/csv"), ("parquet", "application/json"), ("csv", "application/xml")],
+)
+def test_the_format_parameter_overrides_the_accept_header(
+    api: TestClient, format: str, accept: str
+) -> None:
+    response = api.post(
+        FPOWERGEN,
+        params={"format": format},
+        json=DIESEL_OF_SITE_S,
+        headers={"Accept": accept},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == CONTENT_TYPES[format]
+
+
+SUPPORTED = (
+    "application/json, text/csv, application/vnd.apache.arrow.stream or"
+    " application/vnd.apache.parquet"
+)
+
+
+@pytest.mark.parametrize(
+    ("asked_for", "problem"),
+    [
+        (
+            {"params": {"format": "xml"}},
+            {
+                "detail": "the format 'xml' isn't supported: ask for json, csv, arrow or parquet",
+                "errors": [
+                    {
+                        "detail": "format: 'xml' is not json, csv, arrow or parquet",
+                        "parameter": "format",
+                    }
+                ],
+            },
+        ),
+        (
+            {"params": {"format": "CSV"}, "headers": {"Accept": "text/csv"}},
+            {
+                "detail": "the format 'CSV' isn't supported: ask for json, csv, arrow or parquet",
+                "errors": [
+                    {
+                        "detail": "format: 'CSV' is not json, csv, arrow or parquet",
+                        "parameter": "format",
+                    }
+                ],
+            },
+        ),
+        *(
+            (
+                {"headers": {"Accept": accept}},
+                {
+                    "detail": f"the Accept header asks for no supported media type: ask for"
+                    f" {SUPPORTED}",
+                    "errors": [
+                        {
+                            "detail": f"the Accept header asks for no supported media type: ask"
+                            f" for {SUPPORTED}"
+                        }
+                    ],
+                },
+            )
+            for accept in ["application/xml", "text/csv;q=0, application/*;q=0", "image/*"]
+        ),
+    ],
+)
+def test_an_unsupported_format_is_not_acceptable_naming_the_supported_ones(
+    api: TestClient, asked_for: dict[str, Any], problem: dict[str, Any]
+) -> None:
+    response = api.post(FPOWERGEN, json=DIESEL_OF_SITE_S, **asked_for)
+
+    assert response.status_code == 406
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Not Acceptable",
+        "status": 406,
+        **problem,
+    }
+
+
+@pytest.fixture
+def without_pyarrow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide pyarrow, as if combupy[arrow] weren't installed."""
+    monkeypatch.setitem(sys.modules, "pyarrow", None)
+
+
+@pytest.mark.usefixtures("without_pyarrow")
+@pytest.mark.parametrize("format", ["arrow", "parquet"])
+@pytest.mark.parametrize("asked_by", ["parameter", "Accept"])
+def test_arrow_or_parquet_without_pyarrow_is_not_acceptable_with_the_extra_to_install(
+    api: TestClient, format: str, asked_by: str
+) -> None:
+    detail = f"the {format} format needs pyarrow, which is missing: install combupy[arrow]"
+    if asked_by == "parameter":
+        asked_for: dict[str, Any] = {"params": {"format": format}}
+        item = {"detail": f"format: {detail}", "parameter": "format"}
+    else:
+        asked_for = {"headers": {"Accept": f"{MEDIA_TYPES[format]}, text/html"}}
+        item = {"detail": detail}
+
+    response = api.post(FPOWERGEN, json=DIESEL_OF_SITE_S, **asked_for)
+
+    assert response.status_code == 406
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Not Acceptable",
+        "status": 406,
+        "detail": detail,
+        "errors": [item],
+    }
+
+
+@pytest.mark.usefixtures("without_pyarrow")
+@pytest.mark.parametrize(
+    ("accept", "format"),
+    [
+        ("application/vnd.apache.parquet, text/csv;q=0.5", "csv"),
+        ("application/vnd.apache.arrow.stream, */*;q=0.1", "json"),
+        ("*/*", "json"),
+    ],
+)
+def test_without_pyarrow_the_accept_header_chooses_among_the_other_formats(
+    api: TestClient, accept: str, format: str
+) -> None:
+    response = api.post(FPOWERGEN, json=DIESEL_OF_SITE_S, headers={"Accept": accept})
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == CONTENT_TYPES[format]
+    assert decoded(response) == {
+        "json": lambda answer: answer,
+        "csv": as_csv,
+    }[format](decoded(api.post(FPOWERGEN, json=DIESEL_OF_SITE_S)))
+
+
+def test_the_built_in_routes_need_no_pyarrow() -> None:
+    hidden = "import sys; sys.modules['pyarrow'] = None; "
+
+    imported = subprocess.run(
+        [sys.executable, "-c", hidden + "import combupy.web, combupy.web.api.values"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (imported.returncode, imported.stderr) == (0, "")

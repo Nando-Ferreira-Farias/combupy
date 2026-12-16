@@ -9,6 +9,8 @@ import sqlalchemy as sa
 
 from combupy.cli import main
 from combupy.registry import Registry
+from combupy.sync import Alias, Dataset, DesiredState, RelationVersion
+from tests.testproject.models import Supply
 
 
 class Project:
@@ -62,3 +64,38 @@ def copy_rows_without_combupy(registry: Registry, table: str) -> None:
     copy = f'INSERT INTO "{schema}"."{table}" SELECT * FROM "{schema}"."{table}"'
     with registry.engine.begin() as connection:
         connection.execute(sa.text(copy))
+
+
+GRID = DesiredState(
+    Dataset(
+        "test.grid",
+        kind="source",
+        priority=50,
+        timezone="America/Santiago",
+        description="The grid operator's codes for facilities, and the supplies it records.",
+    ),
+    aliases=[
+        Alias("cl.machine.m1", "cl.cen", "101", "2015-03-01", "2020-07-01"),
+        Alias("cl.site.s", "cl.cen", "101", "2020-07-01"),
+        Alias("cl.site.t", "cl.cen", "T/1", "2018-01-01"),
+    ],
+    relations=[
+        RelationVersion(
+            Supply,
+            {"machine": "cl.machine.m1", "site": "cl.site.s"},
+            {"share": "0.8"},
+            "2018-01-01",
+        ),
+        RelationVersion(
+            Supply,
+            {"machine": "cl.machine.m2", "site": "cl.site.t"},
+            {"share": 1},
+            "2018-01-01",
+            "2024-07-01",
+        ),
+    ],
+)
+"""A fourth dataset, beside the test project's folders: the grid operator's (priority 50). Its
+code 101 (scheme `cl.cen`) names machine m1 until site S takes it over on 2020-07-01, and it
+records its own supplies: m1 gives site S 0.8 of its output, where test.sample says all of it,
+and m2 supplies site T until it ends."""

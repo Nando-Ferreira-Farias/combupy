@@ -22,7 +22,7 @@ from combupy.registry import Registry, teardown
 from combupy.schema import make_migrations, migrate
 from combupy.sync import sync
 from combupy.web import get_asgi_application, get_wsgi_application
-from tests.support import Project
+from tests.support import GRID, Project
 
 POSTGRES_IMAGE = "timescale/timescaledb-ha:pg17"
 PLAIN_POSTGRES_IMAGE = "postgres:17"
@@ -166,6 +166,13 @@ def project_data(registry: Registry) -> Registry:
     for dataset in ("cl.curated", "test.sample", "test.other"):
         sync(read_folder(TEST_PROJECT_DATA / dataset).desired_state())
     return registry
+
+
+@pytest.fixture
+def grid_data(project_data: Registry) -> Registry:
+    """The test project's registry, with its three datasets and test.grid (`GRID`) synced."""
+    sync(GRID)
+    return project_data
 
 
 @pytest.fixture

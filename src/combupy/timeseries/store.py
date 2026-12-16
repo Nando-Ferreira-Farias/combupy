@@ -69,10 +69,13 @@ def get_ticker(code: str) -> Ticker:
         return store.get(code)
 
 
-def tickers() -> list[Ticker]:
-    """The definitions of every ticker, ordered by code."""
+def tickers(*, after: str | None = None, limit: int | None = None) -> list[Ticker]:
+    """The definitions of every ticker, ordered by code, as Python orders text (by code point).
+
+    A page of them: `after` keeps only the tickers whose codes come after it, such as the last
+    code of the page before, and `limit` reads at most that many."""
     with transaction() as store:
-        return store.all()
+        return store.all(after=after, limit=limit)
 
 
 def update_ticker(
@@ -264,9 +267,10 @@ class TickerStore:
             raise LookupError(f"there is no ticker {code}")
         return ticker
 
-    def all(self) -> list[Ticker]:
+    def all(self, *, after: str | None = None, limit: int | None = None) -> list[Ticker]:
         """See `tickers`."""
-        return self._read()
+        code = sa.collate(self.tables.ticker.c.code, "C")
+        return self._read(sa.true() if after is None else code > after, limit)
 
     def update(
         self,
@@ -607,23 +611,23 @@ class TickerStore:
         )
 
     def _find(self, code: str) -> Ticker | None:
-        return next(iter(self._read(code)), None)
+        return next(iter(self._read(self.tables.ticker.c.code == code)), None)
 
-    def _read(self, code: str | None = None) -> list[Ticker]:
-        """The definitions of every ticker, or of the ticker `code`, ordered by code."""
+    def _read(self, selected: sa.ColumnElement[bool], limit: int | None = None) -> list[Ticker]:
+        """The definitions of the first `limit` tickers (every one, for None) that meet
+        `selected`, ordered by code point, as Python orders text."""
         ticker, dimension = self.tables.ticker, self.tables.ticker_dimension
         entity_type = self.registry.tables.entity_type
-        selected = sa.true() if code is None else ticker.c.code == code
-        rows = self.connection.execute(sa.select(ticker).where(selected)).all()
+        rows = self.connection.execute(
+            sa.select(ticker).where(selected).order_by(sa.collate(ticker.c.code, "C")).limit(limit)
+        ).all()
         dimensions: defaultdict[int, list[Dimension]] = defaultdict(list)
         for row in self.connection.execute(
             sa.select(dimension.c.ticker_id, dimension.c.name, entity_type.c.code)
             .select_from(
-                dimension.join(ticker).outerjoin(
-                    entity_type, dimension.c.entity_type_id == entity_type.c.id
-                )
+                dimension.outerjoin(entity_type, dimension.c.entity_type_id == entity_type.c.id)
             )
-            .where(selected)
+            .where(dimension.c.ticker_id.in_([row.id for row in rows]))
             .order_by(dimension.c.ticker_id, dimension.c.position)
         ):
             dimensions[row.ticker_id].append(
@@ -631,7 +635,7 @@ class TickerStore:
                 if row.code is None
                 else EntityDimension(row.name, row.code)
             )
-        definitions = [
+        return [
             Ticker(
                 code=row.code,
                 name=row.name,
@@ -644,7 +648,6 @@ class TickerStore:
             )
             for row in rows
         ]
-        return sorted(definitions, key=lambda definition: definition.code)
 
     def _dimension_row(
         self, ticker_id: int, position: int, dimension: Dimension

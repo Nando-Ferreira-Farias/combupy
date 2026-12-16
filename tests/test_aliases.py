@@ -14,6 +14,7 @@ import sqlalchemy as sa
 from psycopg.errors import ExclusionViolation
 
 import combupy
+from combupy.query import by_alias
 from combupy.registry import Registry
 from combupy.sync import (
     Alias,
@@ -28,7 +29,7 @@ from combupy.sync import (
     sync,
 )
 from tests.support import copy_rows_without_combupy
-from tests.testproject.models import Commune, Province, Site
+from tests.testproject.models import Commune, Machine, Province, Site
 
 pytestmark = pytest.mark.usefixtures("registry")
 
@@ -191,3 +192,37 @@ def test_an_alias_outside_its_entitys_lifetime_is_a_violation() -> None:
         "test.sample: cl.province.nuble: its alias cl.cut 084 in [2000-01-01T03:00:00+00:00, ∞)"
         " lies outside its lifetime [-∞, 2018-09-06T03:00:00+00:00)"
     ]
+
+
+def test_a_code_finds_the_entity_it_meant_whatever_its_entity_type() -> None:
+    """The grid operator's code 101 (scheme `cl.cen`) named machine m1 until site S, which m1
+    supplies, took the code over on 2020-07-01."""
+    site_s = Claim("cl.site.s", Site, "Site S", "2015-03-01")
+    m1 = Claim("cl.machine.m1", Machine, "Machine 1", "2015-03-01")
+    sync(
+        DesiredState(
+            SAMPLE,
+            claims=[site_s, m1],
+            aliases=[
+                Alias("cl.machine.m1", "cl.cen", "101", "2015-03-01", "2020-07-01"),
+                Alias("cl.site.s", "cl.cen", "101", "2020-07-01"),
+            ],
+        )
+    )
+
+    before = by_alias("cl.cen", "101", "2020-06-01")
+    after = by_alias("cl.cen", "101", "2020-08-01")
+    with combupy.as_of("2020-06-01"):
+        inside_as_of = by_alias("cl.cen", "101")
+
+    assert isinstance(before, Machine)
+    assert before.key == "cl.machine.m1"
+    assert before == Machine.objects.as_of("2020-06-01").by_alias("cl.cen", "101")
+    assert isinstance(after, Site)
+    assert after.key == "cl.site.s"
+    assert after == Site.objects.as_of("2020-08-01").by_alias("cl.cen", "101")
+    assert inside_as_of == before
+    assert by_alias("cl.cen", "101") == after
+    assert by_alias("cl.cen", "101", "2015-02-28") is None
+    assert by_alias("cl.cen", "102", "2020-08-01") is None
+    assert by_alias("cl.unknown", "101", "2020-08-01") is None

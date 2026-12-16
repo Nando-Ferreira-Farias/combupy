@@ -27,6 +27,9 @@ For example::
         found = entity(parameters.id, parameters.as_of)
         return json_response(Entity.of(found), time_zone=parameters.time_zone)
 
+A view that finds a parameter malformed only once it reads, such as a cursor that reads but isn't
+one of its list's, raises `malformed_parameter`'s problem.
+
 To add a parameter, give the route's model a field. A field whose text needs reading, such as a
 number, takes the type `Annotated[T, read_with(read)]`, where `read` turns the parameter's text
 into a `T`, or raises ValueError saying what is wrong with it.
@@ -107,7 +110,7 @@ def malformed(error: ValidationError) -> ProblemError:
     items: dict[str, ProblemItem] = {}
     for failure in error.errors(include_url=False):
         name = ".".join(str(part) for part in failure["loc"])
-        items.setdefault(name, ProblemItem(detail=f"{name}: {failure['msg']}", parameter=name))
+        items.setdefault(name, _item(name, failure["msg"]))
     names = list(items)
     detail = (
         f"the parameter {names[0]} is malformed"
@@ -115,6 +118,16 @@ def malformed(error: ValidationError) -> ProblemError:
         else f"the parameters {listed(names)} are malformed"
     )
     return ProblemError(400, detail, list(items.values()))
+
+
+def malformed_parameter(name: str, text: str) -> ProblemError:
+    """The 400 problem of the parameter `name`, which reads, but which the view finds malformed
+    once it knows more, such as a cursor from another list: `text` says what is wrong."""
+    return ProblemError(400, f"the parameter {name} is malformed", [_item(name, text)])
+
+
+def _item(name: str, text: str) -> ProblemItem:
+    return ProblemItem(detail=f"{name}: {text}", parameter=name)
 
 
 class TimeZoneParameters(Parameters):

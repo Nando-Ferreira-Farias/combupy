@@ -8,7 +8,8 @@ Each route is a thin view over combupy's public Python API, which holds every ru
 answers what Python wouldn't. The views and their response models are in a module per area:
 `catalog` (entity types, hierarchies, datasets), `entities`, `entity_facts` (an entity's claims
 and attribute versions), `hierarchies` (ancestors, descendants and trees), `aliases`,
-`relations` and, when the project's TIMESERIES setting is on, `values` (querying a ticker). With
+`relations` and, when the project's TIMESERIES setting is on, `tickers` (tickers and their
+series) and `values` (querying a ticker, and one series' points). With
 TIMESERIES off, the time-series routes aren't mounted, and the OpenAPI document leaves them out.
 
 To add a route: if the Python API lacks the read it needs, add the read there first, then write
@@ -30,6 +31,7 @@ from combupy.web.api import (
     entity_facts,
     hierarchies,
     relations,
+    tickers,
     values,
 )
 from combupy.web.routing import route
@@ -99,6 +101,18 @@ def api_routes() -> list[BaseRoute]:
     ]
     if current().settings.TIMESERIES:
         routes += [
+            route(
+                "/tickers",
+                tickers.list_tickers,
+                parameters=tickers.TickerListParameters,
+                response_model=tickers.Tickers,
+            ),
+            route(
+                "/tickers/{code}",
+                tickers.get_ticker,
+                parameters=tickers.TickerParameters,
+                response_model=tickers.Ticker,
+            ),
             route(
                 "/tickers/{code}/values",
                 values.query_values,

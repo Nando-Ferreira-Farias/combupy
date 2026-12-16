@@ -38,6 +38,7 @@ import csv
 import io
 import json
 from collections.abc import Callable, Iterator, Sequence
+from decimal import Context, Decimal
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
@@ -363,27 +364,23 @@ def _arrow_schema(result: BatchedResult) -> pa.Schema:
     metadata holds the `columns` map, as JSON."""
     import pyarrow as pa
 
-    names = result.names
-    # The columns of the dimensions come before `ref_ts` (and `issue_ts`), and the values' after.
-    first_value = 1 + max(names.index(name) for name in INSTANT_COLUMNS if name in names)
-    values: dict[str, pa.DataType] = {
+    value_type = {
         "float": pa.float64(),
         "int": pa.int64(),
+        "numeric": pa.decimal128(DECIMAL_DIGITS, DECIMAL_PLACES),
         "bool": pa.bool_(),
         "text": pa.string(),
-    }
-    instant = pa.timestamp("us", tz=result.time_zone)
-    fields = [
-        pa.field(
-            name,
-            instant
-            if name in INSTANT_COLUMNS
-            else values[result.value_type]
-            if position >= first_value
-            else pa.string(),
-        )
-        for position, name in enumerate(names)
-    ]
+    }[result.value_type]
+    names = result.names
+    # The dimensions' columns come before `ref_ts` (and `issue_ts`), and the values' after.
+    first_value = 1 + max(names.index(name) for name in INSTANT_COLUMNS if name in names)
+
+    def column_type(position: int, name: str) -> pa.DataType:
+        if name in INSTANT_COLUMNS:
+            return pa.timestamp("us", tz=result.time_zone)
+        return value_type if position >= first_value else pa.string()
+
+    fields = [pa.field(name, column_type(position, name)) for position, name in enumerate(names)]
     return pa.schema(fields, metadata={"columns": _columns(result)})
 
 
@@ -393,9 +390,35 @@ def _record_batch(schema: pa.Schema, records: Sequence[Sequence[object]]) -> pa.
 
     columns = list(zip(*records, strict=True)) if records else [() for _ in schema]
     arrays = [
-        pa.array(values, type=field.type) for values, field in zip(columns, schema, strict=True)
+        pa.array(
+            [_decimal(value) for value in values] if pa.types.is_decimal(field.type) else values,
+            type=field.type,
+        )
+        for values, field in zip(columns, schema, strict=True)
     ]
     return pa.record_batch(arrays, schema=schema)
+
+
+DECIMAL_DIGITS = 38
+DECIMAL_PLACES = 18
+"""A `numeric` value in Arrow and Parquet is a decimal of `DECIMAL_DIGITS` digits, `DECIMAL_PLACES`
+of them after the point: the widest decimal that most tools read."""
+
+_PLACES = Decimal(1).scaleb(-DECIMAL_PLACES)
+_ROUNDING = Context(prec=DECIMAL_DIGITS + 1)  # Room for a carry, as 9.99... rounds up to 10.
+
+
+def _decimal(value: object) -> Decimal | None:
+    """A `numeric` value as Arrow's decimal holds it: rounded to `DECIMAL_PLACES` places, or None
+    when the decimal can't hold it: NaN, an infinity, or a value of more than `DECIMAL_DIGITS -
+    DECIMAL_PLACES` digits before the point."""
+    if not isinstance(value, Decimal) or not value.is_finite():
+        return None
+    whole_digits = DECIMAL_DIGITS - DECIMAL_PLACES
+    if value.adjusted() >= whole_digits:
+        return None
+    rounded = value.quantize(_PLACES, context=_ROUNDING)
+    return rounded if rounded.adjusted() < whole_digits else None
 
 
 class _Sink(io.BytesIO):
@@ -436,8 +459,12 @@ ARROW = Format(
     description="The points as an Arrow IPC stream: a column for each of `names`, and a record"
     " batch for each batch of records read. A dimension's column holds text, `ref_ts` and"
     " `issue_ts` are timestamps in microseconds in the query's time zone, and the values' columns"
-    " have the type of `value_type`: `float64`, `int64`, `bool` or `string` for `text`. The"
-    " schema's metadata holds the `columns` map, as JSON, under `columns`.",
+    " have the type of `value_type`: `float64`, `int64`,"
+    f" `decimal128({DECIMAL_DIGITS}, {DECIMAL_PLACES})` for `numeric`, `bool` or `string` for"
+    f" `text`. A `numeric` value is rounded to {DECIMAL_PLACES} places, and one the decimal can't"
+    f" hold, NaN, an infinity, or one of more than {DECIMAL_DIGITS - DECIMAL_PLACES} digits"
+    " before the point, is null. The schema's metadata holds the `columns` map, as JSON, under"
+    " `columns`.",
 )
 PARQUET = Format(
     "parquet",

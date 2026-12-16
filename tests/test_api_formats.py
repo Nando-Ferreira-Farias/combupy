@@ -25,6 +25,7 @@ import pyarrow.parquet as pq
 import pytest
 from starlette.testclient import TestClient
 
+from combupy.timeseries import EntityDimension, Ticker, ValueType, create_ticker, write_points
 from combupy.web.api import values
 from combupy.web.api.values import BATCH_SIZE
 from tests.test_api_streaming import (
@@ -37,9 +38,14 @@ from tests.test_api_streaming import (
     one_connection,
 )
 from tests.test_api_values import SCENARIOS, api, generation, python
+from tests.test_points import at
+from tests.testproject.models import Site
 
 # The fixtures, imported for pytest to find here.
 __all__ = ["api", "generation", "hourly", "one_connection"]
+
+FORMATS = ["csv", "arrow", "parquet"]
+"""The formats of points other than JSON."""
 
 MEDIA_TYPES = {
     "csv": "text/csv; charset=utf-8",
@@ -50,17 +56,11 @@ MEDIA_TYPES = {
 
 
 def asked(
-    client: TestClient,
-    code: str,
-    body: dict[str, Any],
-    headers: dict[str, str] | None = None,
-    **parameters: str,
+    client: TestClient, code: str, body: dict[str, Any], **parameters: str
 ) -> httpx2.Response:
     """The successful answer of the values route to the query `body` of the ticker `code`, with
-    the query string `parameters` and the request's `headers`."""
-    response = client.post(
-        f"/api/tickers/{code}/values", params=parameters, json=body, headers=headers
-    )
+    the query string `parameters`."""
+    response = client.post(f"/api/tickers/{code}/values", params=parameters, json=body)
     assert response.status_code == 200, response.text
     return response
 
@@ -274,3 +274,165 @@ def test_an_answer_in_each_format_gives_its_connection_back_however_it_ends(
     after = client.post(FPOWERGEN, params=SIX_HOURS | asked, json=DIESEL_OF_SITE_S)
 
     assert [finished.status_code, refused.status_code, after.status_code] == [200, 413, 200]
+
+
+def of_type(value_type: ValueType) -> Ticker:
+    """A ticker of sites' values of `value_type`."""
+    return Ticker(
+        f"F{value_type.upper()}",
+        f"Sites' {value_type} values",
+        value_type=value_type,
+        time_axis_mode="single",
+        data_table=f"{value_type}_values",
+        dimensions=[EntityDimension("power_plant", Site)],
+    )
+
+
+VALUES: dict[ValueType, tuple[object, object, object]] = {
+    "float": (float("nan"), float("inf"), float("-inf")),
+    "int": (2**62, -1, None),
+    "numeric": (
+        Decimal("1.5"),
+        Decimal("-12345678901234567890.123456789012345678"),  # 20 digits, then 18.
+        None,
+    ),
+    "bool": (True, False, None),
+    "text": ('one, "two"\nthree', "Ñuble, Łódź", ""),
+}
+"""Values of each value type: site S's at 00:00 and 01:00 on January 1, and site T's at 00:00."""
+
+
+@pytest.fixture
+def typed(generation: None) -> None:
+    """A ticker of each value type, holding its `VALUES`."""
+    for value_type, (first, second, third) in VALUES.items():
+        create_ticker(of_type(value_type))
+        write_points(
+            of_type(value_type).code,
+            [
+                {"power_plant": "cl.site.s", "ref_ts": at(1, 0), "value": first},
+                {"power_plant": "cl.site.s", "ref_ts": at(1, 1), "value": second},
+                {"power_plant": "cl.site.t", "ref_ts": at(1, 0), "value": third},
+            ],
+        )
+
+
+SHAPES = {
+    "long": {"dimensions": {"power_plant": "keep"}},
+    "wide": {"dimensions": {"power_plant": "pivot"}},  # Site T has no point at 01:00.
+}
+
+
+@pytest.mark.usefixtures("typed")
+@pytest.mark.parametrize("format", FORMATS)
+@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("value_type", VALUES)
+def test_each_value_type_is_answered_in_each_format_as_in_json(
+    api: TestClient, value_type: ValueType, shape: str, format: str
+) -> None:
+    code = of_type(value_type).code
+    answer = asked(api, code, SHAPES[shape]).json()
+
+    response = asked(api, code, SHAPES[shape], format=format)
+
+    assert answer["value_type"] == value_type
+    assert decoded(response) == EXPECTED[format](answer)
+
+
+@pytest.mark.usefixtures("typed")
+@pytest.mark.parametrize("format", ["arrow", "parquet"])
+def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_can_t_hold_it(
+    api: TestClient, format: str
+) -> None:
+    written = [
+        Decimal("0.333333333333333333333333"),
+        Decimal("2.0000000000000000005"),  # Halfway: to the even digit.
+        Decimal("99999999999999999999.999999999999999999"),  # The largest it holds.
+        Decimal("99999999999999999999.9999999999999999999"),  # 100000000000000000000 rounded.
+        Decimal("100000000000000000000"),
+        Decimal("NaN"),
+        Decimal("Infinity"),
+    ]
+    write_points(
+        "FNUMERIC",
+        [
+            {"power_plant": "cl.site.t", "ref_ts": at(2, hour), "value": value}
+            for hour, value in enumerate(written)
+        ],
+    )
+    body = {"dimensions": {"power_plant": "cl.site.t"}}
+    january_2 = {"from": "2026-01-02"}
+
+    answer = asked(api, "FNUMERIC", body, format=format, **january_2)
+
+    assert [record[-1] for record in decoded(answer)["records"]] == [
+        Decimal("0.333333333333333333"),
+        Decimal("2"),
+        Decimal("99999999999999999999.999999999999999999"),
+        None,
+        None,
+        None,
+        None,
+    ]
+    in_json = asked(api, "FNUMERIC", body, **january_2).json()
+    assert [record[-1] for record in in_json["records"]] == [str(value) for value in written]
+
+
+@pytest.mark.usefixtures("typed")
+@pytest.mark.parametrize("format", ["arrow", "parquet"])
+@pytest.mark.parametrize(
+    ("value_type", "arrow_type"),
+    [
+        ("float", pa.float64()),
+        ("int", pa.int64()),
+        ("numeric", pa.decimal128(38, 18)),
+        ("bool", pa.bool_()),
+        ("text", pa.string()),
+    ],
+)
+def test_each_column_has_the_type_of_its_values_and_timestamps_the_query_s_time_zone(
+    api: TestClient, format: str, value_type: ValueType, arrow_type: pa.DataType
+) -> None:
+    code = of_type(value_type).code
+
+    long = asked(api, code, SHAPES["long"], format=format, tz="Asia/Tokyo")
+    wide = asked(api, code, SHAPES["wide"], format=format)
+
+    assert schema(long) == pa.schema(
+        [
+            pa.field("power_plant", pa.string()),
+            pa.field("ref_ts", pa.timestamp("us", tz="Asia/Tokyo")),
+            pa.field("value", arrow_type),
+        ]
+    )
+    assert schema(wide) == pa.schema(
+        [
+            pa.field("ref_ts", pa.timestamp("us", tz="America/Santiago")),
+            pa.field("cl.site.s", arrow_type),
+            pa.field("cl.site.t", arrow_type),
+        ]
+    )
+    assert decoded(long)["records"][0][1] == "2026-01-01T12:00:00+09:00"
+
+
+def schema(response: httpx2.Response) -> pa.Schema:
+    """The schema of an answer in Arrow or Parquet, without its metadata."""
+    if response.headers["content-type"] == MEDIA_TYPES["arrow"]:
+        found = pa.ipc.open_stream(response.content).schema
+    else:
+        found = parquet_file(response).schema_arrow
+    return found.remove_metadata()
+
+
+@pytest.mark.parametrize("format", FORMATS)
+@pytest.mark.parametrize("code", ["FPOWERGEN", "FSOLARFC"])
+def test_a_query_that_reads_no_points_answers_their_names_and_no_records_in_each_format(
+    api: TestClient, format: str, code: str
+) -> None:
+    body = SCENARIOS["pivot" if code == "FPOWERGEN" else "every issue"][1]
+    answer = asked(api, code, body, **{"from": "2027-01-01"}).json()
+
+    response = asked(api, code, body, format=format, **{"from": "2027-01-01"})
+
+    assert answer["records"] == []
+    assert decoded(response) == EXPECTED[format](answer)

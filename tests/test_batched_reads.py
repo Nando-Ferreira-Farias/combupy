@@ -197,6 +197,7 @@ def one_connection(plants: Registry, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("one_connection")
+@pytest.mark.filterwarnings("error")  # Such as psycopg's, for a cursor left to the collector.
 def test_a_batched_read_gives_its_connection_back_when_it_is_closed_or_fails() -> None:
     every_point = QUERIES["every point"]
 

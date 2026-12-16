@@ -111,9 +111,9 @@ def _operation(route: Route, references: References) -> dict[str, Any]:
         }
     if isinstance(route, ApiRoute) and route.formats:
         operation.setdefault("parameters", []).append(_format_parameter(route.formats))
+        described = ok.get("content", {})  # JSON's, by the response model.
         ok["content"] = {
-            format.media_type: ok.get("content", {}).get(format.media_type)
-            or {"schema": _format_schema(format)}
+            format.media_type: described.get(format.media_type, {"schema": _format_schema(format)})
             for format in route.formats
         }
         headers = {name: text for format in route.formats for name, text in format.headers.items()}

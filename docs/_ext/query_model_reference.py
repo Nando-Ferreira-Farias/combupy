@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import inspect
 import json
+from collections.abc import Callable
 from typing import Any
 
 from docutils import nodes
@@ -135,16 +136,14 @@ def field_doc(model: type[BaseModel], attribute: str, docs: dict[tuple[str, str]
     return ""
 
 
-def type_nodes(node: dict[str, Any]) -> list[nodes.Node]:
+def type_nodes(node: dict[str, Any], link: Callable[[str], str] = entry_id) -> list[nodes.Node]:
     """The JSON type that a node of the JSON Schema describes, in words, with a link to the entry
-    of each object or type it names."""
+    of each object or type it names, whose id `link` gives from its name."""
     if ref := node.get("$ref"):
         name = ref.rsplit("/", 1)[-1]
-        return [
-            nodes.reference("", "", nodes.literal(text=name), internal=True, refid=entry_id(name))
-        ]
+        return [nodes.reference("", "", nodes.literal(text=name), internal=True, refid=link(name))]
     if options := node.get("anyOf") or node.get("oneOf"):
-        return joined([type_nodes(option) for option in options])
+        return joined([type_nodes(option, link) for option in options])
     if "const" in node:
         return [nodes.literal(text=json.dumps(node["const"]))]
     if "enum" in node:
@@ -154,9 +153,9 @@ def type_nodes(node: dict[str, Any]) -> list[nodes.Node]:
         return [nodes.Text("one of "), *joined(literals)]
     match node.get("type"):
         case "array":
-            return [nodes.Text("array of "), *type_nodes(node["items"])]
+            return [nodes.Text("array of "), *type_nodes(node["items"], link)]
         case "object" if "additionalProperties" in node:
-            return [nodes.Text("object of "), *type_nodes(node["additionalProperties"])]
+            return [nodes.Text("object of "), *type_nodes(node["additionalProperties"], link)]
         case str(json_type):
             return [nodes.Text(json_type)]
     return [nodes.Text("any value")]

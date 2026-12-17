@@ -14,5 +14,6 @@ commands
 settings
 query-model
 ticker-files
+http
 api
 ```

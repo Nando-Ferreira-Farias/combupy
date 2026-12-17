@@ -44,7 +44,7 @@ def tutorial(postgres: str, tmp_path_factory: pytest.TempPathFactory) -> Iterato
         yield reader
 
 
-def test_the_tutorial_goes_from_a_new_project_to_querying_time_series_on_its_entities(
+def test_the_tutorial_goes_from_a_new_project_to_serving_its_registry_and_time_series(
     tutorial: Reader,
 ) -> None:
     steps = iter(tutorial.commands)
@@ -64,6 +64,9 @@ def test_the_tutorial_goes_from_a_new_project_to_querying_time_series_on_its_ent
         "combupy validate",
         "combupy apply --execute",
         "python",
+        # The HTTP API, serving the registry and the time series.
+        "combupy runserver",
+        "curl",
     ]:
         assert any(command.startswith(step) for command in steps), step
 

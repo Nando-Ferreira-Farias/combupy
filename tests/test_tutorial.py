@@ -79,13 +79,70 @@ HOW_TO_GUIDES = [
     "record-revisions",
     "add-a-dimension",
     "share-a-data-table",
+    "add-the-server-files",
 ]
+"""The how-to guides that run, in the order of the index."""
+
+GUIDES_THAT_DON_T_RUN = ["deploy"]
+"""The how-to guides that need what the tests lack: deploying needs servers, a reverse proxy and a
+machine of the reader's own."""
 
 
-def test_the_how_to_guides_index_lists_the_guides_that_run() -> None:
+def test_the_how_to_guides_index_lists_the_guides_that_run_then_the_others() -> None:
     assert toctree(DOCS / "howto" / "index.md") == [
-        DOCS / "howto" / f"{guide}.md" for guide in HOW_TO_GUIDES
+        DOCS / "howto" / f"{guide}.md" for guide in [*HOW_TO_GUIDES, *GUIDES_THAT_DON_T_RUN]
     ]
+
+
+SETTINGS_ADDED_IN_0_3 = [
+    "DATABASE_POOL_SIZE",
+    "DATABASE_POOL_MAX_OVERFLOW",
+    "DATABASE_POOL_TIMEOUT",
+    "ROOT_URLCONF",
+    "DEBUG",
+    "CORS_ALLOWED_ORIGINS",
+    "API_PAGE_LIMIT",
+    "API_MAX_PAGE_LIMIT",
+    "API_MAX_POINTS",
+]
+"""The settings that `startproject` writes since combupy 0.3, for the HTTP API."""
+
+SERVER_FILES = ["urls.py", "asgi.py", "wsgi.py"]
+"""The files of a project's package that serve it over HTTP, which `startproject` writes since
+combupy 0.3."""
+
+
+def made_by_combupy_0_2(reader: Reader) -> None:
+    """Make the reader's project, the tutorial's, as combupy 0.2's `startproject` made it: without
+    the server files, and without the settings that 0.3 adds."""
+    package = reader.cwd / "grid"
+    for name in SERVER_FILES:
+        (package / name).unlink()
+    settings = package / "settings.py"
+    paragraphs = settings.read_text().rstrip("\n").split("\n\n")
+    kept = [
+        paragraph
+        for paragraph in paragraphs
+        if not any(name in paragraph for name in SETTINGS_ADDED_IN_0_3)
+    ]
+    settings.write_text("\n\n".join(kept) + "\n")
+
+
+def has_the_server_files_startproject_writes(reader: Reader, tmp_path: Path) -> None:
+    """Check that the reader's project has the server files of a project that `startproject`
+    makes now."""
+    result = reader.process(["combupy", "startproject", "grid", str(tmp_path / "new")])
+    assert result.returncode == 0, result.stdout
+    for name in SERVER_FILES:
+        written = (reader.cwd / "grid" / name).read_text()
+        assert written == (tmp_path / "new" / "grid" / name).read_text(), name
+
+
+BEFORE_A_GUIDE = {"add-the-server-files": made_by_combupy_0_2}
+"""What a guide's project is before the guide, when it isn't the tutorial's."""
+
+AFTER_A_GUIDE = {"add-the-server-files": has_the_server_files_startproject_writes}
+"""What a guide's project must be after the guide."""
 
 
 @pytest.mark.parametrize("guide", HOW_TO_GUIDES)
@@ -96,8 +153,13 @@ def test_a_how_to_guide_runs_on_the_project_the_tutorial_builds(
     template = sa.make_url(tutorial.database_url).database
     with new_database(postgres, template=template) as url:
         reader = tutorial.copy(tmp_path / "work", database_url=url)
+        if before := BEFORE_A_GUIDE.get(guide):
+            before(reader)
 
         reader.follow(DOCS / "howto" / f"{guide}.md")
+
+        if after := AFTER_A_GUIDE.get(guide):
+            after(reader, tmp_path)
 
 
 def quick_start(tmp_path: Path) -> list[Block]:

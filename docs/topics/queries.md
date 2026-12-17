@@ -393,6 +393,29 @@ Missing values are NaN, NA or NaT in pandas, and null in polars. A column with n
 read or only NULLs, is typed as `value_type`, or as text for a dimension: a count is an integer
 column even when no point was counted.
 
+### Reading in batches
+
+`read_points` holds every row of its result in memory. `read_batches(query, size=10_000)` reads the
+same rows, in the same order, a batch of at most `size` records at a time, so that a large result
+never sits whole in memory, as the HTTP API streams points. It counts the rows first, in one
+statement, so that its `ticker`, `time_zone`, `value_type`, `names`, `columns` and `rows`, their
+number, are known before the first batch, and it raises the errors of `read_points` before it
+returns. Its batches read the database as it was then, in one snapshot. It holds a connection
+until it is closed, so read it in a `with` statement:
+
+```python
+from combupy.timeseries import read_batches
+
+with read_batches(query("POWERGEN").range("2026-01-01", "2027-01-01").keep("power_plant")) as result:
+    print(result.rows, "rows of", result.names)
+    for batch in result:
+        for record in batch:
+            ...
+```
+
+`count_points(query)` gives only the count: the number of rows that `read_points` reads, and in
+the wide format its pivoted `columns`, from a statement that reads no point.
+
 ## Errors
 
 - `pydantic.ValidationError`: the query is malformed, whether read from JSON or built in Python,

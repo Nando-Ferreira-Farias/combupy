@@ -47,6 +47,14 @@ Decimal('9')
 An attribute with no version in force is `None`. A `Code` attribute reads as its code, and a
 `Reference` attribute as the key of the entity it names.
 
+Where only an entity type's code is at hand, as in a route of the HTTP API,
+`combupy.query.entities(code)` gives the same reads as its class's `objects`, such as
+`entities("power_plant").as_of("2022-01-01")`, and raises `LookupError` for a code the catalog
+doesn't have. `combupy.query.entity(id, instant)` reads one entity by its numeric id, whatever its
+type, and raises `DoesNotExist` for an id that names no entity, or one that doesn't exist at the
+instant. A queryset sliced, such as `PowerPlant.objects.order_by("id")[:100]`, reads only those
+entities.
+
 ### Filtering and ordering
 
 Querysets filter, order and fetch as Django's do, lazily: nothing is read until a queryset is
@@ -136,7 +144,9 @@ Commune.objects.as_of("2017-01-01").by_alias("cl.cut", "08401")  # Chillán
 Commune.objects.by_alias("cl.cut", "16101")  # Chillán too, now
 ```
 
-A code means one entity at a time, across all datasets, so there is no priority to resolve.
+A code means one entity at a time, across all datasets, so there is no priority to resolve. A
+code may pass from one entity to another over time, even to an entity of another type:
+`combupy.query.by_alias(scheme, code, instant)` finds the entity whatever its type.
 
 ## Relations
 
@@ -150,3 +160,7 @@ datasets win, and you choose between them.
 for ownership in Ownership.objects.as_of("2022-01-01"):
     print(ownership.owner, ownership.plant, ownership.share, ownership.dataset.key)
 ```
+
+`combupy.relations.relation(code)` gives the same reads from the relation's code, and a read's
+`naming(id)` keeps the versions that name an entity, by its numeric id, in any of their entity
+columns.

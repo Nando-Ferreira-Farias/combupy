@@ -202,7 +202,8 @@ The HTTP API needs `combupy[api]`.
 ```{eval-rst}
 .. automodule:: combupy.web.parameters
    :members: Parameters, TimeZoneParameters, AsOfParameters, RangeParameters, IssueParameters,
-      ISSUE_PARAMETERS, read_with, problem, malformed, malformed_parameter, malformed_parameters
+      ISSUE_PARAMETERS, read_with, NumericId, Undeclared, FORMAT_PARAMETER, parameter_error,
+      malformed, malformed_parameter, malformed_parameters
 
 .. automodule:: combupy.web.paging
    :members: PageParameters, KeysetPageParameters, cursor, read_cursor, read_key_cursor,
@@ -213,10 +214,10 @@ The HTTP API needs `combupy[api]`.
 
 ```{eval-rst}
 .. automodule:: combupy.web.responses
-   :members: ResponseModel, Page, json_response, json_body
+   :members: ResponseModel, Page, JsonValue, Described, json_response, json_body
 
 .. automodule:: combupy.web.problems
-   :members: Problem, ProblemItem, ProblemError
+   :members: Problem, ProblemItem, ProblemError, not_found_if_missing
 ```
 
 ### Formats: `combupy.web.formats`
@@ -225,7 +226,7 @@ Arrow and Parquet need `combupy[arrow]`.
 
 ```{eval-rst}
 .. automodule:: combupy.web.formats
-   :members: Format, chosen_format, FORMAT_PARAMETER
+   :members: Format, chosen_format, JSON_ONLY
 ```
 
 ### The OpenAPI document: `combupy.web.openapi`

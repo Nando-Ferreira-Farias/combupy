@@ -1,0 +1,9 @@
+"""The ASGI application of the {{ project_name }} combupy project, for uvicorn or any ASGI server.
+It needs combupy[api]. Run the server from the project's root, where combupy finds its settings::
+
+    uvicorn {{ project_name }}.asgi:application
+"""
+
+from combupy.web import get_asgi_application
+
+application = get_asgi_application()

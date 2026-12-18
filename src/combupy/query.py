@@ -9,7 +9,13 @@
 
 A read looks at one as-of instant: the one it was given, else the innermost `combupy.as_of`'s,
 else now. An entity type reads its own entities and those of its subtypes, each as an instance of
-its own type's class, ordered by key.
+its own type's class, ordered by key. A slice of a read, such as `[:100]`, reads only those
+entities. `entities` starts a read from an entity type's code, `entity` reads one entity by
+its id, whatever its type, and `by_alias` the entity an alias meant, whatever its type::
+
+    entities("site").as_of("2019-01-01")    # as Site.objects.as_of("2019-01-01")
+    entity(7, "2019-01-01")                 # the entity 7, as an instance of its own type
+    by_alias("cl.cut", "16101", "2019-01-01")   # the entity coded so then, or None
 
 Each entity comes with the attributes of its type and of the types above it, as they stand at the
 instant. For each of those types, a reader sees the whole version of the dataset with the lowest
@@ -41,9 +47,10 @@ import sqlalchemy as sa
 from sqlalchemy.sql.selectable import LateralFromClause
 
 from combupy.facts import AttributeVersion, Claim, Dataset
-from combupy.models import Attribute
+from combupy.models import Attribute, DoesNotExist
 from combupy.periods import InstantLike, Period
 from combupy.registry import Registry, current
+from combupy.schema.tables import is_id
 
 if TYPE_CHECKING:
     from combupy.models import EntityType
@@ -79,6 +86,14 @@ def as_of(instant: InstantLike) -> Iterator[None]:
         yield
     finally:
         _as_of.reset(token)
+
+
+def _written(at: datetime, given: InstantLike | None) -> str:
+    """The instant `at`, which a read was `given`, as a message writes it: in the time zone of
+    an instant given with one, such as a request's, else in UTC."""
+    if isinstance(given, datetime) and given.tzinfo is not None:
+        at = at.astimezone(given.tzinfo)
+    return at.isoformat()
 
 
 def current_instant(instant: InstantLike | None = None) -> InstantLike | None:
@@ -132,7 +147,7 @@ class QuerySet[E: EntityType]:
         if len(found) == 1:
             return found[0]
         matching = ", ".join(f"{lookup}={value!r}" for lookup, value in lookups.items())
-        at = registry.instant(self.instant).isoformat()
+        at = _written(registry.instant(self.instant), self.instant)
         if not found:
             raise self.entity_type.DoesNotExist(
                 f"no {self._code()} entity matches {matching} as of {at}"
@@ -144,22 +159,27 @@ class QuerySet[E: EntityType]:
     def __iter__(self) -> Iterator[E]:
         return iter(self._fetch(current()))
 
+    def __getitem__(self, index: slice) -> list[E]:
+        """The entities of the slice `index` of these, such as `[:100]` for the first 100, read
+        without the rest. Its bounds can't be negative, and it takes no step."""
+        return self._fetch(current(), *slice_bounds(index))
+
     def _code(self) -> str:
         code = self.entity_type._meta.code
         assert code is not None, "EntityType itself has no entities to read"
         return code
 
-    def _fetch(self, registry: Registry) -> list[E]:
+    def _fetch(self, registry: Registry, offset: int = 0, limit: int | None = None) -> list[E]:
         catalog = registry.catalog
         query, attributes = self._query(registry)
         with registry.engine.connect() as connection:
-            rows = connection.execute(query).all()
+            rows = connection.execute(query.offset(offset or None).limit(limit)).all()
         entities = []
         for row in rows:
             lineage = catalog.lineage(row.code)
             values: tuple[object, ...] = tuple(row)[5:]
             entities.append(
-                cast(type[E], catalog.entity_types[row.code].declaration)(
+                cast(type[E], catalog.entity_type_class(row.code))(
                     id=row.id,
                     key=row.key,
                     name=row.name,
@@ -211,6 +231,17 @@ class QuerySet[E: EntityType]:
             *[where.order(name) for name in self.ordering], t.entity.c.key.collate("C")
         )
         return query, attributes
+
+
+def slice_bounds(index: slice) -> tuple[int, int | None]:
+    """The offset and the limit (None: no limit) of a read's slice `index`, such as `[:100]`.
+
+    Raises TypeError for a slice with a negative bound or a step, which a read doesn't take.
+    """
+    start, stop = index.start or 0, index.stop
+    if index.step is not None or start < 0 or (stop is not None and stop < 0):
+        raise TypeError(f"a queryset takes a slice such as [:100], not {index}")
+    return start, None if stop is None else max(stop - start, 0)
 
 
 def _version_in_force(registry: Registry, code: str, at: datetime) -> LateralFromClause:
@@ -319,6 +350,64 @@ def attribute_versions_of(entity: EntityType) -> list[tuple[Dataset, AttributeVe
                 version = AttributeVersion(entity.key, table_code, values, period.start, period.end)
                 versions.append((dataset, version))
     return versions
+
+
+def entities(code: str) -> Manager[EntityType]:
+    """The manager of the entity type `code`, as `<EntityType>.objects` is its class's: where reads
+    of the type start when only its code is at hand, such as `entities("site").as_of(...)`.
+
+    Raises `LookupError` for a code the catalog doesn't have.
+    """
+    return Manager(current().catalog.entity_type_class(code))
+
+
+def entity(id: int, instant: InstantLike | None = None) -> EntityType:
+    """The entity `id`, whatever its type, as it stands at `instant` (default: the innermost
+    `combupy.as_of`'s instant, or now): an instance of its own type's class, as a read of its type
+    gives it.
+
+    Raises `DoesNotExist` for an id that names no entity, and for an entity that doesn't exist at
+    the instant.
+    """
+    registry = current()
+    t = registry.tables
+    query = sa.select(t.entity_type.c.code).join_from(t.entity, t.entity_type)
+    with registry.engine.connect() as connection:
+        code = connection.execute(query.where(is_id(t.entity.c.id, id))).scalar_one_or_none()
+    if code is None:
+        raise DoesNotExist(f"there is no entity {id}")
+    declaration = registry.catalog.entity_type_class(code)
+    return QuerySet(declaration, current_instant(instant)).get(id=id)
+
+
+def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> EntityType | None:
+    """The entity that `code`, in another system's alias `scheme`, meant at `instant` (default:
+    the innermost `combupy.as_of`'s instant, or now), whatever its type: an instance of its own
+    type's class, as a read of its type gives it. None if the code meant no entity then.
+
+    A code means one entity at a time, across all datasets, and may pass from one entity to
+    another over time, even to an entity of another type. Raises `LookupError` for a scheme that
+    no alias has, at any time.
+    """
+    registry = current()
+    t = registry.tables
+    alias = t.entity_alias
+    at = registry.instant(current_instant(instant))
+    query = (
+        sa.select(t.entity_type.c.code)
+        .join_from(alias, t.entity, alias.c.entity_id == t.entity.c.id)
+        .join(t.entity_type)
+        .where(alias.c.scheme == scheme, alias.c.code == code, alias.c.valid.contains(at))
+    )
+    with registry.engine.connect() as connection:
+        type_code = connection.execute(query).scalar_one_or_none()
+        if type_code is None:
+            used = sa.exists().where(alias.c.scheme == scheme)
+            if not connection.execute(sa.select(used)).scalar():
+                raise LookupError(f"there is no alias scheme {scheme}")
+            return None
+    declaration = registry.catalog.entity_type_class(type_code)
+    return QuerySet(declaration, at).by_alias(scheme, code)
 
 
 class Manager[E: EntityType]:

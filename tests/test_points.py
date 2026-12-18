@@ -35,10 +35,12 @@ from combupy.timeseries import (
     get_ticker,
     query,
     read_points,
+    series_of,
     update_ticker,
     write_points,
 )
 from combupy.timeseries.points import PointWriter
+from combupy.timeseries.query_model import dimension_problems
 from combupy.timeseries.store import TickerStore
 from tests.test_tickers import in_another_session
 from tests.testproject.models import Machine, Site, SolarPark
@@ -124,24 +126,6 @@ def test_points_written_from_rows_read_back_through_a_filter_query() -> None:
     ]
 
 
-def series_of(registry: Registry, code: str) -> list[list[str]]:
-    """The dimension values of the ticker `code`'s series, as the series table holds them.
-
-    No public read lists series yet, so this reads the series table."""
-    tables = registry.timeseries_tables
-    series, ticker = tables.series, tables.ticker
-    with registry.engine.connect() as connection:
-        return [
-            list(values)
-            for values in connection.execute(
-                sa.select(series.c.dimension_values)
-                .join(ticker)
-                .where(ticker.c.code == code)
-                .order_by(series.c.id)
-            ).scalars()
-        ]
-
-
 def test_an_entity_given_as_an_entity_an_id_or_a_key_names_one_series(
     plants: Registry,
 ) -> None:
@@ -164,7 +148,9 @@ def test_an_entity_given_as_an_entity_an_id_or_a_key_names_one_series(
             point("cl.site.s", "diesel", at(1, 1), 4.0),
             point("cl.site.s", "diesel", at(1, 2), 3.0),
         ]
-    assert series_of(plants, "FPOWERGEN") == [[str(site_s.id), "diesel", "avg"]]
+    assert [series.dimensions for series in series_of("FPOWERGEN")] == [
+        {"power_plant": site_s.id, "fuel": "diesel", "scenario": "avg"}
+    ]
 
 
 def test_points_are_written_whatever_the_lifetime_of_their_entities() -> None:
@@ -204,7 +190,7 @@ def test_a_plant_that_is_no_site_refuses_the_whole_write(
 
     assert refused.value.problems == [problem]
     assert str(refused.value) == f"the points of FPOWERGEN are refused:\n  {problem}"
-    assert series_of(plants, "FPOWERGEN") == []
+    assert series_of("FPOWERGEN") == []
 
 
 def test_every_plant_that_is_no_site_is_listed() -> None:
@@ -382,7 +368,7 @@ def test_a_wrong_row_refuses_the_whole_write(
     plants: Registry, wrong: object, problems: list[str]
 ) -> None:
     write_points("FPOWERGEN", [point("cl.site.s", "diesel", at(1, 0), 10.0)])
-    series = series_of(plants, "FPOWERGEN")
+    series = series_of("FPOWERGEN")
 
     with pytest.raises(PointError) as refused:
         write_points(
@@ -397,7 +383,7 @@ def test_a_wrong_row_refuses_the_whole_write(
 
     assert refused.value.problems == problems
     assert diesel_of_site_s() == [point("cl.site.s", "diesel", at(1, 0), 10.0)]
-    assert series_of(plants, "FPOWERGEN") == series
+    assert series_of("FPOWERGEN") == series
 
 
 @pytest.mark.parametrize(
@@ -573,6 +559,18 @@ def test_a_query_that_leaves_dimensions_out_or_names_unknown_ones_is_refused_lis
         "  every dimension needs an operation, and the dimensions fuel and scenario have none\n"
         "  FPOWERGEN has no dimensions plant and source"
     )
+
+
+def test_the_dimensions_a_query_leaves_out_or_names_unknown_are_found_from_their_names() -> None:
+    """Without reading the operations: a query's dimensions can be checked even where the query
+    model can't read it, as the HTTP API's values route does."""
+    ticker = get_ticker("FPOWERGEN")
+
+    assert dimension_problems(ticker, ["power_plant", "plant", "source"]) == [
+        "every dimension needs an operation, and the dimensions fuel and scenario have none",
+        "FPOWERGEN has no dimensions plant and source",
+    ]
+    assert dimension_problems(ticker, ["power_plant", "fuel", "scenario"]) == []
 
 
 def test_a_query_that_leaves_one_dimension_out_or_names_one_unknown_is_refused() -> None:

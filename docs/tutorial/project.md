@@ -20,7 +20,8 @@ $ cd grid
   `grid.settings`, and marks the folder as the project's root: combupy finds the project from the
   folder you run it in, or from any folder under it.
 - `grid/` is the project's Python package. `grid/settings.py` holds its settings, and the package
-  `grid/models/` its catalog.
+  `grid/models/` its catalog. Its server files, `grid/urls.py`, `grid/asgi.py` and `grid/wsgi.py`,
+  serve the project over HTTP, as {doc}`the last part <api>` does.
 - `migrations/` holds the migrations that turn the catalog into tables.
 - `data/` holds the datasets, a folder each.
 - `.claude/skills/` holds combupy's agent skills, which teach a coding agent, such as Claude Code,
@@ -59,6 +60,12 @@ MIGRATIONS_DIR = "migrations"
 # The PostgreSQL schema that holds the registry.
 REGISTRY_SCHEMA = "registry"
 
+# The pool of connections to the database: how many stay open, how many more may open while they
+# are all in use, and how many seconds a read waits for one when every connection is in use.
+DATABASE_POOL_SIZE = 5
+DATABASE_POOL_MAX_OVERFLOW = 10
+DATABASE_POOL_TIMEOUT = 30
+
 # The modules of the project's own combupy commands.
 COMMANDS: list[str] = []
 
@@ -67,6 +74,25 @@ COMMANDS: list[str] = []
 TIMESERIES = False
 TIMESERIES_SCHEMA = "timeseries"
 TIMESERIES_CHUNK_INTERVAL = "7 days"
+
+# The module of the project's routes, which its web application serves (combupy[api]).
+ROOT_URLCONF = "grid.urls"
+
+# Whether the web application's answer to an unexpected error shows the exception and its
+# traceback. Turn it on only to develop.
+DEBUG = False
+
+# The origins whose web pages may call the web application from a browser, such as
+# "https://dashboard.example.com".
+CORS_ALLOWED_ORIGINS: list[str] = []
+
+# The lists of the HTTP API come in pages: the number of results a page holds when a request
+# gives no limit, and the most a request may ask for.
+API_PAGE_LIMIT = 100
+API_MAX_PAGE_LIMIT = 1000
+
+# The most rows a response of points of the HTTP API holds: a query that reads more is refused.
+API_MAX_POINTS = 1_000_000
 ```
 
 combupy also prints instants in this time zone, and an instant at the start of a day as a plain

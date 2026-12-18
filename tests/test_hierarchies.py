@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 import pytest
 
 import combupy
-from combupy.hierarchies import Ancestor, TreeNode
+from combupy.hierarchies import Ancestor, TreeNode, hierarchy
 from combupy.models import EntityType, Hierarchy
 from combupy.sync import (
     Claim,
@@ -570,6 +570,23 @@ def test_an_entitys_nearest_ancestor_of_a_type_or_a_subtype_of_it_at_any_depth()
     assert (key(country), key(no_site)) == ("cl", None)
 
 
+def test_the_nearest_ancestor_of_a_type_comes_with_its_depth() -> None:
+    sync(chile())
+    sync(the_split())
+
+    with combupy.as_of("2019-01-01"):
+        region = GeoAdmin.objects.nearest_ancestor("cl.site.s", Region)
+        commune = GeoAdmin.objects.nearest_ancestor("cl.site.s", "admin_area")
+        no_site = GeoAdmin.objects.nearest_ancestor("cl.site.s", Site)
+        with pytest.raises(LookupError, match=r"^there is no entity type planet$"):
+            GeoAdmin.objects.nearest_ancestor("cl.site.s", "planet")
+
+    assert region is not None
+    assert commune is not None
+    assert keys_and_depths([region, commune]) == [("cl.region.nuble", 3), ("cl.commune.chillan", 1)]
+    assert no_site is None
+
+
 def test_inserting_a_level_changes_ancestors_depths_but_not_the_nearest_of_a_type() -> None:
     site_s = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
     m1 = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")
@@ -657,3 +674,60 @@ def test_ancestors_and_descendants_of_a_key_or_a_type_that_names_nothing_are_err
         GeoAdmin.objects.descendants("cl.nowhere")
     with pytest.raises(LookupError, match=r"there is no entity type planet"):
         GeoAdmin.objects.ancestor("cl", "planet")
+
+
+def test_a_hierarchy_code_reads_the_same_hierarchy_as_its_class() -> None:
+    sync(chile())
+    sync(the_split())
+
+    by_code = hierarchy("geo_admin").as_of("2019-01-01")
+    by_class = GeoAdmin.objects.as_of("2019-01-01")
+
+    assert keys_and_depths(by_code.tree()) == [
+        ("cl", 0),
+        ("cl.region.biobio", 1),
+        ("cl.region.nuble", 1),
+        ("cl.province.diguillin", 2),
+        ("cl.commune.chillan", 3),
+        ("cl.site.s", 4),
+        ("cl.site.t", 4),
+    ]
+    assert by_code.tree() == by_class.tree()
+    assert by_code.edges() == by_class.edges()
+    assert by_code.ancestors("cl.site.s") == by_class.ancestors("cl.site.s")
+    assert by_code.descendants("cl.region.nuble") == by_class.descendants("cl.region.nuble")
+    assert key(by_code.ancestor("cl.site.s", "region")) == "cl.region.nuble"
+
+
+def test_an_unknown_hierarchy_code_reads_nothing_and_says_so() -> None:
+    with pytest.raises(LookupError, match=r"^there is no hierarchy planets$"):
+        hierarchy("planets")
+
+
+def test_the_reads_take_an_entity_by_its_numeric_id_too() -> None:
+    sync(chile())
+    sync(the_split())
+    objects = hierarchy("geo_admin").as_of("2019-01-01")
+    site_s = Site.objects.get(key="cl.site.s")
+    nuble = Region.objects.as_of("2019-01-01").get(key="cl.region.nuble")
+
+    assert keys_and_depths(objects.ancestors(site_s.id)) == [
+        ("cl.commune.chillan", 1),
+        ("cl.province.diguillin", 2),
+        ("cl.region.nuble", 3),
+        ("cl", 4),
+    ]
+    assert objects.ancestor(site_s.id, "region") == nuble
+    assert objects.tree(nuble.id) == objects.tree("cl.region.nuble")
+    assert objects.descendants(nuble.id) == objects.descendants("cl.region.nuble")
+
+
+def test_an_id_that_names_no_entity_is_an_error() -> None:
+    objects = hierarchy("geo_admin")
+
+    with pytest.raises(LookupError, match=r"^there is no entity 0$"):
+        objects.tree(0)
+    with pytest.raises(LookupError, match=r"^there is no entity 0$"):
+        objects.ancestors(0)
+    with pytest.raises(LookupError, match=r"^there is no entity 0$"):
+        objects.ancestor(0, "region")

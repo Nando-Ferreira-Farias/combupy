@@ -47,6 +47,14 @@ Decimal('9')
 An attribute with no version in force is `None`. A `Code` attribute reads as its code, and a
 `Reference` attribute as the key of the entity it names.
 
+Where only an entity type's code is at hand, as in a route of the HTTP API,
+`combupy.query.entities(code)` gives the same reads as its class's `objects`, such as
+`entities("power_plant").as_of("2022-01-01")`, and raises `LookupError` for a code the catalog
+doesn't have. `combupy.query.entity(id, instant)` reads one entity by its numeric id, whatever its
+type, and raises `DoesNotExist` for an id that names no entity, or one that doesn't exist at the
+instant. A queryset sliced, such as `PowerPlant.objects.order_by("id")[:100]`, reads only those
+entities.
+
 ### Filtering and ordering
 
 Querysets filter, order and fetch as Django's do, lazily: nothing is read until a queryset is
@@ -90,15 +98,17 @@ it or not, so that disagreements between datasets stay visible:
   datasets: entity type by entity type, the root type first, then by start, then in the order
   datasets win.
 
-`combupy.entity_facts.entity_facts(key, instant)` gives an entity's claims and every dataset's
-attribute versions, edges and aliases, each marked with whether readers see it at the instant. It
-is what `combupy show` prints.
+`combupy.entity_facts.entity_facts(entity, instant)` gives an entity, by its key or its numeric
+id, with its claims and every dataset's attribute versions, edges and aliases, each marked with
+whether readers see it at the instant. It is what `combupy show` prints.
 
 ## Hierarchies
 
 `<Hierarchy>.objects` reads a hierarchy, as of the instant its `as_of` gives, or that of
-`combupy.as_of`, or now. Its reads take an entity or a key, and raise `LookupError` for a key that
-names no entity:
+`combupy.as_of`, or now. `combupy.hierarchies.hierarchy(code)` gives the same reads from the
+hierarchy's code, such as `hierarchy("geo_admin")`, and raises `LookupError` for a code the catalog
+doesn't have. The reads take an entity, its key or its numeric id, and raise `LookupError` for a
+key or an id that names no entity:
 
 - `edges()` gives each child's edge in force, as `ResolvedEdge(child, parent, dataset)`, with
   `parent` None for a root;
@@ -108,8 +118,9 @@ names no entity:
 - `descendants(entity)` gives the nodes under the entity, each with its depth below it;
 - `ancestors(entity)` gives the entities above it, nearest first, as `Ancestor(entity, depth)`:
   the parent at depth 1, the grandparent at depth 2, and so on, up to depth 100;
-- `ancestor(entity, entity_type)` gives the nearest ancestor of that type or a subtype of it,
-  whatever its depth, or None.
+- `ancestor(entity, entity_type)` gives the nearest ancestor of that type (a class or a code) or
+  a subtype of it, whatever its depth, or None; `nearest_ancestor(entity, entity_type)` gives the
+  same as an `Ancestor`, with its depth.
 
 ```python
 with combupy.as_of("2019-01-01"):
@@ -134,7 +145,10 @@ Commune.objects.as_of("2017-01-01").by_alias("cl.cut", "08401")  # Chillán
 Commune.objects.by_alias("cl.cut", "16101")  # Chillán too, now
 ```
 
-A code means one entity at a time, across all datasets, so there is no priority to resolve.
+A code means one entity at a time, across all datasets, so there is no priority to resolve. A
+code may pass from one entity to another over time, even to an entity of another type:
+`combupy.query.by_alias(scheme, code, instant)` finds the entity whatever its type, and raises
+`LookupError` for a scheme that no alias has, at any time.
 
 ## Relations
 
@@ -148,3 +162,7 @@ datasets win, and you choose between them.
 for ownership in Ownership.objects.as_of("2022-01-01"):
     print(ownership.owner, ownership.plant, ownership.share, ownership.dataset.key)
 ```
+
+`combupy.relations.relation(code)` gives the same reads from the relation's code, and a read's
+`naming(id)` keeps the versions that name an entity, by its numeric id, in any of their entity
+columns.

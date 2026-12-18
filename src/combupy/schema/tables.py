@@ -14,6 +14,8 @@ Each code table gets a table named after its code: an id, a unique code and a na
 attribute's column holds the id of its code's row, and a `Reference` attribute's the id of its
 entity. `RegistryTables.attribute_value` reads the code or the entity's key back.
 
+An id is a bigint: `is_id` compares a column with an id that a caller gives, any Python int.
+
 Each relation gets a table named after its code: a column per entity column (`<name>_id`, the
 entity's id), the dataset, the validity period, and a column per other column. Its exclusion
 constraint keeps one dataset's versions of a relation between the same entities from overlapping.
@@ -56,6 +58,18 @@ COLUMN_TYPES: dict[str, Callable[[], sa.types.TypeEngine[Any]]] = {
     "reference": sa.BigInteger,
 }
 """The column type of each kind of attribute (`Attribute.kind`)."""
+
+BIGINT = range(-(2**63), 2**63)
+"""The values a bigint column holds, such as an entity's or a series' id. PostgreSQL refuses a
+value beyond them, where a Python int has no bound."""
+SMALLINT = range(-(2**15), 2**15)
+"""The values a smallint column holds, such as a dataset's priority."""
+
+
+def is_id(column: sa.ColumnElement[int], id: int) -> sa.ColumnElement[bool]:
+    """Whether a row's `column`, a bigint id such as an entity's, is `id`. An id beyond `BIGINT`
+    names no row, so the comparison is false, rather than a value that PostgreSQL refuses."""
+    return column == id if id in BIGINT else sa.false()
 
 
 def no_overlap(table: str, *keys: str, period: str = "valid") -> ExcludeConstraint:

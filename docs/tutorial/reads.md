@@ -99,4 +99,4 @@ cl.curated {'capacity_mw': Decimal('9'), 'technology': 'solar'} [2021-01-01T03:0
 
 Instants are kept in UTC: the start of 1 April 2016 in Santiago is 03:00 UTC.
 
-In {doc}`the last part <timeseries>`, you add time series to the registry's power plants.
+In {doc}`the next part <timeseries>`, you add time series to the registry's power plants.

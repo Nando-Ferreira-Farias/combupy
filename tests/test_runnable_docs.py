@@ -6,6 +6,7 @@ from __future__ import annotations
 import textwrap
 from pathlib import Path
 
+import httpx2
 import pytest
 
 from tests.runnable_docs import Reader, StepFailed
@@ -342,3 +343,153 @@ def test_a_file_written_again_must_not_change_lines_it_doesn_t_emphasize(
 
     with pytest.raises(StepFailed, match=f"settings.py {problem}"):
         reader.follow(page(tmp_path, text))
+
+
+def test_what_a_command_prints_may_end_without_a_newline(tmp_path: Path, reader: Reader) -> None:
+    """As curl prints a JSON answer."""
+    reader.follow(
+        page(
+            tmp_path,
+            """
+            ```console
+            $ python -c "print('Hola', end='')"
+            Hola
+            ```
+            """,
+        )
+    )
+
+
+JSON_COMMAND = (
+    """$ python -c 'import json; print(json.dumps({"results": [{"id": 1}], "next": None},"""
+    """ separators=(",", ":")))'"""
+)
+"""A command that prints JSON on one line, as the HTTP API answers it."""
+
+
+def test_a_command_that_prints_json_may_be_shown_indented(tmp_path: Path, reader: Reader) -> None:
+    reader.follow(
+        page(
+            tmp_path,
+            f"""
+            ```console
+            {JSON_COMMAND}
+            {{
+              "results": [
+                {{"id": 1}}
+              ],
+              "next": null
+            }}
+            ```
+            """,
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "shown",
+    [
+        '{"results": [{"id": 2}], "next": null}',
+        '{"next": null, "results": [{"id": 1}]}',  # In another order.
+    ],
+)
+def test_json_shown_indented_must_be_the_json_printed_in_its_order(
+    tmp_path: Path, reader: Reader, shown: str
+) -> None:
+    text = f"```console\n{JSON_COMMAND}\n{shown}\n```\n"
+
+    with pytest.raises(StepFailed, match="printed"):
+        reader.follow(page(tmp_path, text))
+
+
+SERVED_PROJECT = """
+```console
+$ combupy startproject demo
+Created the demo project in demo.
+$ cd demo
+$ export COMBUPY_DATABASE_URL=postgresql://user:password@localhost/demo
+```
+"""
+"""A page's steps that make a project the development server can serve."""
+
+FETCH = (
+    "python -c \"import urllib.request; print(urllib.request.urlopen('{url}').read().decode())\""
+)
+"""A command that prints what a URL answers."""
+
+
+def served_page(tmp_path: Path, text: str) -> Path:
+    """A page that makes a project, then follows the steps of `text`."""
+    return page(tmp_path, SERVED_PROJECT + textwrap.dedent(text))
+
+
+def test_the_development_server_serves_the_later_steps_of_its_page_at_the_page_s_address(
+    tmp_path: Path, reader: Reader
+) -> None:
+    """The server runs at a free port, as if at the address the page shows, so that a page can
+    show the default one, as a reader would run it."""
+    fetch = FETCH.format(url="http://127.0.0.1:8000/api/entity-types")
+
+    reader.follow(
+        served_page(
+            tmp_path,
+            f"""
+            ```console
+            $ combupy runserver
+            Serving the project at http://127.0.0.1:8000/
+            OpenAPI document: http://127.0.0.1:8000/openapi.json
+            ...
+            ```
+
+            In another terminal:
+
+            ```console
+            $ {fetch}
+            {{"results":[],"next":null}}
+            ```
+            """,
+        )
+    )
+
+    assert reader.commands[-2:] == ["combupy runserver", fetch]
+
+
+def test_the_development_server_stops_at_the_end_of_its_page(
+    tmp_path: Path, reader: Reader
+) -> None:
+    reader.follow(
+        served_page(
+            tmp_path,
+            """
+            ```console
+            $ combupy runserver 127.0.0.1:8001
+            ...
+            ```
+            """,
+        )
+    )
+
+    [server] = reader.servers
+    with pytest.raises(httpx2.TransportError):
+        server.get("/openapi.json")
+
+
+def test_the_development_server_must_print_what_the_page_shows_and_stops_when_it_doesn_t(
+    tmp_path: Path, reader: Reader
+) -> None:
+    text = """
+        ```console
+        $ combupy runserver
+        Serving the project at http://127.0.0.1:9000/
+        ...
+        ```
+        """
+
+    with pytest.raises(
+        StepFailed, match=r"printed:\nServing the project at http://127.0.0.1:8000/"
+    ):
+        reader.follow(served_page(tmp_path, text))
+
+    [server] = reader.servers
+    with pytest.raises(httpx2.TransportError):
+        server.get("/openapi.json")

@@ -22,6 +22,7 @@ from datetime import timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from combupy.periods import length_parts
@@ -58,11 +59,32 @@ def folder(value: Any) -> Path:
     return Path(value)
 
 
+def module_name(value: Any) -> str:
+    """A module name, importable from the project's root, such as `grid.urls`."""
+    if not isinstance(value, str) or not all(part.isidentifier() for part in value.split(".")):
+        raise ValueError(f"{value!r} is not a module name")
+    return value
+
+
 def module_names(value: Any) -> tuple[str, ...]:
     """A list of module names, each importable from the project's root."""
     if not isinstance(value, list | tuple) or not all(isinstance(name, str) for name in value):
         raise ValueError(f"{value!r} is not a list of module names")
     return tuple(value)
+
+
+def positive_integer(value: Any) -> int:
+    """A whole number above zero, such as `5`."""
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise ValueError(f"{value!r} is not a whole number above zero")
+    return value
+
+
+def non_negative_integer(value: Any) -> int:
+    """A whole number, zero or more, such as `10`."""
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError(f"{value!r} is not a whole number, zero or more")
+    return value
 
 
 def boolean(value: Any) -> bool:
@@ -87,6 +109,40 @@ def interval(value: Any) -> timedelta:
     return length
 
 
+def origins(value: Any) -> tuple[str, ...]:
+    """A list of web origins, each a scheme, a host and an optional port in lower case, as a
+    browser sends them, such as `https://dashboard.example.com` or `http://localhost:3000`."""
+    if not isinstance(value, list | tuple) or not all(isinstance(origin, str) for origin in value):
+        raise ValueError(f"{value!r} is not a list of origins")
+    for origin in value:
+        if not _is_origin(origin):
+            raise ValueError(f"{origin!r} is not an origin")
+    return tuple(value)
+
+
+def _is_origin(text: str) -> bool:
+    """Whether `text` is an origin as a browser sends it: `scheme://host[:port]`, in lower case."""
+    try:
+        parts = urlsplit(text)
+        parts.port  # noqa: B018 (It refuses a port that isn't one.)
+    except ValueError:
+        return False
+    return (
+        bool(parts.scheme and parts.hostname)
+        and text == f"{parts.scheme}://{parts.netloc}"
+        and "@" not in parts.netloc
+        and text == text.lower()
+    )
+
+
+def digits(variable: str) -> int | str:
+    """Written in digits, such as `10`."""
+    try:
+        return int(variable)
+    except ValueError:
+        return variable  # The check says why it isn't a number.
+
+
 def yes_or_no(variable: str) -> bool | str:
     """`true` or `false`, `1` or `0`, `yes` or `no`, or `on` or `off`, in any case."""
     word = variable.strip().lower()
@@ -98,7 +154,7 @@ def yes_or_no(variable: str) -> bool | str:
 
 
 def comma_separated(variable: str) -> list[str]:
-    """Its items separated by commas, such as `grid.models,grid.more_models`."""
+    """Its items separated by commas, such as `first,second`."""
     return [item.strip() for item in variable.split(",") if item.strip()]
 
 
@@ -116,6 +172,9 @@ class Setting:
 
 SETTINGS = (
     Setting("DATABASE_URL", None, text),
+    Setting("DATABASE_POOL_SIZE", 5, positive_integer, digits),
+    Setting("DATABASE_POOL_MAX_OVERFLOW", 10, non_negative_integer, digits),
+    Setting("DATABASE_POOL_TIMEOUT", 30, positive_integer, digits),
     Setting("TIME_ZONE", "UTC", time_zone),
     Setting("MODELS", (), module_names, comma_separated),
     Setting("DATA_DIR", Path("data"), folder),
@@ -125,6 +184,12 @@ SETTINGS = (
     Setting("TIMESERIES", False, boolean, yes_or_no),
     Setting("TIMESERIES_SCHEMA", "timeseries", text),
     Setting("TIMESERIES_CHUNK_INTERVAL", timedelta(days=7), interval),
+    Setting("ROOT_URLCONF", None, module_name),
+    Setting("DEBUG", False, boolean, yes_or_no),
+    Setting("CORS_ALLOWED_ORIGINS", (), origins, comma_separated),
+    Setting("API_PAGE_LIMIT", 100, positive_integer, digits),
+    Setting("API_MAX_PAGE_LIMIT", 1000, positive_integer, digits),
+    Setting("API_MAX_POINTS", 1_000_000, positive_integer, digits),
 )
 KNOWN = {setting.name: setting for setting in SETTINGS}
 
@@ -160,6 +225,11 @@ class Settings:
                 f"TIMESERIES_SCHEMA is {self.TIMESERIES_SCHEMA!r}, but time series need a schema"
                 " of their own, neither REGISTRY_SCHEMA nor public"
             )
+        if self.API_PAGE_LIMIT > self.API_MAX_PAGE_LIMIT:
+            raise SettingsError(
+                f"API_PAGE_LIMIT is {self.API_PAGE_LIMIT}, but a page holds at most"
+                f" API_MAX_PAGE_LIMIT results, {self.API_MAX_PAGE_LIMIT}"
+            )
 
     @property
     def DATABASE_URL(self) -> str:
@@ -173,6 +243,25 @@ class Settings:
                 " DATABASE_URL in the settings module or database_url in [tool.combupy]."
             )
         return cast(str, self._values["DATABASE_URL"])
+
+    @property
+    def DATABASE_POOL_SIZE(self) -> int:
+        """How many connections to the database combupy keeps open to reuse (default 5). A
+        request to the web application that reads the database holds one while it runs."""
+        return cast(int, self._values["DATABASE_POOL_SIZE"])
+
+    @property
+    def DATABASE_POOL_MAX_OVERFLOW(self) -> int:
+        """How many more connections combupy may open while every one it keeps is in use
+        (default 10), each closed once it is given back. A process has at most
+        DATABASE_POOL_SIZE plus DATABASE_POOL_MAX_OVERFLOW connections to the database."""
+        return cast(int, self._values["DATABASE_POOL_MAX_OVERFLOW"])
+
+    @property
+    def DATABASE_POOL_TIMEOUT(self) -> int:
+        """How many seconds a read that finds every connection in use waits for one (default
+        30), before it fails. The web application then answers 503."""
+        return cast(int, self._values["DATABASE_POOL_TIMEOUT"])
 
     @property
     def TIME_ZONE(self) -> str:
@@ -220,22 +309,69 @@ class Settings:
         """The length of time each chunk of a data table covers (default 7 days)."""
         return cast(timedelta, self._values["TIMESERIES_CHUNK_INTERVAL"])
 
+    @property
+    def ROOT_URLCONF(self) -> str | None:
+        """The module of the project's routes, such as `grid.urls`: the web application serves
+        the routes of its `urlpatterns` list. `startproject` writes one."""
+        return cast(str | None, self._values["ROOT_URLCONF"])
+
+    @property
+    def API_PAGE_LIMIT(self) -> int:
+        """The number of results a page of a list of the HTTP API holds when the request gives no
+        `limit` (default 100)."""
+        return cast(int, self._values["API_PAGE_LIMIT"])
+
+    @property
+    def API_MAX_PAGE_LIMIT(self) -> int:
+        """The most results a page of a list of the HTTP API holds: the largest `limit` a request
+        may give (default 1000)."""
+        return cast(int, self._values["API_MAX_PAGE_LIMIT"])
+
+    @property
+    def API_MAX_POINTS(self) -> int:
+        """The point cap: the most rows a response of points of the HTTP API holds (default
+        1000000). A query that reads more is refused with 413 before any of its points is sent,
+        so that the caller narrows its range or resamples it."""
+        return cast(int, self._values["API_MAX_POINTS"])
+
+    @property
+    def DEBUG(self) -> bool:
+        """Whether the web application's answer to an unexpected error shows the exception and its
+        traceback (default off). Turn it on only to develop: a traceback shows the project's
+        code, and can show its data."""
+        return cast(bool, self._values["DEBUG"])
+
+    @property
+    def CORS_ALLOWED_ORIGINS(self) -> tuple[str, ...]:
+        """The origins whose web pages may call the web application from a browser (CORS), such
+        as a dashboard's `https://dashboard.example.com` (default none). A request from any other
+        origin gets no CORS headers, so a browser keeps its page from reading the answer."""
+        return cast(tuple[str, ...], self._values["CORS_ALLOWED_ORIGINS"])
+
     def import_models(self) -> list[ModuleType]:
         """Import the MODELS modules."""
-        return self._import("MODELS")
+        return [self._import("MODELS", name) for name in self.MODELS]
 
     def import_commands(self) -> list[ModuleType]:
         """Import the COMMANDS modules."""
-        return self._import("COMMANDS")
+        return [self._import("COMMANDS", name) for name in self.COMMANDS]
 
-    def _import(self, name: str) -> list[ModuleType]:
-        modules = []
-        for module_name in self._values[name]:
-            try:
-                modules.append(import_from_project(self.root, module_name))
-            except ImportError as error:
-                raise self._error(name, f"cannot import {module_name!r} ({error})") from None
-        return modules
+    def import_urlconf(self) -> ModuleType:
+        """Import the ROOT_URLCONF module."""
+        if self.ROOT_URLCONF is None:
+            raise SettingsError(
+                "ROOT_URLCONF is not set, so the web application has no routes. Set ROOT_URLCONF"
+                " in the settings module to the module of the project's routes, such as"
+                " grid.urls."
+            )
+        return self._import("ROOT_URLCONF", self.ROOT_URLCONF)
+
+    def _import(self, name: str, module: str) -> ModuleType:
+        """Import the module `module`, which the setting `name` names."""
+        try:
+            return import_from_project(self.root, module)
+        except ImportError as error:
+            raise self._error(name, f"cannot import {module!r} ({error})") from None
 
     def _error(self, name: str, problem: str) -> SettingsError:
         return SettingsError(f"{name} (from {self._written[name].source}): {problem}")

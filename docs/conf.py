@@ -7,13 +7,16 @@ the site folder of that name (see `scripts/publish_docs.py`).
 
 from __future__ import annotations
 
+import builtins
 import os
 import sys
 import tomllib
 from importlib.metadata import version as installed_version
 from pathlib import Path
 
+from docutils import nodes
 from pydantic import BaseModel
+from sphinx import addnodes
 from sphinx.application import Sphinx
 
 sys.path.insert(0, str(Path(__file__).parent / "_ext"))
@@ -37,6 +40,7 @@ extensions = [
     "llms_txt",  # In _ext.
     "combupy_reference",  # In _ext.
     "query_model_reference",  # In _ext.
+    "http_reference",  # In _ext.
 ]
 exclude_patterns = [
     "_build",
@@ -71,6 +75,21 @@ html_theme_options = {
 def setup(app: Sphinx) -> None:
     app.connect("autodoc-skip-member", skip_model_config)
     app.connect("autodoc-process-signature", model_signature)
+    app.connect("doctree-read", unlink_builtin_classes)
+
+
+BUILTIN_CLASSES = frozenset(name for name, obj in vars(builtins).items() if isinstance(obj, type))
+
+
+def unlink_builtin_classes(app: Sphinx, doctree: nodes.document) -> None:
+    """Leave builtin classes in signatures, such as `type` in `type[BaseModel]`, as plain text.
+
+    The site has no page for them, and Sphinx would otherwise link each to a documented attribute
+    of its name, such as `Problem.type`.
+    """
+    for node in list(doctree.findall(addnodes.pending_xref)):
+        if node.get("refdomain") == "py" and node.get("reftarget") in BUILTIN_CLASSES:
+            node.replace_self(node.children)
 
 
 def skip_model_config(

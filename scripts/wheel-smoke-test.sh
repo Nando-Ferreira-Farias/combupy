@@ -16,6 +16,10 @@ cd "$work"
 "$work/venv/bin/combupy" startproject demo
 # The template's empty folders reach the wheel only through their placeholder files.
 test -d demo/migrations && test -d demo/data
+# The project's server files: its routes, and its ASGI and WSGI applications.
+for file in urls.py asgi.py wsgi.py; do
+  test -f "demo/demo/$file" || { echo "startproject wrote no demo/demo/$file" >&2; exit 1; }
+done
 # startproject installs the agent skills from the wheel: each with every file the repo has.
 for skill in "$repo"/src/combupy/skills/*/SKILL.md; do
   name="$(basename "$(dirname "$skill")")"
@@ -37,4 +41,12 @@ done
 cd demo
 "$work/venv/bin/combupy" --help
 "$work/venv/bin/combupy" skills install
+# The wheel is installed without combupy[api], so runserver is a usage error saying to install it.
+status=0
+"$work/venv/bin/combupy" runserver 2>"$work/runserver.err" || status=$?
+if [[ $status -ne 2 ]] || ! grep -q 'install combupy\[api\]' "$work/runserver.err"; then
+  cat "$work/runserver.err" >&2
+  echo "runserver without combupy[api] exited $status" >&2
+  exit 1
+fi
 echo "Wheel smoke test passed."

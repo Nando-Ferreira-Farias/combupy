@@ -1,6 +1,6 @@
 ---
 name: combupy-query
-description: Use when reading a combupy ticker's points, in Python with query() or as a JSON query (the query model): choosing filter, keep, reduce or pivot for each dimension, selecting entities under a hierarchy node, resampling into time buckets, or reading a double-axis ticker's forecasts and revisions with known_at, at or all.
+description: Use when reading a combupy ticker's points, in Python with query(), as a JSON query (the query model), or over HTTP from a combupy server: choosing filter, keep, reduce or pivot for each dimension, selecting entities under a hierarchy node, resampling into time buckets, or reading a double-axis ticker's forecasts and revisions with known_at, at or all.
 ---
 
 # Querying combupy time series
@@ -11,7 +11,8 @@ one the ticker lacks, is refused: so a dimension added to the ticker later never
 query means. There is one query model, built in Python or written as JSON: both give the same model
 and the same result, and the JSON form is the contract. Each query runs as one SQL statement, so
 aggregate and pivot in the query rather than in Python afterwards. Run Python from the project's
-folder, so that combupy finds the project's settings.
+folder, so that combupy finds the project's settings. To query a combupy server over HTTP instead,
+from any language or another machine, follow [http.md](http.md), whose steps send the same query.
 
 ## Steps
 

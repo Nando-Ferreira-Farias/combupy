@@ -1,8 +1,9 @@
 """The query compiler: a query, checked against its ticker's definition, as one SQL statement.
 
-`compile_query(query, ticker, registry, time_zone)` gives a `Compiled`: the statement, and the
-names of the columns it returns. `Compiler.compiled` applies the query in the order the spec
-evaluates it, a method per stage:
+`compile_query(query, ticker, registry, time_zone)` gives a `Compiled`: the statement, the names of
+the columns it returns, and a statement that counts its rows and lists a pivoted query's columns
+before any row is read. `Compiler.compiled` applies the query in the order the spec evaluates it, a
+method per stage:
 
 1. `points`: the ticker's series, one column per dimension, joined to their points in the
    ticker's data table;
@@ -15,7 +16,8 @@ evaluates it, a method per stage:
 6. `resample`: buckets of `ref_ts`;
 7. `output`: the long format, ordered by the dimensions' columns, then `ref_ts` (and `issue_ts`
    when every issue is read); or the wide format, with the pivoted dimensions' values as arrays
-   that `reads` turns into columns.
+   that `reads` turns into columns. Beside it, the count of its rows, and in the wide format the
+   combinations of pivoted values that name its columns.
 
 Each stage takes a `Frame` and returns one. A frame is points in the making: where they come
 from, the conditions they meet so far, and their columns. Stages that only select points add
@@ -39,7 +41,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from combupy.hierarchies import descendant_ids
-from combupy.periods import instant
+from combupy.periods import PeriodError, instant
 from combupy.registry import Registry
 from combupy.timeseries.definitions import EntityDimension, Ticker, ValueType
 from combupy.timeseries.query_model import (
@@ -51,6 +53,7 @@ from combupy.timeseries.query_model import (
     KnownAt,
     Pivot,
     Query,
+    QueryError,
     Reduce,
     Under,
     Values,
@@ -65,6 +68,11 @@ class Compiled:
     """A compiled query: its statement, and what its columns hold."""
 
     statement: sa.Select[Any]
+    count: sa.Select[Any, Any]
+    """A statement that returns one row, without reading the points: `rows`, how many rows
+    `statement` returns, and in the wide format `combinations`, each combination of the pivoted
+    dimensions' values in the result, as an array of them in the ticker's order, sorted (an array
+    of arrays, NULL when there are none). In the long format, `combinations` is NULL."""
     names: tuple[str, ...]
     """The names of the columns the statement returns, or in the wide format, of those before
     the arrays."""
@@ -185,6 +193,15 @@ class Compiler:
         self.entities: dict[str, sa.FromClause] = {}
         """The registry's `entity` table, joined for each entity dimension, by its name."""
 
+    def instant(self, value: str, field: str) -> datetime:
+        """The instant `value`, the query's `field`, means in the query's time zone. Raises
+        `QueryError` for one beyond the years a timestamp holds, as a local date of year 1 east
+        of UTC is: the query model reads an instant's text, but not in the query's time zone."""
+        try:
+            return instant(value, self.time_zone)
+        except PeriodError as error:
+            raise QueryError(self.query.ticker, [f"{field}: {error}"]) from None
+
     def compiled(self) -> Compiled:
         """The query as one statement: each stage, in the order the spec evaluates them."""
         frame = self.points()
@@ -224,9 +241,9 @@ class Compiler:
         """The points whose `ref_ts` is in the query's range."""
         query = self.query
         if query.from_ is not None:
-            frame = frame.where(frame.ref_ts >= instant(query.from_, self.time_zone))
+            frame = frame.where(frame.ref_ts >= self.instant(query.from_, "from"))
         if query.until is not None:
-            until = instant(query.until, self.time_zone)
+            until = self.instant(query.until, "until")
             before = frame.ref_ts <= until if query.until_inclusive else frame.ref_ts < until
             frame = frame.where(before)
         return frame
@@ -242,9 +259,9 @@ class Compiler:
             case "all":
                 return frame
             case IssuedAt(at=at):
-                frame = frame.where(issue_ts == instant(at, self.time_zone))
+                frame = frame.where(issue_ts == self.instant(at, "issue.at"))
             case KnownAt(known_at=known_at):
-                frame = self.known_at(frame, issue_ts, instant(known_at, self.time_zone))
+                frame = self.known_at(frame, issue_ts, self.instant(known_at, "issue.known_at"))
             case "known_at" | None:
                 frame = self.known_at(frame, issue_ts, sa.func.now())
         return dataclasses.replace(frame, issue_ts=None)
@@ -269,13 +286,14 @@ class Compiler:
         for position, dimension in enumerate(self.ticker.dimensions, start=1):
             selector = self.query.dimensions[dimension.name].under
             if selector is not None:
-                below = self.below(selector, name=f"under_{position}")
+                below = self.below(selector, name=f"under_{position}", dimension=dimension.name)
                 frame = frame.where(self.entities[dimension.name].c.id.in_(below))
         return frame
 
-    def below(self, selector: Under, name: str) -> sa.Select[tuple[int]]:
-        """The ids of the entities that `selector` selects, as a statement whose common table
-        expressions are named after `name`. The entity's key is looked up inside it."""
+    def below(self, selector: Under, name: str, dimension: str) -> sa.Select[tuple[int]]:
+        """The ids of the entities that `selector`, the `under` selector of `dimension`, selects,
+        as a statement whose common table expressions are named after `name`. The entity's key is
+        looked up inside it."""
         entity = self.registry.tables.entity
         start: int | Column
         if isinstance(selector.entity, int):
@@ -283,7 +301,9 @@ class Compiler:
         else:
             start = sa.select(entity.c.id).where(entity.c.key == selector.entity).scalar_subquery()
         as_of: datetime | Column = (
-            sa.func.now() if selector.as_of is None else instant(selector.as_of, self.time_zone)
+            sa.func.now()
+            if selector.as_of is None
+            else self.instant(selector.as_of, f"dimensions.{dimension}.under.as_of")
         )
         return descendant_ids(self.registry, selector.hierarchy, start, as_of, name=name)
 
@@ -355,12 +375,15 @@ class Compiler:
         pivoted = tuple(
             name for name in frame.dimensions if isinstance(self.query.dimensions[name], Pivot)
         )
+        points = frame.select().subquery("points")
         if not pivoted:
             by_dimension = [sa.collate(column, "C") for column in frame.dimensions.values()]
             issue_ts = [] if frame.issue_ts is None else [frame.issue_ts]
             statement = frame.select().order_by(*by_dimension, frame.ref_ts, *issue_ts)
-            return Compiled(statement, frame.names(), frame.value_type)
-        points = frame.select().subquery()
+            count: sa.Select[Any, Any] = sa.select(
+                sa.func.count().label("rows"), sa.null().label("combinations")
+            ).select_from(points)
+            return Compiled(statement, count, frame.names(), frame.value_type)
         keys = [column for column in points.c if column.name not in (*pivoted, "value")]
         within = [sa.collate(points.c[name], "C") for name in pivoted]
         arrays = [
@@ -371,4 +394,25 @@ class Compiler:
             sa.collate(key, "C") if key.name in frame.dimensions else key for key in keys
         ]
         statement = sa.select(*keys, *arrays).group_by(*keys).order_by(*order)
-        return Compiled(statement, tuple(key.name for key in keys), frame.value_type, pivoted)
+        return Compiled(
+            statement,
+            self.count(points, keys, pivoted),
+            tuple(key.name for key in keys),
+            frame.value_type,
+            pivoted,
+        )
+
+    def count(
+        self, points: sa.Subquery, keys: Sequence[Column], pivoted: Sequence[str]
+    ) -> sa.Select[Any, Any]:
+        """The count of the wide format's rows, one per value of the `keys` of `points`, and the
+        combinations of values of the `pivoted` dimensions, sorted as the columns are."""
+        rows = sa.select(*keys).group_by(*keys).subquery("rows")
+        found = sa.select(*(points.c[name] for name in pivoted)).distinct().subquery("found")
+        combination = postgresql.array([found.c[name] for name in pivoted])
+        in_order = [sa.collate(found.c[name], "C") for name in pivoted]
+        combinations = sa.func.array_agg(postgresql.aggregate_order_by(combination, *in_order))
+        return sa.select(
+            sa.select(sa.func.count()).select_from(rows).scalar_subquery().label("rows"),
+            sa.select(combinations).scalar_subquery().label("combinations"),
+        )

@@ -1,0 +1,9 @@
+"""The WSGI application of the {{ project_name }} combupy project, for gunicorn or any WSGI server.
+It needs combupy[api]. Run the server from the project's root, where combupy finds its settings::
+
+    gunicorn {{ project_name }}.wsgi:application
+"""
+
+from combupy.web import get_wsgi_application
+
+application = get_wsgi_application()

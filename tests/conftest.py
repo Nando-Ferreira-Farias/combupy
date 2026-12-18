@@ -6,18 +6,23 @@ import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx2
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.pool import NullPool
+from starlette.testclient import TestClient
 from testcontainers.community.postgres import PostgresContainer
 
 import combupy
 from combupy.catalog import load_catalog
 from combupy.cli import main
 from combupy.conf import Settings, Written
+from combupy.data_contract import read_folder
 from combupy.registry import Registry, teardown
 from combupy.schema import make_migrations, migrate
-from tests.support import Project
+from combupy.sync import sync
+from combupy.web import get_asgi_application, get_wsgi_application
+from tests.support import GRID, Project
 
 POSTGRES_IMAGE = "timescale/timescaledb-ha:pg17"
 PLAIN_POSTGRES_IMAGE = "postgres:17"
@@ -150,6 +155,26 @@ def registry(
     return registry
 
 
+TEST_PROJECT_DATA = Path(__file__).parent / "testproject" / "data"
+"""The test project's dataset folders."""
+
+
+@pytest.fixture
+def project_data(registry: Registry) -> Registry:
+    """The test project's registry, with its three datasets synced: cl.curated, test.sample and
+    test.other."""
+    for dataset in ("cl.curated", "test.sample", "test.other"):
+        sync(read_folder(TEST_PROJECT_DATA / dataset).desired_state())
+    return registry
+
+
+@pytest.fixture
+def grid_data(project_data: Registry) -> Registry:
+    """The test project's registry, with its three datasets and test.grid (`GRID`) synced."""
+    sync(GRID)
+    return project_data
+
+
 @pytest.fixture
 def plain_project(project: Project, database: str, monkeypatch: pytest.MonkeyPatch) -> Project:
     """A project made by `startproject demo`, run from its directory, with a registry schema of
@@ -167,3 +192,45 @@ def demo(project: Project, registry: Registry, monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.chdir(project.root / "demo")
     monkeypatch.setenv("COMBUPY_TIME_ZONE", "America/Santiago")
     return Project(project.root / "demo")
+
+
+@pytest.fixture
+def client(demo: Project) -> Iterator[TestClient]:
+    """An HTTP client of the `demo` project's ASGI application, which serves the test project's
+    registry.
+
+    The application is built when the test asks for the client: a fixture that changes settings
+    the application reads when it is built (such as TIMESERIES) must come before it. The client
+    doesn't run the application's lifespan, as a2wsgi doesn't.
+    """
+    client = TestClient(get_asgi_application())
+    yield client
+    client.close()
+
+
+TEST_PROJECT_URLS = "tests.testproject.urls"
+
+
+@pytest.fixture
+def project_routes(demo: Project, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """An HTTP client of the `demo` project's ASGI application, serving the test project's routes
+    (`tests/testproject/urls.py`): the project's own, beside combupy's built-in routes under
+    `/api/`.
+
+    The routes' module is imported afresh for the test, as `demo`'s own `urls.py` is.
+    """
+    monkeypatch.setenv("COMBUPY_ROOT_URLCONF", TEST_PROJECT_URLS)
+    monkeypatch.delitem(sys.modules, TEST_PROJECT_URLS, raising=False)
+    client = TestClient(get_asgi_application())
+    yield client
+    client.close()
+    sys.modules.pop(TEST_PROJECT_URLS, None)
+
+
+@pytest.fixture
+def wsgi_client(demo: Project) -> Iterator[httpx2.Client]:
+    """An HTTP client of the `demo` project's WSGI application, as `client` is of its ASGI
+    application."""
+    transport = httpx2.WSGITransport(app=get_wsgi_application())
+    with httpx2.Client(transport=transport, base_url="http://testserver") as client:
+        yield client

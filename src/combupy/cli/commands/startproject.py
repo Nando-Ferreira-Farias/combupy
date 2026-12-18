@@ -11,7 +11,10 @@ from combupy.projects import ProjectError, start_project
 
 
 class Command(BaseCommand):
-    help = "Create a project: a settings module, a models package, and migrations and data folders."
+    help = (
+        "Create a project: a settings module, a models package, the server files (urls.py, asgi.py"
+        " and wsgi.py), migrations and data folders, and combupy's agent skills."
+    )
     requires_models = False
     requires_settings = False
 

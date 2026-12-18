@@ -17,3 +17,5 @@ Read them with `gh api 'repos/<owner>/<repo>/contents/<path>?ref=<branch>' --jq 
 ## Tests
 
 Integration tests need Docker. testcontainers starts a `timescale/timescaledb-ha` container, which provides PostgreSQL with TimescaleDB. Registry tests run against the same container.
+
+`uv run pytest` runs on one worker per core (pytest-xdist), and each worker starts its own containers. Give every new fixture its own schema, database, port and path, so workers never share one. Pass `-n0` to run on one worker, such as under `pdb`.

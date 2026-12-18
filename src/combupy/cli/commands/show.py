@@ -27,7 +27,6 @@ from combupy.cli.output import (
     fact_fields,
     fact_json,
     instant_text,
-    json_value,
     period_text,
     print_json,
     values_text,
@@ -35,6 +34,7 @@ from combupy.cli.output import (
 from combupy.conf import Settings
 from combupy.entity_facts import EntityFacts, entity_facts
 from combupy.facts import Alias, AttributeVersion, Claim, Edge, Fact
+from combupy.json_values import json_value
 from combupy.periods import PeriodError, instant
 
 DATA_ERROR = 1

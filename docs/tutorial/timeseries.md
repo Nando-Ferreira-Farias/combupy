@@ -20,7 +20,7 @@ Then turn time series on in `grid/settings.py`:
 
 ```{code-block} python
 :caption: `grid/settings.py`
-:emphasize-lines: 26
+:emphasize-lines: 32
 
 """Settings of the grid combupy project.
 
@@ -42,6 +42,12 @@ MIGRATIONS_DIR = "migrations"
 # The PostgreSQL schema that holds the registry.
 REGISTRY_SCHEMA = "registry"
 
+# The pool of connections to the database: how many stay open, how many more may open while they
+# are all in use, and how many seconds a read waits for one when every connection is in use.
+DATABASE_POOL_SIZE = 5
+DATABASE_POOL_MAX_OVERFLOW = 10
+DATABASE_POOL_TIMEOUT = 30
+
 # The modules of the project's own combupy commands.
 COMMANDS: list[str] = []
 
@@ -50,6 +56,25 @@ COMMANDS: list[str] = []
 TIMESERIES = True
 TIMESERIES_SCHEMA = "timeseries"
 TIMESERIES_CHUNK_INTERVAL = "7 days"
+
+# The module of the project's routes, which its web application serves (combupy[api]).
+ROOT_URLCONF = "grid.urls"
+
+# Whether the web application's answer to an unexpected error shows the exception and its
+# traceback. Turn it on only to develop.
+DEBUG = False
+
+# The origins whose web pages may call the web application from a browser, such as
+# "https://dashboard.example.com".
+CORS_ALLOWED_ORIGINS: list[str] = []
+
+# The lists of the HTTP API come in pages: the number of results a page holds when a request
+# gives no limit, and the most a request may ask for.
+API_PAGE_LIMIT = 100
+API_MAX_PAGE_LIMIT = 1000
+
+# The most rows a response of points of the HTTP API holds: a query that reads more is refused.
+API_MAX_POINTS = 1_000_000
 ```
 
 `migrate` now creates the `timescaledb` extension when the database lacks it, then applies
@@ -237,17 +262,4 @@ notebook or by another program means the same:
 True
 ```
 
-## What's next
-
-You have been through the whole loop: a catalog, its migrations, a dataset, its plan, reads as of
-an instant, and time series on the registry's entities. From here:
-
-- the {doc}`topic guides </topics/index>` explain each part in depth: how several datasets share
-  an entity and which one readers see, how a sync plans its changes, every file of the data
-  contract, tickers and their points, and every part of a query;
-- the {doc}`how-to guides </howto/index>` change this project: correcting a source with a
-  curated dataset, splitting an entity type into subtypes, inserting a level in a hierarchy,
-  loading forecasts, recording revisions, adding a dimension to a ticker, and sharing a data table
-  between tickers;
-- the {doc}`reference </reference/index>` describes every command, setting, file and class, and
-  the query model's JSON shape.
+In {doc}`the last part <api>`, you serve the registry and these time series over HTTP.

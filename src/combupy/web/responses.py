@@ -84,6 +84,18 @@ class Period(ResponseModel):
     notice."""
 
 
+class StatedVersion(ResponseModel):
+    """A version of a fact, as one dataset states it, over its validity period."""
+
+    dataset: str
+    """The key of the dataset that states it, such as `cl.curated`."""
+    priority: int
+    """The dataset's priority: when datasets disagree, readers see the dataset with the lowest
+    priority number, and ties go to the dataset key that sorts first."""
+    valid: Period
+    """Its validity period."""
+
+
 class Page[T](ResponseModel):
     """One page of a list: its results, and where the next page is."""
 

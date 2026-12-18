@@ -144,9 +144,10 @@ The registry's routes answer what the Python API reads.
   time: `there is no alias scheme cl.nowhere`. A code may hold a `/`, which needs no encoding:
   `/api/aliases/cl.cen/T/1`.
 - **Relations.** `/api/relations/{code}/versions` lists the versions of a relation in force at
-  `as_of`, from every dataset, each with its dataset and priority, so that the caller chooses
-  between datasets: its `period`, its entities, by column, as keys, and its other columns. `entity`
-  keeps the versions that name an entity, by its id.
+  `as_of`, from every dataset, each with its dataset's key and priority, so that the caller
+  chooses between datasets, as a claim names them: its validity period (`valid`), its entities, by
+  column, as keys, and its other columns. `entity` keeps the versions that name an entity, by its
+  id.
 
 ## Time series
 

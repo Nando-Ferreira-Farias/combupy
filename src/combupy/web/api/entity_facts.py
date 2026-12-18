@@ -18,7 +18,7 @@ from combupy import facts
 from combupy.entity_facts import DatasetVersion, EntityFacts, entity_facts
 from combupy.web.api.entities import EntityParameters
 from combupy.web.problems import not_found_if_missing
-from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
+from combupy.web.responses import JsonValue, Page, Period, StatedVersion, json_response
 
 
 def _read(parameters: EntityParameters) -> EntityFacts:
@@ -28,15 +28,10 @@ def _read(parameters: EntityParameters) -> EntityFacts:
         return entity_facts(parameters.id, parameters.as_of)
 
 
-class EntityFact(ResponseModel):
+class EntityFact(StatedVersion):
     """A fact about an entity, as one dataset states it, marked with whether readers see it at
-    the as-of instant."""
+    the as-of instant. A claim's validity period is the lifetime the dataset gives the entity."""
 
-    dataset: str
-    """The key of the dataset that states it, such as `cl.curated`."""
-    priority: int
-    """The dataset's priority: when datasets disagree, readers see the dataset with the lowest
-    priority number, and ties go to the dataset key that sorts first."""
     seen: bool
     """Whether readers see it at the as-of instant. They see the claim of the dataset that ranks
     first, whatever the instant, unless the entity doesn't exist then; and an attribute version
@@ -49,8 +44,6 @@ class EntityFact(ResponseModel):
     claim; the one that declares the attributes, the entity's own type or a type above it, for
     an attribute version. An entity has versions for each type of its lineage that declares
     attributes."""
-    valid: Period
-    """Its validity period: for a claim, the lifetime the dataset gives the entity."""
 
     @classmethod
     def of_stated(cls, stated: DatasetVersion[Any], **fields: Any) -> Self:

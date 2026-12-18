@@ -17,21 +17,16 @@ from starlette.responses import Response
 from combupy.models import Relation
 from combupy.registry import current
 from combupy.relations import position, relation
-from combupy.web.api.catalog import Dataset
 from combupy.web.paging import KeysetPageParameters
 from combupy.web.parameters import AsOfParameters, NumericId
 from combupy.web.problems import not_found_if_missing
-from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
+from combupy.web.responses import JsonValue, Page, Period, StatedVersion, json_response
 
 
-class RelationVersion(ResponseModel):
+class RelationVersion(StatedVersion):
     """A dataset's version of a relation in force at the as-of instant: a typed, time-bound link
     between several entities, as that dataset states it."""
 
-    dataset: Dataset
-    """The dataset that states the version."""
-    period: Period
-    """The version's validity period."""
     entities: dict[str, str]
     """The keys of the entities the version links, by entity column, such as
     `{"machine": "cl.machine.m1", "site": "cl.site.s"}`."""
@@ -45,8 +40,9 @@ class RelationVersion(ResponseModel):
         assert code is not None
         info = current().catalog.relations[code]
         return cls(
-            dataset=Dataset.model_validate(version.dataset),
-            period=Period.model_validate(version.period),
+            dataset=version.dataset.key,
+            priority=version.dataset.priority,
+            valid=Period.model_validate(version.period),
             entities={name: getattr(version, name) for name in info.entities},
             columns={name: getattr(version, name) for name in info.columns},
         )

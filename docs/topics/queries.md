@@ -406,7 +406,8 @@ until it is closed, so read it in a `with` statement:
 ```python
 from combupy.timeseries import read_batches
 
-with read_batches(query("POWERGEN").range("2026-01-01", "2027-01-01").keep("power_plant")) as result:
+by_plant = query("POWERGEN").range("2026-01-01", "2027-01-01").keep("power_plant")
+with read_batches(by_plant) as result:
     print(result.rows, "rows of", result.names)
     for batch in result:
         for record in batch:

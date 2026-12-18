@@ -410,7 +410,7 @@ def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_c
         ("text", pa.string()),
     ],
 )
-def test_each_column_has_the_type_of_its_values_and_timestamps_the_query_s_time_zone(
+def test_each_column_has_the_type_of_its_values_and_ref_ts_the_query_s_time_zone(
     api: TestClient, format: str, value_type: ValueType, arrow_type: pa.DataType
 ) -> None:
     code = of_type(value_type).code

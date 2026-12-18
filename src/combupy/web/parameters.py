@@ -35,7 +35,8 @@ one of its list's, raises `malformed_parameter`'s problem (`malformed_parameters
 
 To add a parameter, give the route's model a field. A field whose text needs reading, such as a
 number, takes the type `Annotated[T, read_with(read)]`, where `read` turns the parameter's text
-into a `T`, or raises ValueError saying what is wrong with it.
+into a `T`, or raises ValueError saying what is wrong with it; a numeric id, such as an entity's,
+`Annotated[int, NumericId("entity")]`.
 """
 
 from __future__ import annotations
@@ -50,12 +51,15 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    GetCoreSchemaHandler,
+    GetJsonSchemaHandler,
     ValidationError,
     ValidationInfo,
     WithJsonSchema,
     field_validator,
 )
-from pydantic_core import PydanticCustomError
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import PydanticCustomError, core_schema
 from starlette.requests import Request
 
 from combupy import conf
@@ -151,6 +155,33 @@ def read_with[T](read: Callable[[str], T]) -> BeforeValidator:
             raise problem(str(error)) from None
 
     return BeforeValidator(validate)
+
+
+class NumericId:
+    """The marker of a parameter that gives a numeric id, a whole number, such as an entity's:
+    `Annotated[int, NumericId("entity")]`, or `Annotated[int | None, NumericId("entity")] = None`
+    for an optional one. The OpenAPI document describes it as an integer."""
+
+    def __init__(self, noun: str) -> None:
+        self.noun = noun
+        """What the id is of, such as `entity`, which the parameter's problem names."""
+
+    def read(self, text: str) -> int:
+        """The id `text` writes. Raises ValueError, naming the noun, when it writes none."""
+        if not text.isascii() or not text.isdigit():
+            article = "an" if self.noun[0] in "aeiou" else "a"
+            raise ValueError(f"{text!r} is not {article} {self.noun} id, which is a whole number")
+        return int(text)
+
+    def __get_pydantic_core_schema__(
+        self, source: Any, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return read_with(self.read).__get_pydantic_core_schema__(source, handler)
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {"type": "integer"}
 
 
 def problem(text: str) -> PydanticCustomError:

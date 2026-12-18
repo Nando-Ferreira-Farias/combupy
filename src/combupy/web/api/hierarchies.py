@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from pydantic import WithJsonSchema
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -19,8 +18,8 @@ from combupy.hierarchies import Ancestor as AncestorRead
 from combupy.hierarchies import TreeNode as TreeNodeRead
 from combupy.hierarchies import hierarchy
 from combupy.models import EntityType
-from combupy.web.api.entities import EntityParameters, entity_id
-from combupy.web.parameters import AsOfParameters, read_with
+from combupy.web.api.entities import EntityParameters
+from combupy.web.parameters import AsOfParameters, NumericId
 from combupy.web.problems import ProblemError
 from combupy.web.responses import Page, ResponseModel, json_response
 
@@ -144,7 +143,7 @@ class TreeParameters(AsOfParameters):
 
     code: str
     """The code of the hierarchy, such as `geo_admin`."""
-    entity: Annotated[int | None, read_with(entity_id), WithJsonSchema({"type": "integer"})] = None
+    entity: Annotated[int | None, NumericId("entity")] = None
     """The numeric id of the entity at the top of the tree. Default: the tree from the
     hierarchy's roots."""
 

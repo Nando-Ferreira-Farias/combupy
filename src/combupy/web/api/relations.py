@@ -9,9 +9,8 @@ win. Having no numeric id, they are paged by that order's key
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
-from pydantic import WithJsonSchema
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -19,23 +18,10 @@ from combupy.models import Relation
 from combupy.registry import current
 from combupy.relations import position, relation
 from combupy.web.api.catalog import Dataset
-from combupy.web.api.entities import entity_id
 from combupy.web.paging import KeysetPageParameters, not_a_cursor
-from combupy.web.parameters import AsOfParameters, malformed_parameter, read_with
+from combupy.web.parameters import AsOfParameters, NumericId, malformed_parameter
 from combupy.web.problems import ProblemError
-from combupy.web.responses import Page, Period, ResponseModel, json_response
-
-type ColumnValue = Annotated[
-    Any,
-    WithJsonSchema(
-        {
-            "type": ["string", "number", "boolean", "null"],
-            "description": "The value of a relation's column: see the columns of a relation"
-            " version.",
-        }
-    ),
-]
-"""A relation column's value, as JSON writes it (see `RelationVersion.columns`)."""
+from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
 class RelationVersion(ResponseModel):
@@ -49,11 +35,8 @@ class RelationVersion(ResponseModel):
     entities: dict[str, str]
     """The keys of the entities the version links, by entity column, such as
     `{"machine": "cl.machine.m1", "site": "cl.site.s"}`."""
-    columns: dict[str, ColumnValue]
-    """The values of the relation's other columns, by name, written as an entity's attributes
-    are: numeric values are strings, to keep every digit; dates are ISO dates and timestamps ISO
-    8601 timestamps with the offset of the response's time zone; a code is its code. A float's
-    NaN and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
+    columns: dict[str, JsonValue]
+    """The values of the relation's other columns, by name."""
 
     @classmethod
     def of(cls, version: Relation) -> RelationVersion:
@@ -79,7 +62,7 @@ class RelationVersionsParameters(AsOfParameters, KeysetPageParameters):
 
     code: str
     """The relation's code, such as `supply`."""
-    entity: Annotated[int | None, read_with(entity_id), WithJsonSchema({"type": "integer"})] = None
+    entity: Annotated[int | None, NumericId("entity")] = None
     """Only the versions that name this entity, by its numeric id, in any of their entity
     columns."""
 

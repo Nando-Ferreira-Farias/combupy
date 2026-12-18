@@ -18,23 +18,22 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field, WithJsonSchema
+from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy import timeseries
-from combupy.web.api.entities import entity_id
 from combupy.web.api.values import points_response
 from combupy.web.encoders import ValueType
 from combupy.web.paging import KeysetPageParameters, PageParameters, not_a_cursor
 from combupy.web.parameters import (
     IssueParameters,
+    NumericId,
     Parameters,
     RangeParameters,
     Undeclared,
     malformed_parameter,
     malformed_parameters,
-    read_with,
 )
 from combupy.web.problems import ProblemError
 from combupy.web.responses import Page, ResponseModel
@@ -234,20 +233,13 @@ def _filters(
     problems: dict[str, str] = {}
     for name, text in given.items():
         try:
-            values[name] = entity_id(text) if name in entity_dimensions else text
+            values[name] = NumericId("entity").read(text) if name in entity_dimensions else text
         except ValueError as error:
             problems[name] = str(error)
     return values, problems
 
 
-def series_id(text: str) -> int:
-    """The series id `text` writes. Raises ValueError when it writes none."""
-    if not text.isascii() or not text.isdigit():
-        raise ValueError(f"{text!r} is not a series id, which is a whole number")
-    return int(text)
-
-
-SeriesId = Annotated[int, read_with(series_id), WithJsonSchema({"type": "integer"})]
+SeriesId = Annotated[int, NumericId("series")]
 """A series' numeric id, as a path parameter. (Not a `type` alias: Pydantic would make it a
 component of its own, which a parameter can't refer to.)"""
 

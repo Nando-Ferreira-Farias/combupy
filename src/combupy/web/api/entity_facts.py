@@ -14,9 +14,9 @@ from starlette.responses import Response
 
 from combupy import facts
 from combupy.entity_facts import DatasetVersion, EntityFacts, entity_facts
-from combupy.web.api.entities import AttributeValue, EntityParameters
+from combupy.web.api.entities import EntityParameters
 from combupy.web.problems import ProblemError
-from combupy.web.responses import Page, Period, ResponseModel, json_response
+from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
 def _read(parameters: EntityParameters) -> EntityFacts:
@@ -97,12 +97,9 @@ class AttributeVersion(ResponseModel):
     """The code of the entity type that declares the attributes: the entity's own type or a type
     above it, such as `site`. An entity has versions for each type of its lineage that declares
     attributes."""
-    attributes: dict[str, AttributeValue]
+    attributes: dict[str, JsonValue]
     """The values the version gives the attributes the entity type declares, by name. An
-    attribute the version gives no value is left out. Numeric values are strings, to keep every
-    digit; dates are ISO dates and timestamps ISO 8601 timestamps with the offset of the
-    response's time zone; a code is its code and a reference the key of the entity it names. A
-    float's NaN and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
+    attribute the version gives no value is left out."""
     valid: Period
     """The version's validity period."""
 

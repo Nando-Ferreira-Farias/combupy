@@ -8,9 +8,8 @@ order (`combupy.web.paging`).
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
-from pydantic import WithJsonSchema
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -18,20 +17,9 @@ from combupy.models import EntityType
 from combupy.query import entities, entity
 from combupy.registry import current
 from combupy.web.paging import PageParameters
-from combupy.web.parameters import AsOfParameters, read_with
+from combupy.web.parameters import AsOfParameters, NumericId
 from combupy.web.problems import ProblemError
-from combupy.web.responses import Page, Period, ResponseModel, json_response
-
-type AttributeValue = Annotated[
-    Any,
-    WithJsonSchema(
-        {
-            "type": ["string", "number", "boolean", "null"],
-            "description": "An attribute's value: see the attributes of an entity.",
-        }
-    ),
-]
-"""An attribute's value, as JSON writes it (see `Entity.attributes`)."""
+from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
 class Entity(ResponseModel):
@@ -48,13 +36,10 @@ class Entity(ResponseModel):
     """The name the claim of the dataset with the lowest priority number gives it."""
     lifetime: Period
     """The entity's lifetime: the period during which it exists."""
-    attributes: dict[str, AttributeValue]
+    attributes: dict[str, JsonValue]
     """The entity's attributes, those of its entity type and of the types above it, by name: the
     whole version in force at the as-of instant of the dataset with the lowest priority number,
-    type by type, or null when none is in force. Numeric values are strings, to keep every digit;
-    dates are ISO dates and timestamps ISO 8601 timestamps with the offset of the response's
-    time zone; a code is its code and a reference the key of the entity it names. A float's NaN
-    and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
+    type by type, or null when none is in force."""
 
     @classmethod
     def of(cls, entity: EntityType) -> Entity:
@@ -71,14 +56,7 @@ class Entity(ResponseModel):
         )
 
 
-def entity_id(text: str) -> int:
-    """The entity id `text` writes. Raises ValueError when it writes none."""
-    if not text.isascii() or not text.isdigit():
-        raise ValueError(f"{text!r} is not an entity id, which is a whole number")
-    return int(text)
-
-
-EntityId = Annotated[int, read_with(entity_id), WithJsonSchema({"type": "integer"})]
+EntityId = Annotated[int, NumericId("entity")]
 """An entity's numeric id, as a path parameter. (Not a `type` alias: Pydantic would make it a
 component of its own, which a parameter can't refer to.)"""
 

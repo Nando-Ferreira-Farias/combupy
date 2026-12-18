@@ -25,16 +25,16 @@ import io
 import json
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
-from pydantic import Field, WithJsonSchema
+from pydantic import Field
 from starlette.responses import StreamingResponse
 
 from combupy.json_values import json_value
 from combupy.timeseries import BatchedResult
 from combupy.timeseries.reads import INSTANT_COLUMNS
 from combupy.web.formats import Format
-from combupy.web.responses import JSON_MEDIA_TYPE, ResponseModel, json_body
+from combupy.web.responses import JSON_MEDIA_TYPE, JsonValue, ResponseModel, json_body
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -52,17 +52,6 @@ type ValueType = Annotated[
 ]
 """`combupy.timeseries.ValueType`, with its description for the OpenAPI document, which a type
 alias has only from a `Field`."""
-
-type Cell = Annotated[
-    Any,
-    WithJsonSchema(
-        {
-            "type": ["string", "number", "boolean", "null"],
-            "description": "A value of a record: see the records of the points a query reads.",
-        }
-    ),
-]
-"""A value of a record, as JSON writes it (see `Points.records`)."""
 
 
 class Points(ResponseModel):
@@ -88,13 +77,11 @@ class Points(ResponseModel):
     """In the wide format, the pivoted columns' dimension values: by column name, each pivoted
     dimension's value, by the dimension's name. A column is named after those values, joined by
     `|`. Empty in the long format."""
-    records: list[list[Cell]]
+    records: list[list[JsonValue]]
     """Each row's values, in the order of `names`, sorted by the dimensions' values, then by
-    `ref_ts` (and `issue_ts`). An entity dimension's value is the entity's key; `ref_ts` and
-    `issue_ts` are ISO 8601 timestamps with the offset of `time_zone`. A point's value is a
-    number, a string for a `numeric` value (to keep every digit) or for `text`, a boolean for
-    `bool`, or null for no value, as is a pivoted column without a point in the row. A float's
-    NaN and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
+    `ref_ts` (and `issue_ts`). An entity dimension's value is the entity's key, and `ref_ts` and
+    `issue_ts` have the offset of `time_zone`. A point without a value is null, as is a pivoted
+    column without a point in the row."""
 
     @classmethod
     def without_records(cls, result: BatchedResult) -> Points:

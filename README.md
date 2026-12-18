@@ -16,10 +16,13 @@ true at any instant, according to the best dataset.
 - **Time series.** Tickers hold points by dimensions that can be the registry's entities, and
   forecasts keep every issue. One query model, built in Python or written as JSON, filters,
   reduces, pivots and resamples them, in one SQL statement.
+- **HTTP API.** `combupy runserver` serves the registry and the time series, read-only, to any
+  program that speaks HTTP: entities as of any instant, and points as JSON, CSV, Arrow or Parquet,
+  described by an OpenAPI document.
 
-combupy 0.2 adds the time series, which the
-[time-series tutorial](https://nando-ferreira-farias.github.io/combupy/stable/tutorial/timeseries.html)
-walks through. An HTTP API (0.3) is planned.
+combupy 0.3 adds the HTTP API, which the
+[HTTP API tutorial](https://nando-ferreira-farias.github.io/combupy/stable/tutorial/api.html)
+walks through.
 
 ## Installation
 
@@ -30,6 +33,9 @@ pip install combupy
 ```
 
 Time series also need TimescaleDB, and the `timeseries` extra: `pip install "combupy[timeseries]"`.
+
+The HTTP API needs the `api` extra, `pip install "combupy[api]"`, and points as Arrow or Parquet
+also the `arrow` extra. A project that `startproject` writes depends on `combupy[api]`.
 
 ## Quick start
 
@@ -69,6 +75,13 @@ from grid.models import Commune
 
 for commune in Commune.objects.as_of(datetime(2019, 6, 1, tzinfo=UTC)):
     print(commune.key, commune.name)
+```
+
+Serve the registry over HTTP, for development. The OpenAPI document is at
+`http://127.0.0.1:8000/openapi.json`:
+
+```console
+combupy runserver
 ```
 
 The [documentation](https://nando-ferreira-farias.github.io/combupy/) starts with a tutorial that

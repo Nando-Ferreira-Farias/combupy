@@ -25,16 +25,15 @@ import io
 import json
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated
 
-from pydantic import Field
 from starlette.responses import StreamingResponse
 
 from combupy.json_values import json_value
-from combupy.timeseries import BatchedResult
+from combupy.timeseries import BatchedResult, definitions
 from combupy.timeseries.reads import INSTANT_COLUMNS
 from combupy.web.formats import Format
-from combupy.web.responses import JSON_MEDIA_TYPE, JsonValue, ResponseModel, json_body
+from combupy.web.responses import JSON_MEDIA_TYPE, Described, JsonValue, ResponseModel, json_body
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -43,15 +42,14 @@ if TYPE_CHECKING:
 BATCH_SIZE = 1000
 """How many records an answer of points reads from the database, and writes, at a time."""
 
-type ValueType = Annotated[
-    Literal["float", "int", "numeric", "bool", "text"],
-    Field(
-        description="The type of a ticker's values: `float`, `int` (whole numbers), `numeric`"
-        " (decimals, which keep every digit), `bool` or `text`."
+ValueType = Annotated[
+    definitions.ValueType,
+    Described(
+        "The type of a ticker's values: `float`, `int` (whole numbers), `numeric` (decimals, which"
+        " keep every digit), `bool` or `text`."
     ),
 ]
-"""`combupy.timeseries.ValueType`, with its description for the OpenAPI document, which a type
-alias has only from a `Field`."""
+"""`combupy.timeseries.ValueType`, with its description for the OpenAPI document."""
 
 
 class Points(ResponseModel):

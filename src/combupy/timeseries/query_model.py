@@ -113,14 +113,11 @@ type DimensionValue = Annotated[
         " an entity's id (an integer) or its key (a string)."
     ),
 ]
-"""A dimension's value in a query: text for a value dimension; for an entity dimension, an
-entity's id (an integer) or its key (a string)."""
 
 type DimensionValueList = Annotated[
     list[DimensionValue],
     Field(min_length=1, description="A list of at least one dimension value."),
 ]
-"""A list of at least one dimension value."""
 
 
 def _listed(value: Any) -> Any:
@@ -145,8 +142,6 @@ type Instant = Annotated[
         " timestamp without an offset local time, in the query's time zone."
     ),
 ]
-"""An instant in a query: an ISO timestamp, or a plain date. Plain dates and naive timestamps are
-read in the query's time zone."""
 
 
 def dimension_problems(ticker: Ticker, named: Collection[str]) -> list[str]:
@@ -297,7 +292,7 @@ type Aggregation = Annotated[
 ]
 
 AGGREGATIONS: tuple[Aggregation, ...] = ("sum", "mean", "min", "max", "count")
-"""How points may be aggregated. Each ignores NULL values, and gives NULL for only NULL ones."""
+"""Every `Aggregation`, in order."""
 
 NUMERIC_VALUE_TYPES: tuple[ValueType, ...] = ("float", "int", "numeric")
 """The value types whose points may be aggregated."""
@@ -348,7 +343,6 @@ type Operation = Annotated[
         " `keep`, `reduce` or `pivot`."
     ),
 ]
-"""A dimension operation, in its object form."""
 
 type WrittenOperation = Annotated[
     DimensionValue | DimensionValueList | Literal["keep", "pivot"] | Operation,
@@ -359,8 +353,6 @@ type WrittenOperation = Annotated[
         ' reserved: a filter by the value `keep` is written `["keep"]`.'
     ),
 ]
-"""A dimension operation as a query may write it: a value or a list of values to filter by, the
-word `keep` or `pivot` for the operation over every value, or an operation's object."""
 
 OPERATION_FORMS: dict[str, type[Operation]] = {
     "filter": Filter,
@@ -469,8 +461,6 @@ type IssueMode = Annotated[
         ' issued at one `issue_ts`; `"all"` reads every point, with `issue_ts` as a column.'
     ),
 ]
-"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`, `"known_at"`
-(known at now), `{"at": <instant>}` or `"all"`."""
 
 
 _EVERY_UNITS = ("minute", "hour", "day", "week", "month", "year")

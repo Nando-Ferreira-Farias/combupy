@@ -16,13 +16,14 @@ the range, `tz` and the issue mode from the query string
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy import timeseries
+from combupy.timeseries import definitions
 from combupy.web.api.values import points_response
 from combupy.web.encoders import ValueType
 from combupy.web.paging import Key, KeysetPageParameters, PageParameters
@@ -35,22 +36,22 @@ from combupy.web.parameters import (
     malformed_parameters,
 )
 from combupy.web.problems import not_found_if_missing
-from combupy.web.responses import Page, ResponseModel
+from combupy.web.responses import Described, Page, ResponseModel
 
-type TimeAxisMode = Annotated[
-    Literal["single", "double"],
-    Field(
-        description="Whether a ticker's points carry `ref_ts` only (`single`), or `ref_ts` and"
-        " `issue_ts` (`double`), such as a forecast's runs or a figure's revisions."
+TimeAxisMode = Annotated[
+    definitions.TimeAxisMode,
+    Described(
+        "Whether a ticker's points carry `ref_ts` only (`single`), or `ref_ts` and `issue_ts`"
+        " (`double`), such as a forecast's runs or a figure's revisions."
     ),
 ]
 """`combupy.timeseries.TimeAxisMode`, with its description for the OpenAPI document."""
 
-type DimensionKind = Annotated[
-    Literal["entity", "value"],
-    Field(
-        description="What a dimension's values are: entities of one entity type (`entity`), or"
-        " plain text (`value`)."
+DimensionKind = Annotated[
+    definitions.DimensionKind,
+    Described(
+        "What a dimension's values are: entities of one entity type (`entity`), or plain text"
+        " (`value`)."
     ),
 ]
 """`combupy.timeseries.definitions.DimensionKind`, with its description for the OpenAPI

@@ -5,14 +5,14 @@ These lists fit one page: their `next` is always null.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
-from pydantic import Field
 from starlette.requests import Request
 
+from combupy import facts
 from combupy.datasets import datasets
 from combupy.registry import current
-from combupy.web.responses import Page, ResponseModel
+from combupy.web.responses import Described, Page, ResponseModel
 
 
 class EntityType(ResponseModel):
@@ -80,15 +80,14 @@ def list_hierarchies(request: Request) -> Hierarchies:
     )
 
 
-type DatasetKind = Annotated[
-    Literal["curated", "source", "derived"],
-    Field(
-        description="What a dataset is: `curated` (a curated folder), `source` (a loader) or"
-        " `derived` (a derivation)."
+DatasetKind = Annotated[
+    facts.DatasetKind,
+    Described(
+        "What a dataset is: `curated` (a curated folder), `source` (a loader) or `derived` (a"
+        " derivation)."
     ),
 ]
-"""`combupy.facts.DatasetKind`, with its description for the OpenAPI document, which a type alias
-has only from a `Field`."""
+"""`combupy.facts.DatasetKind`, with its description for the OpenAPI document."""
 
 
 class Dataset(ResponseModel):

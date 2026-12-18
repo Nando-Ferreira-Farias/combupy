@@ -22,7 +22,9 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, Field, GetJsonSchemaHandler, WithJsonSchema
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import core_schema
 from starlette.responses import Response
 
 from combupy.json_values import json_value
@@ -36,6 +38,22 @@ class ResponseModel(BaseModel):
     API (`Model.model_validate(obj)`)."""
 
     model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True, frozen=True)
+
+
+class Described:
+    """The marker of an alias of the Python API's, such as `combupy.timeseries.ValueType`, that
+    gives its schema in the OpenAPI document a description: `Annotated[Alias, Described(text)]`,
+    so that the web layer describes the alias rather than copies it."""
+
+    def __init__(self, description: str) -> None:
+        self.description = description
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        json_schema = handler(schema)
+        handler.resolve_ref_schema(json_schema)["description"] = self.description
+        return json_schema
 
 
 type JsonValue = Annotated[

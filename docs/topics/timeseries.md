@@ -75,8 +75,9 @@ changes and deletes them to match, or makes them from Python, as a loader that m
 tickers does. Keep a project's tickers all in the files, or all in Python: once `data/tickers.tsv`
 exists, `combupy apply` deletes the tickers it doesn't list.
 
-`get_ticker(code)` reads a ticker's definition, and `tickers()` every ticker's, by code. An unknown
-ticker raises `LookupError`. A refused definition raises `TickerError`, whose `problems` list every
+`get_ticker(code)` reads a ticker's definition, and `tickers()` every ticker's, by code, or a page
+of them: `tickers(after="FPOWERGEN", limit=100)` reads at most 100, whose codes come after
+`FPOWERGEN`. An unknown ticker raises `LookupError`. A refused definition raises `TickerError`, whose `problems` list every
 reason, having changed nothing:
 
 ```text

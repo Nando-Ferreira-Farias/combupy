@@ -179,7 +179,7 @@ class QuerySet[E: EntityType]:
             lineage = catalog.lineage(row.code)
             values: tuple[object, ...] = tuple(row)[5:]
             entities.append(
-                cast(type[E], catalog.entity_types[row.code].declaration)(
+                cast(type[E], catalog.entity_type_class(row.code))(
                     id=row.id,
                     key=row.key,
                     name=row.name,
@@ -358,10 +358,7 @@ def entities(code: str) -> Manager[EntityType]:
 
     Raises `LookupError` for a code the catalog doesn't have.
     """
-    catalog = current().catalog
-    if code not in catalog.entity_types:
-        raise LookupError(f"there is no entity type {code}")
-    return Manager(cast(type["EntityType"], catalog.entity_types[code].declaration))
+    return Manager(current().catalog.entity_type_class(code))
 
 
 def entity(id: int, instant: InstantLike | None = None) -> EntityType:
@@ -379,7 +376,7 @@ def entity(id: int, instant: InstantLike | None = None) -> EntityType:
         code = connection.execute(query.where(is_id(t.entity.c.id, id))).scalar_one_or_none()
     if code is None:
         raise DoesNotExist(f"there is no entity {id}")
-    declaration = cast(type["EntityType"], registry.catalog.entity_types[code].declaration)
+    declaration = registry.catalog.entity_type_class(code)
     return QuerySet(declaration, current_instant(instant)).get(id=id)
 
 
@@ -409,7 +406,7 @@ def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> Enti
             if not connection.execute(sa.select(used)).scalar():
                 raise LookupError(f"there is no alias scheme {scheme}")
             return None
-    declaration = cast(type["EntityType"], registry.catalog.entity_types[type_code].declaration)
+    declaration = registry.catalog.entity_type_class(type_code)
     return QuerySet(declaration, at).by_alias(scheme, code)
 
 

@@ -32,12 +32,11 @@ import dataclasses
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any
 
 import sqlalchemy as sa
 
 from combupy.facts import Alias, AttributeVersion, Claim, Dataset, Edge, Fact, facts_of
-from combupy.models import EntityType
 from combupy.periods import InstantLike, Period
 from combupy.query import current_instant
 from combupy.registry import current
@@ -115,7 +114,7 @@ def entity_facts(entity: str | int, instant: InstantLike | None = None) -> Entit
         if row is None:
             raise LookupError(f"there is no entity {entity}")
         lifetime = Period.from_range(row.lifetime)
-        found = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
+        found = registry.catalog.entity_type_class(row.code)(
             id=row.id, key=row.key, name=row.name, lifetime=lifetime
         )
         datasets = {

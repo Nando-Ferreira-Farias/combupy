@@ -154,10 +154,7 @@ def relation(code: str) -> RelationManager[Relation]:
 
     Raises `LookupError` for a code the catalog doesn't have.
     """
-    catalog = current().catalog
-    if code not in catalog.relations:
-        raise LookupError(f"there is no relation {code}")
-    return RelationManager(cast(type["Relation"], catalog.relations[code].declaration))
+    return RelationManager(current().catalog.relation_class(code))
 
 
 def position(version: Relation) -> tuple[str | int, ...]:

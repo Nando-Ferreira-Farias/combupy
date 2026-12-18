@@ -23,13 +23,14 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 from combupy.models import (
     Attribute,
     Code,
     CodeTable,
     CodeTableMeta,
+    EntityType,
     EntityTypeMeta,
     Hierarchy,
     HierarchyMeta,
@@ -182,6 +183,27 @@ class Catalog:
         """The code tables by code."""
         self.relations: Mapping[str, RelationInfo] = {r.code: r for r in relations}
         """The relations by code."""
+
+    def entity_type_class(self, code: str) -> type[EntityType]:
+        """The class that declares the entity type `code`. Raises LookupError for a code the
+        catalog doesn't have."""
+        if code not in self.entity_types:
+            raise LookupError(f"there is no entity type {code}")
+        return cast("type[EntityType]", self.entity_types[code].declaration)
+
+    def hierarchy_class(self, code: str) -> type[Hierarchy]:
+        """The class that declares the hierarchy `code`. Raises LookupError for a code the catalog
+        doesn't have."""
+        if code not in self.hierarchies:
+            raise LookupError(f"there is no hierarchy {code}")
+        return cast("type[Hierarchy]", self.hierarchies[code].declaration)
+
+    def relation_class(self, code: str) -> type[Relation]:
+        """The class that declares the relation `code`. Raises LookupError for a code the catalog
+        doesn't have."""
+        if code not in self.relations:
+            raise LookupError(f"there is no relation {code}")
+        return cast("type[Relation]", self.relations[code].declaration)
 
     def lineage(self, code: str) -> list[str]:
         """The codes of the entity type `code` and of every type above it, nearest first."""

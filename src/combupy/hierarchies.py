@@ -33,7 +33,7 @@ import dataclasses
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast, overload
+from typing import TYPE_CHECKING, Any, overload
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -222,10 +222,7 @@ def hierarchy(code: str) -> HierarchyManager:
 
     Raises `LookupError` for a code the catalog doesn't have.
     """
-    hierarchies = current().catalog.hierarchies
-    if code not in hierarchies:
-        raise LookupError(f"there is no hierarchy {code}")
-    return HierarchyManager(cast("type[Hierarchy]", hierarchies[code].declaration))
+    return HierarchyManager(current().catalog.hierarchy_class(code))
 
 
 def descendant_ids(
@@ -376,7 +373,7 @@ def _entities(
         .where(t.entity.c.id == sa.any_(array))
     )
     return {
-        row.id: cast("type[EntityType]", registry.catalog.entity_types[row.code].declaration)(
+        row.id: registry.catalog.entity_type_class(row.code)(
             id=row.id, key=row.key, name=row.name, lifetime=Period.from_range(row.lifetime)
         )
         for row in connection.execute(query)

@@ -3,9 +3,9 @@
 A combupy server answers the query model's queries over HTTP, read-only: a query sent over HTTP
 and the same query read in Python give the same points. `combupy runserver` serves a project at
 `http://127.0.0.1:8000` while it is developed, and the examples ask that address with curl: ask
-the user for the address of any other server. A new project serves combupy's routes under
-`/api/`, and the server's OpenAPI document, at `/openapi.json`, describes every route, parameter
-and answer.
+the user for the address of any other server. A new project serves combupy's
+**built-in routes** under `/api/`, and the server's OpenAPI document, at `/openapi.json`,
+describes every route, parameter and answer.
 
 ## Steps
 
@@ -123,7 +123,7 @@ curl 'http://127.0.0.1:8000/api/tickers?limit=1'
 ```
 
 The points are never paged: they come whole, or not at all. A query that reads more rows than
-the point cap, API_MAX_POINTS (1,000,000 by default; a row of the wide format counts once), is
+the **point cap**, API_MAX_POINTS (1,000,000 by default; a row of the wide format counts once), is
 refused before any point is sent, with its row count and the cap in `detail`: narrow its range,
 resample it, or reduce a dimension.
 

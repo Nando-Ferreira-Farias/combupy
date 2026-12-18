@@ -19,7 +19,8 @@ them to a page::
     results, next = parameters.paged(request, read[: parameters.limit + 1], lambda e: e.id)
 
 A list ordered by a composite key gives its parameters model `KeysetPageParameters` instead, whose
-`after` holds the key's values, and its read checks that they are a position of its results.
+`after` holds the key's values, and `from_cursor` reads after them, answering 400 when they aren't
+a position of its results.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from starlette.requests import Request
 from combupy.conf import digits
 from combupy.registry import current
 from combupy.schema.tables import BIGINT
-from combupy.web.parameters import Parameters, problem, read_with
+from combupy.web.parameters import Parameters, malformed_parameter, problem, read_with
 
 type Key = tuple[int | str, ...]
 """The values of a composite key, which orders a list whose results have no numeric id."""
@@ -162,3 +163,14 @@ class KeysetPageParameters(_Pages):
     limit: Limit = _limit_field()
     """The most results the page holds. Default: the project's API_PAGE_LIMIT setting (100
     unless set), and at most its API_MAX_PAGE_LIMIT (1000 unless set)."""
+
+    def from_cursor[T](self, request: Request, read: Callable[[Key], T]) -> T:
+        """What `read` makes of the cursor's key, which `after` holds, such as a read of the
+        results after it. `read` raises ValueError when the key isn't a position in the list's
+        order, as the cursor of another list holds: a bad request (400), naming `cursor`."""
+        assert self.after is not None, "the request gives no cursor"
+        try:
+            return read(self.after)
+        except ValueError:
+            given = request.query_params["cursor"]
+            raise malformed_parameter("cursor", str(not_a_cursor(given))) from None

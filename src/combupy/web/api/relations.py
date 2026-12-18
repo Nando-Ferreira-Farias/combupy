@@ -18,8 +18,8 @@ from combupy.models import Relation
 from combupy.registry import current
 from combupy.relations import position, relation
 from combupy.web.api.catalog import Dataset
-from combupy.web.paging import KeysetPageParameters, not_a_cursor
-from combupy.web.parameters import AsOfParameters, NumericId, malformed_parameter
+from combupy.web.paging import KeysetPageParameters
+from combupy.web.parameters import AsOfParameters, NumericId
 from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
@@ -79,11 +79,7 @@ def list_relation_versions(request: Request) -> Response:
     if parameters.entity is not None:
         read = read.naming(parameters.entity)
     if parameters.after is not None:
-        try:
-            read = read.after(parameters.after)
-        except ValueError:  # The cursor of another list.
-            cursor = request.query_params["cursor"]
-            raise malformed_parameter("cursor", str(not_a_cursor(cursor))) from None
+        read = parameters.from_cursor(request, read.after)
     found, next = parameters.paged(request, read[: parameters.limit + 1], position)
     page = RelationVersions(results=[RelationVersion.of(version) for version in found], next=next)
     return json_response(page, time_zone=parameters.time_zone)

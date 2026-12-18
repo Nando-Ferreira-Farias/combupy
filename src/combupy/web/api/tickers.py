@@ -25,14 +25,13 @@ from starlette.responses import Response
 from combupy import timeseries
 from combupy.web.api.values import points_response
 from combupy.web.encoders import ValueType
-from combupy.web.paging import KeysetPageParameters, PageParameters, not_a_cursor
+from combupy.web.paging import Key, KeysetPageParameters, PageParameters
 from combupy.web.parameters import (
     IssueParameters,
     NumericId,
     Parameters,
     RangeParameters,
     Undeclared,
-    malformed_parameter,
     malformed_parameters,
 )
 from combupy.web.problems import not_found_if_missing
@@ -131,17 +130,19 @@ def list_tickers(request: Request) -> Tickers:
     """The tickers, each with its definition, in the order of their codes, by code point (upper
     case before lower case)."""
     parameters = TickerListParameters.from_request(request)
-    after = None
-    if parameters.after is not None:
-        match parameters.after:
-            case (str() as code,):
-                after = code
-            case _:  # The cursor of another list.
-                cursor = request.query_params["cursor"]
-                raise malformed_parameter("cursor", str(not_a_cursor(cursor)))
+    after = None if parameters.after is None else parameters.from_cursor(request, _ticker_code)
     found = timeseries.tickers(after=after, limit=parameters.limit + 1)
     results, next = parameters.paged(request, found, lambda ticker: (ticker.code,))
     return Tickers(results=[Ticker.of(ticker) for ticker in results], next=next)
+
+
+def _ticker_code(key: Key) -> str:
+    """The code of the ticker that the key of a cursor of the tickers' list holds. Raises
+    ValueError when it holds none."""
+    match key:
+        case (str() as code,):
+            return code
+    raise ValueError(f"{key!r} holds no ticker's code")
 
 
 class TickerParameters(Parameters):

@@ -7,28 +7,21 @@ in process would be pytest's.
 
 from __future__ import annotations
 
-import os
-import signal
 import socket
 import subprocess
 import sys
-import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
 
-import httpx2
 import pytest
 
 from combupy.cli import main
+from tests.servers import READY_TIMEOUT, Server, free_port, serving
 from tests.support import Project, run
 
 COMBUPY = Path(sys.executable).parent / "combupy"
 """The `combupy` script of the environment the tests run in."""
-
-READY_TIMEOUT = 30.0
-"""How long a server may take to start answering, or to stop, in seconds."""
 
 
 @pytest.fixture
@@ -84,71 +77,18 @@ def test_without_combupy_api_it_is_a_usage_error_saying_to_install_it(
     )
 
 
-@dataclass
-class Server:
-    """A running `combupy runserver`."""
-
-    process: subprocess.Popen[str]
-    url: str
-    """The URL of the address it serves, without a trailing slash."""
-    errors: Path
-    """The file its standard error goes to, which uvicorn logs to."""
-
-    def get(self, path: str) -> httpx2.Response:
-        return httpx2.get(f"{self.url}{path}", timeout=5)
-
-    def wait_until_answering(self, path: str = "/openapi.json") -> None:
-        """Wait until the server answers a request for `path` with 200 OK."""
-        deadline = time.monotonic() + READY_TIMEOUT
-        while time.monotonic() < deadline:
-            assert self.process.poll() is None, f"runserver exited:\n{self.errors.read_text()}"
-            try:
-                if self.get(path).status_code == 200:
-                    return
-            except httpx2.TransportError:  # Not serving yet, or reloading.
-                pass
-            time.sleep(0.1)
-        pytest.fail(
-            f"runserver didn't answer {path} in {READY_TIMEOUT} s:\n{self.errors.read_text()}"
-        )
-
-    def stop(self) -> tuple[int, str]:
-        """Stop the server as Ctrl+C does, and return its exit code and what it printed to its
-        standard output."""
-        self.process.send_signal(signal.SIGINT)
-        out, _ = self.process.communicate(timeout=READY_TIMEOUT)
-        return self.process.returncode, out
-
-
 @contextmanager
 def runserver(root: Path, *arguments: str) -> Iterator[Server]:
     """Run `combupy runserver` from the project's root on a free port, with `arguments` after the
     address, until it answers. Whatever is still running is killed afterwards."""
     port = free_port()
-    errors = root.parent / "runserver.err"
-    with errors.open("w") as stderr:
-        process = subprocess.Popen(
-            [COMBUPY, "runserver", f"127.0.0.1:{port}", *arguments],
-            cwd=root,
-            stdout=subprocess.PIPE,
-            stderr=stderr,
-            text=True,
-            start_new_session=True,  # So that the server's processes can be killed together.
-        )
-    try:
-        server = Server(process, f"http://127.0.0.1:{port}", errors)
-        server.wait_until_answering()
+    with serving(
+        [COMBUPY, "runserver", f"127.0.0.1:{port}", *arguments],
+        url=f"http://127.0.0.1:{port}",
+        cwd=root,
+        output=root.parent / "runserver.out",
+    ) as server:
         yield server
-    finally:
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.communicate()
-
-
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
 
 
 def test_it_serves_the_project_s_openapi_document_until_stopped(plain_project: Project) -> None:

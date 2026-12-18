@@ -6,11 +6,15 @@ Each code block of a page is a step, run in the order of the page:
 
 - A `console` block holds commands, each on a line that starts with `$ `, and what each prints
   (its standard output and error) on the lines after it. What it prints must match what the page
-  shows, where `...` matches anything, as in doctests. A command must succeed, unless what the
-  page shows of it is an error (`combupy: error: ...`). `cd DIR` and `export NAME=VALUE` change
-  the folder and the environment of the later commands. Every other command runs as a process
-  (not through a shell), with this Python environment's scripts first on the PATH, so that
-  `combupy` and `python` are this checkout's.
+  shows, where `...` matches anything, as in doctests, or be the JSON that the page shows,
+  indented or not, in the same order: the HTTP API answers JSON on one line, without a newline at
+  its end. A command must succeed, unless what the page shows of it is an error (`combupy:
+  error: ...`). `cd DIR` and `export NAME=VALUE` change the folder and the environment of the
+  later commands. Every other command runs as a process (not through a shell), with this Python
+  environment's scripts first on the PATH, so that `combupy` and `python` are this checkout's.
+- `combupy runserver` runs in the background, as in a terminal of its own, until the end of the
+  page. The reader waits until it answers, and what it has printed by then must match what the
+  page shows. The end of the page stops it, as Ctrl+C does, and so does a step that fails.
 - A `pycon` block is part of a Python session started in the working folder. The session's
   examples run as doctests: what each prints must match what the page shows. A run of `pycon`
   blocks with only prose between them is one session.
@@ -23,8 +27,12 @@ Each code block of a page is a step, run in the order of the page:
 
 Any other code block fails the page: a runnable page shows nothing that the reader can't run.
 
-The reader stands in for the reader's setup in one way: `export COMBUPY_DATABASE_URL=...` gives
-the test's database, whatever URL the page shows.
+The reader stands in for the reader's setup in two ways:
+
+- `export COMBUPY_DATABASE_URL=...` gives the test's database, whatever URL the page shows;
+- `combupy runserver` serves at a free port, whatever address the page shows (`127.0.0.1:8000`
+  by default). The later commands of the page reach it at the address the page shows, and that
+  address stands for it in what they print, such as the `next` links of a page of results.
 """
 
 from __future__ import annotations
@@ -32,6 +40,7 @@ from __future__ import annotations
 import ast
 import difflib
 import doctest
+import json
 import os
 import re
 import shlex
@@ -39,10 +48,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from markdown_it import MarkdownIt
+
+from tests.servers import Server, free_port, serving
 
 SCRIPTS = Path(sys.executable).parent
 """This Python environment's scripts, `combupy` and `python` among them."""
@@ -50,6 +62,14 @@ SCRIPTS = Path(sys.executable).parent
 DATABASE_URL = "COMBUPY_DATABASE_URL"
 ERROR = "combupy: error: "
 """What a command's output shows when it fails, as the page shows it."""
+
+SERVER = ["combupy", "runserver"]
+"""The command that runs the development server, which keeps running while the page's later steps
+run."""
+ADDRESS = re.compile(r"[^:\s]+:[0-9]+")
+"""A server's address, `HOST:PORT`."""
+DEFAULT_ADDRESS = "127.0.0.1:8000"
+"""Where `combupy runserver` serves when the page gives no address."""
 
 
 class StepFailed(AssertionError):
@@ -73,6 +93,17 @@ def function_lines(path: Path, name: str) -> tuple[int, int]:
     docstring = isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
     first = body[1] if docstring and len(body) > 1 else body[0]
     return first.lineno - 1, body[-1].end_lineno or body[-1].lineno
+
+
+def shows(shown: str, printed: str) -> bool:
+    """Whether a page that shows `shown` of a command's output shows what it `printed`: the same
+    text, where `...` matches anything, or the same JSON, in the same order, however indented."""
+    if doctest.OutputChecker().check_output(shown, printed, doctest.ELLIPSIS):
+        return True
+    try:
+        return json.dumps(json.loads(shown)) == json.dumps(json.loads(printed))
+    except ValueError:
+        return False
 
 
 def line_numbers(ranges: str) -> set[int]:
@@ -162,6 +193,13 @@ class Reader:
     environment: dict[str, str] = field(default_factory=base_environment)
     commands: list[str] = field(default_factory=list)
     """The commands run so far, as the pages write them, and `python` for each Python session."""
+    servers: list[Server] = field(default_factory=list)
+    """The development servers that the pages started, each stopped at the end of its page."""
+    addresses: dict[str, str] = field(default_factory=dict)
+    """The address that each development server of the page serves at, by the address the page
+    shows."""
+    running: ExitStack = field(default_factory=ExitStack)
+    """What the page started that the end of the page stops."""
 
     def __post_init__(self) -> None:
         self.cwd = self.root
@@ -177,7 +215,20 @@ class Reader:
         return copy
 
     def follow(self, page: Path) -> None:
-        """Run every step of `page`. Raises `StepFailed` at the first step that fails."""
+        """Run every step of `page`. Raises `StepFailed` at the first step that fails.
+
+        The development servers that the page starts run until its end, or until a step fails.
+        """
+        started = len(self.servers)
+        with self.running:
+            self.steps(page)
+            for server in self.servers[started:]:
+                exit_code, _ = server.stop()
+                if exit_code != 0:
+                    raise StepFailed(f"{page}: the server exited with {exit_code} when stopped")
+        self.addresses = {}
+
+    def steps(self, page: Path) -> None:
         session: list[Block] = []
         for block in blocks(page):
             if block.language == "pycon":
@@ -237,15 +288,64 @@ class Reader:
             name, _, value = words[1].partition("=")
             self.environment[name] = self.database_url if name == DATABASE_URL else value
             return
-        result = self.process(words)
+        if words[: len(SERVER)] == SERVER:
+            self.serve(block, command, words, shown)
+            return
+        result = self.process([self.served(word) for word in words])
         expected = "".join(f"{line}\n" for line in shown)
-        if not doctest.OutputChecker().check_output(expected, result.stdout, doctest.ELLIPSIS):
+        printed = self.as_shown(result.stdout)
+        if printed and not printed.endswith("\n"):  # As curl prints a JSON answer.
+            printed += "\n"
+        if not shows(expected, printed):
             raise StepFailed(
-                f"{block.where()}: `{command}` printed:\n{result.stdout}\nbut the page shows:\n"
-                f"{expected}"
+                f"{block.where()}: `{command}` printed:\n{printed}\nbut the page shows:\n{expected}"
             )
         if result.returncode != 0 and ERROR not in expected:
             raise StepFailed(f"{block.where()}: `{command}` exited with {result.returncode}")
+
+    def serve(self, block: Block, command: str, words: list[str], shown: list[str]) -> None:
+        """Start the development server in the background, as in a terminal of its own, at a free
+        port that stands for the address the page shows, and wait until it answers. What it has
+        printed then must match what the page shows."""
+        address = f"127.0.0.1:{free_port()}"
+        shown_address = next((word for word in words if ADDRESS.fullmatch(word)), None)
+        if shown_address is None:
+            shown_address, words = DEFAULT_ADDRESS, [*words, address]
+        else:
+            words = [address if word == shown_address else word for word in words]
+        self.addresses[shown_address] = address
+        output = Path(self.running.enter_context(tempfile.TemporaryDirectory())) / "server.out"
+        try:
+            server = self.running.enter_context(
+                serving(
+                    words,
+                    url=f"http://{address}",
+                    cwd=self.cwd,
+                    output=output,
+                    environment=self.environment,
+                )
+            )
+        except AssertionError as error:
+            raise StepFailed(f"{block.where()}: `{command}` doesn't serve: {error}") from None
+        self.servers.append(server)
+        expected = "".join(f"{line}\n" for line in shown)
+        printed = self.as_shown(server.printed())
+        if not shows(expected, printed):
+            raise StepFailed(
+                f"{block.where()}: `{command}` printed:\n{printed}\nbut the page shows:\n{expected}"
+            )
+
+    def served(self, text: str) -> str:
+        """`text`, with each address the page shows a server at replaced by the one it serves at."""
+        for shown, address in self.addresses.items():
+            text = text.replace(shown, address)
+        return text
+
+    def as_shown(self, text: str) -> str:
+        """`text`, with each address a server serves at replaced by the one the page shows."""
+        for shown, address in self.addresses.items():
+            text = text.replace(address, shown)
+        return text
 
     def write(self, block: Block) -> None:
         """Write the file that the block's caption names, or add the block to it."""

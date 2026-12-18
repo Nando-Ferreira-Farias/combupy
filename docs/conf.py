@@ -40,6 +40,7 @@ extensions = [
     "llms_txt",  # In _ext.
     "combupy_reference",  # In _ext.
     "query_model_reference",  # In _ext.
+    "http_reference",  # In _ext.
 ]
 exclude_patterns = [
     "_build",

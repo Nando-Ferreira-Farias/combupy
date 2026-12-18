@@ -112,6 +112,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         # Pass points on as the server streams them, rather than once they have all arrived.
         proxy_buffering off;
+        # Room for a large header: Combupy-Columns, in an answer of a wide pivot in CSV.
+        proxy_buffer_size 64k;
+        proxy_buffers 8 64k;
     }
 }
 ```
@@ -122,6 +125,12 @@ server {
   proxy that checks a token, such as oauth2-proxy, serves the same purpose.
 - With `proxy_buffering off`, a large answer of points reaches the caller as the database reads
   it.
+- `proxy_buffer_size` is the room for the server's headers, 4 or 8 KB by default. An answer of
+  points in CSV holds its `columns` map in the `Combupy-Columns` header, which a pivot of many
+  columns makes tens of kilobytes long: with too little room, nginx answers 502 instead.
+  `proxy_buffers` grows with it, as nginx needs its buffers at least as large. The caller's HTTP
+  client may need room too: ask for Arrow or Parquet, which carry the map in their metadata, for a
+  pivot of thousands of columns.
 
 ## Running as a service
 

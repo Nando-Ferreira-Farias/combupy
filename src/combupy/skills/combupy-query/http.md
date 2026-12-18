@@ -105,7 +105,8 @@ or `parquet`) chooses another, and wins over the `Accept` header, whose media ty
 
 - CSV: a row of `names`, then a row for each record. A value is written as JSON writes it, a
   boolean as `true` or `false`, and no value as an empty field, as is empty text. The `columns`
-  map is in the `Combupy-Columns` header, as JSON.
+  map is in the `Combupy-Columns` header, as JSON, which a pivot of many columns makes too large
+  for some clients and proxies: ask for Arrow or Parquet then.
 - Arrow (a stream of record batches) and Parquet: a column for each of `names`, of the type of
   its values, with the `columns` map in the schema's metadata, under `columns`. The server needs
   `combupy[arrow]` for them. A `numeric` value is text, as JSON writes it, every digit kept: cast

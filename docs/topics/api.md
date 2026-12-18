@@ -241,7 +241,10 @@ Each format holds the same records:
 - **CSV** is `text/csv; charset=utf-8`: a row of the names, then a row for each record. A value
   is written as JSON writes it, every digit of a `numeric` value kept, but a boolean is `true` or
   `false`, and no value is an empty field, which is written as an empty text value is. The
-  `Combupy-Columns` header holds the `columns` map, as JSON: `{}` when nothing is pivoted.
+  `Combupy-Columns` header holds the `columns` map, as JSON: `{}` when nothing is pivoted. A wide
+  pivot makes the header large, tens of kilobytes for a thousand columns, more than some proxies
+  and HTTP clients take by default (see {doc}`/howto/deploy`); Arrow and Parquet carry the map in
+  their metadata instead.
 - **Arrow** is an IPC stream, with a record batch for each 1,000 records, and **Parquet** a file,
   with row groups of 100,000 records. Both have a column for each name: a dimension's holds text,
   `ref_ts` and `issue_ts` are timestamps in microseconds in the query's time zone, and the values'

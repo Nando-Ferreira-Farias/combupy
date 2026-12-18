@@ -67,6 +67,17 @@ def test_a_new_project_s_server_files_import_and_serve_the_built_in_routes(
         assert "/api/datasets" in response.json()["paths"]
 
 
+def test_startproject_s_help_names_what_it_writes(
+    project: Project, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = main(["help", "startproject"])
+
+    assert exit_code == 0
+    help_text = " ".join(capsys.readouterr().out.split())
+    for written in ["settings module", "models package", "urls.py", "asgi.py", "wsgi.py", "skills"]:
+        assert written in help_text, written
+
+
 def test_startproject_writes_the_project_into_the_directory_given(
     project: Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:

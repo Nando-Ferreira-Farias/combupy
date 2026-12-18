@@ -50,6 +50,7 @@ from combupy.facts import AttributeVersion, Claim, Dataset
 from combupy.models import Attribute, DoesNotExist
 from combupy.periods import InstantLike, Period
 from combupy.registry import Registry, current
+from combupy.schema.tables import is_id
 
 if TYPE_CHECKING:
     from combupy.models import EntityType
@@ -85,6 +86,14 @@ def as_of(instant: InstantLike) -> Iterator[None]:
         yield
     finally:
         _as_of.reset(token)
+
+
+def _written(at: datetime, given: InstantLike | None) -> str:
+    """The instant `at`, which a read was `given`, as a message writes it: in the time zone of
+    an instant given with one, such as a request's, else in UTC."""
+    if isinstance(given, datetime) and given.tzinfo is not None:
+        at = at.astimezone(given.tzinfo)
+    return at.isoformat()
 
 
 def current_instant(instant: InstantLike | None = None) -> InstantLike | None:
@@ -138,7 +147,7 @@ class QuerySet[E: EntityType]:
         if len(found) == 1:
             return found[0]
         matching = ", ".join(f"{lookup}={value!r}" for lookup, value in lookups.items())
-        at = registry.instant(self.instant).isoformat()
+        at = _written(registry.instant(self.instant), self.instant)
         if not found:
             raise self.entity_type.DoesNotExist(
                 f"no {self._code()} entity matches {matching} as of {at}"
@@ -170,7 +179,7 @@ class QuerySet[E: EntityType]:
             lineage = catalog.lineage(row.code)
             values: tuple[object, ...] = tuple(row)[5:]
             entities.append(
-                cast(type[E], catalog.entity_types[row.code].declaration)(
+                cast(type[E], catalog.entity_type_class(row.code))(
                     id=row.id,
                     key=row.key,
                     name=row.name,
@@ -349,10 +358,7 @@ def entities(code: str) -> Manager[EntityType]:
 
     Raises `LookupError` for a code the catalog doesn't have.
     """
-    catalog = current().catalog
-    if code not in catalog.entity_types:
-        raise LookupError(f"there is no entity type {code}")
-    return Manager(cast(type["EntityType"], catalog.entity_types[code].declaration))
+    return Manager(current().catalog.entity_type_class(code))
 
 
 def entity(id: int, instant: InstantLike | None = None) -> EntityType:
@@ -367,21 +373,21 @@ def entity(id: int, instant: InstantLike | None = None) -> EntityType:
     t = registry.tables
     query = sa.select(t.entity_type.c.code).join_from(t.entity, t.entity_type)
     with registry.engine.connect() as connection:
-        code = connection.execute(query.where(t.entity.c.id == id)).scalar_one_or_none()
+        code = connection.execute(query.where(is_id(t.entity.c.id, id))).scalar_one_or_none()
     if code is None:
         raise DoesNotExist(f"there is no entity {id}")
-    declaration = cast(type["EntityType"], registry.catalog.entity_types[code].declaration)
+    declaration = registry.catalog.entity_type_class(code)
     return QuerySet(declaration, current_instant(instant)).get(id=id)
 
 
 def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> EntityType | None:
     """The entity that `code`, in another system's alias `scheme`, meant at `instant` (default:
     the innermost `combupy.as_of`'s instant, or now), whatever its type: an instance of its own
-    type's class, as a read of its type gives it. None if the code meant no entity then, as for
-    a scheme no dataset uses.
+    type's class, as a read of its type gives it. None if the code meant no entity then.
 
     A code means one entity at a time, across all datasets, and may pass from one entity to
-    another over time, even to an entity of another type.
+    another over time, even to an entity of another type. Raises `LookupError` for a scheme that
+    no alias has, at any time.
     """
     registry = current()
     t = registry.tables
@@ -395,9 +401,12 @@ def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> Enti
     )
     with registry.engine.connect() as connection:
         type_code = connection.execute(query).scalar_one_or_none()
-    if type_code is None:
-        return None
-    declaration = cast(type["EntityType"], registry.catalog.entity_types[type_code].declaration)
+        if type_code is None:
+            used = sa.exists().where(alias.c.scheme == scheme)
+            if not connection.execute(sa.select(used)).scalar():
+                raise LookupError(f"there is no alias scheme {scheme}")
+            return None
+    declaration = registry.catalog.entity_type_class(type_code)
     return QuerySet(declaration, at).by_alias(scheme, code)
 
 

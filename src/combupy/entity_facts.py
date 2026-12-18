@@ -32,15 +32,15 @@ import dataclasses
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any
 
 import sqlalchemy as sa
 
 from combupy.facts import Alias, AttributeVersion, Claim, Dataset, Edge, Fact, facts_of
-from combupy.models import EntityType
 from combupy.periods import InstantLike, Period
 from combupy.query import current_instant
 from combupy.registry import current
+from combupy.schema.tables import is_id
 from combupy.state import rank
 from combupy.sync.aliases import AliasTable
 from combupy.sync.edges import EdgeTable
@@ -105,14 +105,16 @@ def entity_facts(entity: str | int, instant: InstantLike | None = None) -> Entit
             t.entity_type.c.code,
         )
         .join_from(t.entity, t.entity_type)
-        .where(t.entity.c.id == entity if isinstance(entity, int) else t.entity.c.key == entity)
+        .where(
+            is_id(t.entity.c.id, entity) if isinstance(entity, int) else t.entity.c.key == entity
+        )
     )
     with registry.engine.connect() as connection:
         row = connection.execute(query).one_or_none()
         if row is None:
             raise LookupError(f"there is no entity {entity}")
         lifetime = Period.from_range(row.lifetime)
-        found = cast(type[EntityType], registry.catalog.entity_types[row.code].declaration)(
+        found = registry.catalog.entity_type_class(row.code)(
             id=row.id, key=row.key, name=row.name, lifetime=lifetime
         )
         datasets = {

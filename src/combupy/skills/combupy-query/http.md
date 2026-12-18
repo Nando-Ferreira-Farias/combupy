@@ -105,12 +105,12 @@ or `parquet`) chooses another, and wins over the `Accept` header, whose media ty
 
 - CSV: a row of `names`, then a row for each record. A value is written as JSON writes it, a
   boolean as `true` or `false`, and no value as an empty field, as is empty text. The `columns`
-  map is in the `Combupy-Columns` header, as JSON.
+  map is in the `Combupy-Columns` header, as JSON, which a pivot of many columns makes too large
+  for some clients and proxies: ask for Arrow or Parquet then.
 - Arrow (a stream of record batches) and Parquet: a column for each of `names`, of the type of
   its values, with the `columns` map in the schema's metadata, under `columns`. The server needs
-  `combupy[arrow]` for them. A `numeric` value is rounded to 18 places, and NaN, the infinities
-  and values of more than 20 digits before the point are null: read a `numeric` ticker as JSON or
-  CSV when every digit counts.
+  `combupy[arrow]` for them. A `numeric` value is text, as JSON writes it, every digit kept: cast
+  its column to a decimal type to compute with it.
 
 ## Lists and the point cap
 
@@ -124,8 +124,9 @@ curl 'http://127.0.0.1:8000/api/tickers?limit=1'
 
 The points are never paged: they come whole, or not at all. A query that reads more rows than
 the **point cap**, API_MAX_POINTS (1,000,000 by default; a row of the wide format counts once), is
-refused before any point is sent, with its row count and the cap in `detail`: narrow its range,
-resample it, or reduce a dimension.
+refused before any point is sent, with its row count and the cap in `detail`. On the values
+route, narrow its range, resample it, or reduce a dimension; on a series' points, narrow its
+range.
 
 ## Errors
 
@@ -138,9 +139,9 @@ an unknown ticker or a dimension without an operation.
 
 | Status | Means | Then |
 | --- | --- | --- |
-| 400 | a malformed parameter, named in `parameter`; a body that isn't JSON; more than one issue mode for a series' points; or a series filter of a dimension the ticker lacks, or of an entity by anything but its id | fix each parameter, or the body's JSON |
+| 400 | a malformed or missing parameter, or one given twice, named in `parameter`; a body that isn't JSON; more than one issue mode for a series' points; or a series filter of a dimension the ticker lacks, or of an entity by anything but its id | fix each parameter, or the body's JSON |
 | 404 | an unknown ticker, series or entity type, or a path that no route matches (an unknown entity key gives an empty page instead) | check the code or the id, and the route |
-| 406 | a `format` or `Accept` that asks for no format of the route, or for Arrow or Parquet from a server without `combupy[arrow]` | ask for `json`, `csv`, `arrow` or `parquet`: JSON or CSV from a server without `combupy[arrow]` |
+| 406 | a `format` or `Accept` that asks for no format of the route (only the routes of points answer more than JSON), or for Arrow or Parquet from a server without `combupy[arrow]` | ask for `json`, `csv`, `arrow` or `parquet` on the routes of points, `json` elsewhere: JSON or CSV from a server without `combupy[arrow]` |
 | 413 | a query that reads more rows than the point cap | narrow the range, resample, or reduce |
-| 422 | a query refused: a body that states a field the path or the query string gives, a body the query model can't read, or a query unfit for the ticker, with the problems `QueryError` lists in Python ([query-model.md](query-model.md), Refusals), an issue mode on a single-axis ticker included | fix every item |
+| 422 | a query refused: a body that states a field the path or the query string gives, a body the query model can't read (with the dimensions it leaves out or names unknown; its other problems come once the model reads it), or a query unfit for the ticker, with the problems `QueryError` lists in Python ([query-model.md](query-model.md), Refusals), an issue mode on a single-axis ticker included | fix every item |
 | 503 | every connection to the database is in use for longer than DATABASE_POOL_TIMEOUT | send it again later |

@@ -53,7 +53,7 @@ Reading a query raises `QueryError` with those problems.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -74,6 +74,7 @@ from pydantic_core import PydanticCustomError
 
 from combupy.conf import time_zone as known_time_zone
 from combupy.periods import PeriodError, instant, length_parts, length_pattern
+from combupy.schema.tables import BIGINT
 from combupy.text import listed
 from combupy.timeseries.definitions import (
     Dimension,
@@ -95,6 +96,12 @@ def _dimension_value(value: Any) -> Any:
             "a dimension's value is text, or an entity's id or key, not {value}",
             {"value": repr(value)},
         )
+    if isinstance(value, int) and value not in BIGINT:
+        raise PydanticCustomError(
+            "entity_id",
+            "an entity's id is a 64-bit integer, and {value} is beyond its range",
+            {"value": value},
+        )
     return value
 
 
@@ -106,14 +113,11 @@ type DimensionValue = Annotated[
         " an entity's id (an integer) or its key (a string)."
     ),
 ]
-"""A dimension's value in a query: text for a value dimension; for an entity dimension, an
-entity's id (an integer) or its key (a string)."""
 
 type DimensionValueList = Annotated[
     list[DimensionValue],
     Field(min_length=1, description="A list of at least one dimension value."),
 ]
-"""A list of at least one dimension value."""
 
 
 def _listed(value: Any) -> Any:
@@ -138,8 +142,22 @@ type Instant = Annotated[
         " timestamp without an offset local time, in the query's time zone."
     ),
 ]
-"""An instant in a query: an ISO timestamp, or a plain date. Plain dates and naive timestamps are
-read in the query's time zone."""
+
+
+def dimension_problems(ticker: Ticker, named: Collection[str]) -> list[str]:
+    """What makes a query that gives an operation to each dimension `named` unfit for `ticker`:
+    the dimensions it leaves out, and those the ticker lacks. It needs only the names, so that
+    a query the query model can't read is checked too, as the HTTP API's values route does."""
+    found = []
+    names = [dimension.name for dimension in ticker.dimensions]
+    if missing := [name for name in names if name not in named]:
+        verb = "has" if len(missing) == 1 else "have"
+        found.append(
+            f"every dimension needs an operation, and the {dimensions_named(missing)} {verb} none"
+        )
+    if unknown := [name for name in named if name not in names]:
+        found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
+    return found
 
 
 class QueryError(RefusedError):
@@ -274,7 +292,7 @@ type Aggregation = Annotated[
 ]
 
 AGGREGATIONS: tuple[Aggregation, ...] = ("sum", "mean", "min", "max", "count")
-"""How points may be aggregated. Each ignores NULL values, and gives NULL for only NULL ones."""
+"""Every `Aggregation`, in order."""
 
 NUMERIC_VALUE_TYPES: tuple[ValueType, ...] = ("float", "int", "numeric")
 """The value types whose points may be aggregated."""
@@ -325,7 +343,6 @@ type Operation = Annotated[
         " `keep`, `reduce` or `pivot`."
     ),
 ]
-"""A dimension operation, in its object form."""
 
 type WrittenOperation = Annotated[
     DimensionValue | DimensionValueList | Literal["keep", "pivot"] | Operation,
@@ -336,8 +353,6 @@ type WrittenOperation = Annotated[
         ' reserved: a filter by the value `keep` is written `["keep"]`.'
     ),
 ]
-"""A dimension operation as a query may write it: a value or a list of values to filter by, the
-word `keep` or `pivot` for the operation over every value, or an operation's object."""
 
 OPERATION_FORMS: dict[str, type[Operation]] = {
     "filter": Filter,
@@ -446,8 +461,6 @@ type IssueMode = Annotated[
         ' issued at one `issue_ts`; `"all"` reads every point, with `issue_ts` as a column.'
     ),
 ]
-"""How a query reads a double-axis ticker's issues: `{"known_at": <instant>}`, `"known_at"`
-(known at now), `{"at": <instant>}` or `"all"`."""
 
 
 _EVERY_UNITS = ("minute", "hour", "day", "week", "month", "year")
@@ -562,16 +575,7 @@ class Query(_Strict):
         """What makes the query unfit for `ticker`'s definition, if anything, with the `under`
         selectors that name a hierarchy the entity `catalog` lacks. An entity an `under` selector
         names is only looked for in the database: see `read_points`."""
-        found = []
-        names = [dimension.name for dimension in ticker.dimensions]
-        missing = [name for name in names if name not in self.dimensions]
-        unknown = [name for name in self.dimensions if name not in names]
-        if missing:
-            verb = "has" if len(missing) == 1 else "have"
-            named = dimensions_named(missing)
-            found.append(f"every dimension needs an operation, and the {named} {verb} none")
-        if unknown:
-            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
+        found = dimension_problems(ticker, self.dimensions)
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))

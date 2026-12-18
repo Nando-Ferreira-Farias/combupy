@@ -23,9 +23,9 @@ authenticates its callers (see {doc}`/howto/deploy`).
 
 The API needs the `api` extra: `pip install "combupy[api]"`. It brings Starlette, the web framework
 that the API is built on, the uvicorn server, a2wsgi, which runs the application under WSGI
-servers, and Pydantic. Plain `combupy` leaves them out, so that a project that doesn't serve its
-data stays lean. A project's `pyproject.toml`, as `startproject` writes it, depends on plain
-`combupy`: make its dependency `combupy[api]` when it serves its data.
+servers, and Pydantic. A project's `pyproject.toml`, as `startproject` writes it, depends on
+`combupy[api]`, so that installing the project installs them. Plain `combupy` leaves them out:
+a project that doesn't serve its data may depend on it alone, and stay lean.
 
 A project serves its data through three files of its package, which `startproject` writes, and
 which {doc}`/howto/add-the-server-files` adds to a project made before combupy 0.3:
@@ -54,10 +54,13 @@ OpenAPI document: http://127.0.0.1:8000/openapi.json
 - It serves at `127.0.0.1:8000` by default, which only your machine reaches. Give another address
   as `HOST:PORT`, such as `0.0.0.0:8000` for every network interface: only that form is accepted,
   not a port alone, nor an IPv6 address.
+- It serves the `application` of the project's `asgi.py`, the module `asgi` beside the
+  `ROOT_URLCONF` module, as a production server does: a change to `asgi.py`, such as middleware
+  around the application, is served too.
 - When a Python file changes in one of the project's packages, it starts again on the changed
   code, and reads the settings anew.
 - It exits with 2 for an address that isn't `HOST:PORT`, an address it can't serve at, such as one
-  in use, and when `combupy[api]` is missing. Ctrl+C stops it.
+  in use, a project without an `asgi.py`, and when `combupy[api]` is missing. Ctrl+C stops it.
 
 It is for development only. In production, serve `asgi.py` with uvicorn, or `wsgi.py` with
 gunicorn, behind a reverse proxy: {doc}`/howto/deploy` shows how.
@@ -136,13 +139,15 @@ The registry's routes answer what the Python API reads.
   root. An entity that the hierarchy doesn't place at `as_of` has no ancestors and no descendants:
   the answer is 200, with no results. Only an unknown id or code is 404.
 - **Aliases.** `/api/aliases/{scheme}/{code}` answers the entity that another system's code meant
-  at `as_of`, as `/api/entities/{id}` does. A code that meant no entity then, or a scheme that the
-  registry has no alias of, answers 404: `cl.cut 08401 meant no entity as of …`. A code may hold a
-  `/`, which needs no encoding: `/api/aliases/cl.cen/T/1`.
+  at `as_of`, as `/api/entities/{id}` does. A code that meant no entity then answers 404, `cl.cut
+  08401 meant no entity as of …`, and so does a scheme that the registry has no alias of, at any
+  time: `there is no alias scheme cl.nowhere`. A code may hold a `/`, which needs no encoding:
+  `/api/aliases/cl.cen/T/1`.
 - **Relations.** `/api/relations/{code}/versions` lists the versions of a relation in force at
-  `as_of`, from every dataset, each with its dataset and priority, so that the caller chooses
-  between datasets: its `period`, its entities, by column, as keys, and its other columns. `entity`
-  keeps the versions that name an entity, by its id.
+  `as_of`, from every dataset, each with its dataset's key and priority, so that the caller
+  chooses between datasets, as a claim names them: its validity period (`valid`), its entities, by
+  column, as keys, and its other columns. `entity` keeps the versions that name an entity, by its
+  id.
 
 ## Time series
 
@@ -189,9 +194,12 @@ in `errors`:
 
 1. first, each field that the body can't state, pointing at it, such as `/ticker`;
 2. then, either the query model's errors, when it can't read the query, each pointing where it is
-   in the body, or else the query's problems against the ticker's definition, as `QueryError`
-   gives them in Python: a dimension left out or unknown, a reduction of values that aren't
-   numbers, an issue mode on a single-axis ticker, an unknown entity or hierarchy in `under`.
+   in the body, with the dimensions that the body leaves out or that the ticker lacks, which their
+   names alone show; or else the query's problems against the ticker's definition, as
+   `QueryError` gives them in Python: a dimension left out or unknown, a reduction of values that
+   aren't numbers, an issue mode on a single-axis ticker, an unknown entity or hierarchy in
+   `under`. A body that the query model can't read gets its other problems against the ticker
+   once its own are fixed.
 
 ```json
 {
@@ -227,22 +235,42 @@ formats. A format that can't be answered is 406, with one of these details:
   application/vnd.apache.arrow.stream or application/vnd.apache.parquet`;
 - `the arrow format needs pyarrow, which is missing: install combupy[arrow]`.
 
+Every other route answers JSON alone: `format=json`, or an `Accept` header that accepts
+`application/json`, is answered, and any other format is 406, naming `json` or
+`application/json`, once the request's other problems have been answered. The `format` parameter
+is given once: twice is a 400.
+
 Each format holds the same records:
 
 - **CSV** is `text/csv; charset=utf-8`: a row of the names, then a row for each record. A value
   is written as JSON writes it, every digit of a `numeric` value kept, but a boolean is `true` or
   `false`, and no value is an empty field, which is written as an empty text value is. The
-  `Combupy-Columns` header holds the `columns` map, as JSON: `{}` when nothing is pivoted.
+  `Combupy-Columns` header holds the `columns` map, as JSON: `{}` when nothing is pivoted. A wide
+  pivot makes the header large, tens of kilobytes for a thousand columns, more than some proxies
+  and HTTP clients take by default (see {doc}`/howto/deploy`); Arrow and Parquet carry the map in
+  their metadata instead.
 - **Arrow** is an IPC stream, with a record batch for each 1,000 records, and **Parquet** a file,
   with row groups of 100,000 records. Both have a column for each name: a dimension's holds text,
   `ref_ts` and `issue_ts` are timestamps in microseconds in the query's time zone, and the values'
-  column has the type of the values: `float64`, `int64`, `decimal128(38, 18)` for `numeric`,
-  `bool`, or `string` for `text`. The schema's metadata holds the `columns` map, as JSON, under
-  `columns`.
+  column has the type of the values: `float64`, `int64`, `bool`, or `string` for `text` and for
+  `numeric`. The schema's metadata holds the `columns` map, as JSON, under `columns`.
 
-Arrow and Parquet lose what their types can't hold: a `numeric` value is rounded to 18 decimal
-places, and one of more than 20 digits before the point, like a float's NaN and infinities, is
-null. JSON and CSV keep every value.
+A `numeric` value is text in Arrow and Parquet, written as JSON writes it, so that every format
+holds every value whole: each digit, and `NaN`, `Infinity` and `-Infinity`, which no decimal type
+of Arrow can hold. Cast the column to compute with it. A cast to a decimal type keeps the digits
+that the type has room for, and fails on a value that it can't hold, such as NaN, rather than lose
+it; a cast to `float64` reads every value, rounded to a float:
+
+```python
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+table = pq.read_table("points.parquet")  # An answer in Parquet, saved to a file.
+values = pc.cast(table["value"], pa.decimal128(38, 18))
+```
+
+polars casts the same way: `pl.col("value").cast(pl.Decimal(38, 18))`.
 
 pandas and polars read Parquet and CSV from a URL:
 
@@ -285,8 +313,10 @@ before any point is sent, with a 413:
 the query of POWERGEN reads 1500000 rows, more than the 1000000 a response may hold (API_MAX_POINTS): narrow its range, or resample it
 ```
 
-The cap counts rows, not values: a row of the wide format counts as one, however many columns it
-has.
+The detail ends with what the route can do to read fewer rows: the values route's says to narrow
+the range or resample, and a series' points' only to narrow the range, since they can't be
+resampled. The cap counts rows, not values: a row of the wide format counts as one, however many
+columns it has.
 
 Every check runs before the answer starts, since an error can't become a problem once it has. An
 error after that, such as the database going away, cuts the answer short, and the caller's HTTP
@@ -316,7 +346,9 @@ where it is in `pointer`, a JSON Pointer:
 
 The status says what went wrong:
 
-- 400 Bad Request: a malformed parameter, or a body that isn't JSON;
+- 400 Bad Request: a malformed parameter, a missing one that the route needs (`hierarchy: no value
+  is given, and the route needs one`), one given more than once, a series filter given twice
+  included, or a body that isn't JSON;
 - 404 Not Found: an unknown id or code, or a path that no route matches;
 - 405 Method Not Allowed: a method that the route doesn't answer, with the `Allow` header;
 - 406 Not Acceptable: a format that can't be answered;
@@ -397,7 +429,7 @@ urlpatterns = [
   server. An async view runs its database work with Starlette's `run_in_threadpool`.
 - The parameters model, a subclass of `combupy.web.parameters.Parameters` such as
   `AsOfParameters`, reads the path and query parameters: `from_request` answers 400, naming each
-  malformed one. The `combupy.web.paging` models page a list as the built-in routes do.
+  malformed or missing one. The `combupy.web.paging` models page a list as the built-in routes do.
 - A view answers an error by raising `combupy.web.problems.ProblemError` with its status and its
   problems: it becomes a problem as the built-in routes' do.
 - The OpenAPI document describes the route: the view's docstring describes it, and the models'

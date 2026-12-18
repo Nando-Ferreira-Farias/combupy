@@ -17,8 +17,12 @@ from typing import Any
 import pytest
 from openapi_spec_validator import OpenAPIV31SpecValidator, validate
 from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse, Response
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.testclient import TestClient
+
+from combupy.web.openapi import openapi_document
 
 OPENAPI_PATH = "/openapi.json"
 HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
@@ -291,3 +295,25 @@ def test_a_project_route_declared_without_models_appears_with_no_schema(
     )
     assert "requestBody" not in operation
     assert operation["responses"]["200"] == {"description": "OK"}
+
+
+def test_a_starlette_route_appears_with_its_view_s_description_and_no_schema() -> None:
+    def health(request: Request) -> Response:
+        """Whether the server answers."""
+        return PlainTextResponse("ok")
+
+    routes = [
+        Route("/health", health),
+        Mount("/v1", routes=[Route("/items/{id:int}", health, methods=["GET", "POST"])]),
+    ]
+
+    document = openapi_document(routes)
+
+    assert set(document["paths"]) == {"/health", "/v1/items/{id}"}
+    assert set(document["paths"]["/v1/items/{id}"]) == {"get", "post"}
+    operation = document["paths"]["/health"]["get"]
+    assert operation["description"] == "Whether the server answers."
+    assert operation["responses"]["200"] == {"description": "OK"}
+    assert "parameters" not in operation
+    assert "requestBody" not in operation
+    assert set(document["components"]["schemas"]) == {"Problem", "ProblemItem"}

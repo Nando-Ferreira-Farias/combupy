@@ -9,51 +9,29 @@ win. Having no numeric id, they are paged by that order's key
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
-from pydantic import WithJsonSchema
 from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy.models import Relation
 from combupy.registry import current
 from combupy.relations import position, relation
-from combupy.web.api.catalog import Dataset
-from combupy.web.api.entities import entity_id
-from combupy.web.paging import KeysetPageParameters, not_a_cursor
-from combupy.web.parameters import AsOfParameters, malformed_parameter, read_with
-from combupy.web.problems import ProblemError
-from combupy.web.responses import Page, Period, ResponseModel, json_response
-
-type ColumnValue = Annotated[
-    Any,
-    WithJsonSchema(
-        {
-            "type": ["string", "number", "boolean", "null"],
-            "description": "The value of a relation's column: see the columns of a relation"
-            " version.",
-        }
-    ),
-]
-"""A relation column's value, as JSON writes it (see `RelationVersion.columns`)."""
+from combupy.web.paging import KeysetPageParameters
+from combupy.web.parameters import AsOfParameters, NumericId
+from combupy.web.problems import not_found_if_missing
+from combupy.web.responses import JsonValue, Page, Period, StatedVersion, json_response
 
 
-class RelationVersion(ResponseModel):
+class RelationVersion(StatedVersion):
     """A dataset's version of a relation in force at the as-of instant: a typed, time-bound link
     between several entities, as that dataset states it."""
 
-    dataset: Dataset
-    """The dataset that states the version."""
-    period: Period
-    """The version's validity period."""
     entities: dict[str, str]
     """The keys of the entities the version links, by entity column, such as
     `{"machine": "cl.machine.m1", "site": "cl.site.s"}`."""
-    columns: dict[str, ColumnValue]
-    """The values of the relation's other columns, by name, written as an entity's attributes
-    are: numeric values are strings, to keep every digit; dates are ISO dates and timestamps ISO
-    8601 timestamps with the offset of the response's time zone; a code is its code. A float's
-    NaN and infinities are the strings `NaN`, `Infinity` and `-Infinity`."""
+    columns: dict[str, JsonValue]
+    """The values of the relation's other columns, by name."""
 
     @classmethod
     def of(cls, version: Relation) -> RelationVersion:
@@ -62,8 +40,9 @@ class RelationVersion(ResponseModel):
         assert code is not None
         info = current().catalog.relations[code]
         return cls(
-            dataset=Dataset.model_validate(version.dataset),
-            period=Period.model_validate(version.period),
+            dataset=version.dataset.key,
+            priority=version.dataset.priority,
+            valid=Period.model_validate(version.period),
             entities={name: getattr(version, name) for name in info.entities},
             columns={name: getattr(version, name) for name in info.columns},
         )
@@ -79,7 +58,7 @@ class RelationVersionsParameters(AsOfParameters, KeysetPageParameters):
 
     code: str
     """The relation's code, such as `supply`."""
-    entity: Annotated[int | None, read_with(entity_id), WithJsonSchema({"type": "integer"})] = None
+    entity: Annotated[int | None, NumericId("entity")] = None
     """Only the versions that name this entity, by its numeric id, in any of their entity
     columns."""
 
@@ -91,18 +70,14 @@ def list_relation_versions(request: Request) -> Response:
     number first). `entity` keeps the versions that name an entity. An unknown relation is not
     found (404)."""
     parameters = RelationVersionsParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         read = relation(parameters.code).as_of(parameters.as_of)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     if parameters.entity is not None:
         read = read.naming(parameters.entity)
     if parameters.after is not None:
-        try:
-            read = read.after(parameters.after)
-        except ValueError:  # The cursor of another list.
-            cursor = request.query_params["cursor"]
-            raise malformed_parameter("cursor", str(not_a_cursor(cursor))) from None
-    found, next = parameters.paged(request, read[: parameters.limit + 1], position)
+        read = parameters.from_cursor(request, read.after)
+    found, next = parameters.paged(
+        request, read[: parameters.limit + 1], lambda version: position(version).values()
+    )
     page = RelationVersions(results=[RelationVersion.of(version) for version in found], next=next)
     return json_response(page, time_zone=parameters.time_zone)

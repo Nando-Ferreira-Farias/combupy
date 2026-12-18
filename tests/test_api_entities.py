@@ -169,18 +169,24 @@ def test_an_entity_that_does_not_exist_at_the_instant_is_not_found(client: TestC
     m2 = entities("machine").as_of("2020-06-30").get(key="cl.machine.m2")
 
     response = client.get(f"/api/entities/{m2.id}", params={"as_of": "2024-07-01"})
+    in_utc = client.get(f"/api/entities/{m2.id}", params={"as_of": "2024-07-02", "tz": "UTC"})
 
     assert response.status_code == 404
+    # The instant is written in the request's time zone, as an answer's are: TIME_ZONE, or tz.
     assert problem_of(response)["detail"] == (
-        f"no machine entity matches id={m2.id} as of 2024-07-01T04:00:00+00:00"
+        f"no machine entity matches id={m2.id} as of 2024-07-01T00:00:00-04:00"
+    )
+    assert problem_of(in_utc)["detail"] == (
+        f"no machine entity matches id={m2.id} as of 2024-07-02T00:00:00+00:00"
     )
 
 
-def test_an_unknown_entity_id_is_not_found(client: TestClient) -> None:
-    response = client.get("/api/entities/999999")
+@pytest.mark.parametrize("id", ["999999", str(2**63)])  # The second, beyond a bigint.
+def test_an_unknown_entity_id_is_not_found(client: TestClient, id: str) -> None:
+    response = client.get(f"/api/entities/{id}")
 
     assert response.status_code == 404
-    assert problem_of(response)["detail"] == "there is no entity 999999"
+    assert problem_of(response)["detail"] == f"there is no entity {id}"
 
 
 def test_an_unknown_entity_type_is_not_found(client: TestClient) -> None:

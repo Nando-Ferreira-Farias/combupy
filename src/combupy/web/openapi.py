@@ -21,7 +21,8 @@ terms, for callers and coding agents, and so that the docs' HTTP reference can b
 the document. A model's description is its docstring, and a field's is its docstring (with
 `use_attribute_docstrings`, as `combupy.web.responses.ResponseModel` sets) or its
 `Field(description=...)`. Pydantic makes a schema of each type alias (`type Kind = ...`) too,
-which has a description only from a `Field` in its `Annotated` value.
+which has a description only from a `Field` in its `Annotated` value, or, for an alias of the
+Python API's that the web layer wraps, from `combupy.web.responses.Described`.
 
 To describe more of a route, declare it on `combupy.web.routing.ApiRoute`, then add it to the
 operation in `_operation`, and any model it names to the components in `_models`.
@@ -40,8 +41,8 @@ from pydantic.json_schema import JsonSchemaMode, JsonSchemaValue, models_json_sc
 from starlette.routing import BaseRoute, Mount, Route
 
 from combupy.text import listed
-from combupy.web.formats import FORMAT_PARAMETER, Format
-from combupy.web.parameters import Parameters
+from combupy.web.formats import Format
+from combupy.web.parameters import FORMAT_PARAMETER, Parameters
 from combupy.web.problems import PROBLEM_MEDIA_TYPE, Problem
 from combupy.web.responses import JSON_MEDIA_TYPE
 from combupy.web.routing import ApiRoute
@@ -75,41 +76,57 @@ def openapi_document(routes: Sequence[BaseRoute]) -> dict[str, Any]:
     }
 
 
-def _served(routes: Sequence[BaseRoute], prefix: str = "") -> Iterator[tuple[str, Route]]:
+def _served(routes: Sequence[BaseRoute], prefix: str = "") -> Iterator[tuple[str, ApiRoute]]:
     """Each route of `routes` in the schema, with its full path (as OpenAPI writes paths)."""
     for route in routes:
         if isinstance(route, Mount):
             yield from _served(route.routes, prefix + route.path)
         elif isinstance(route, Route) and route.include_in_schema:
-            yield prefix + route.path_format, route
+            yield prefix + route.path_format, _described(route)
 
 
-def _models(routes: Sequence[Route]) -> list[Use]:
+def _described(route: Route) -> ApiRoute:
+    """`route` as the document describes it: itself, when it is an `ApiRoute`; Starlette's own
+    route as an `ApiRoute` that declares nothing, at its path, with its view. The one place that
+    tells the two apart."""
+    if isinstance(route, ApiRoute):
+        return route
+    return ApiRoute(
+        route.path,
+        route.endpoint,
+        methods=route.methods or (),
+        name=route.name,
+        request_model=None,
+        response_model=None,
+    )
+
+
+def _models(routes: Sequence[ApiRoute]) -> list[Use]:
     """The models the document describes, each use once: the routes' own, and `Problem`."""
     uses: list[Use] = []
     for route in routes:
-        if isinstance(route, ApiRoute) and route.request_model is not None:
+        if route.request_model is not None:
             uses.append((route.request_model, "validation"))
-        if isinstance(route, ApiRoute) and route.response_model is not None:
+        if route.response_model is not None:
             uses.append((route.response_model, "serialization"))
     uses.append((Problem, "serialization"))
     return list(dict.fromkeys(uses))
 
 
-def _operation(route: Route, references: References) -> dict[str, Any]:
+def _operation(route: ApiRoute, references: References) -> dict[str, Any]:
     """The OpenAPI operation of one of `route`'s methods."""
     operation: dict[str, Any] = {}
     description = inspect.getdoc(route.endpoint)
     if description:
         operation["description"] = description
-    if isinstance(route, ApiRoute) and route.parameters is not None:
+    if route.parameters is not None:
         operation["parameters"] = _parameters(route, route.parameters)
     ok: dict[str, Any] = {"description": HTTPStatus.OK.phrase}
-    if isinstance(route, ApiRoute) and route.response_model is not None:
+    if route.response_model is not None:
         ok["content"] = {
             JSON_MEDIA_TYPE: {"schema": references[(route.response_model, "serialization")]}
         }
-    if isinstance(route, ApiRoute) and route.formats:
+    if route.formats:
         operation.setdefault("parameters", []).append(_format_parameter(route.formats))
         described = ok.get("content", {})  # JSON's, by the response model.
         ok["content"] = {
@@ -129,7 +146,7 @@ def _operation(route: Route, references: References) -> dict[str, Any]:
             "content": {PROBLEM_MEDIA_TYPE: {"schema": references[(Problem, "serialization")]}},
         },
     }
-    if isinstance(route, ApiRoute) and route.request_model is not None:
+    if route.request_model is not None:
         operation["requestBody"] = _request_body(route.request_model, references)
     return operation
 

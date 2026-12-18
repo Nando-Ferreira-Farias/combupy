@@ -44,6 +44,9 @@ __all__ = ["plants"]  # The fixture, imported for pytest to find here.
 
 pytestmark = pytest.mark.usefixtures("plants", "generation")
 
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
+
 
 @pytest.fixture
 def generation(plants: Registry) -> None:
@@ -489,6 +492,27 @@ def test_an_operations_short_json_form_reads_as_its_object_form(
     assert parsed.dimensions == {"fuel": model}
 
 
+def test_an_entity_id_beyond_a_bigint_is_refused_where_it_is() -> None:
+    with pytest.raises(ValidationError) as refused:
+        Query.model_validate(
+            {
+                "ticker": "FPOWERGEN",
+                "dimensions": {"power_plant": 2**63, "fuel": {"keep": {"exclude": [-(2**63) - 1]}}},
+            }
+        )
+
+    assert [(error["loc"], error["msg"]) for error in refused.value.errors()] == [
+        (
+            ("dimensions", "power_plant", "filter", 0),
+            "an entity's id is a 64-bit integer, and 9223372036854775808 is beyond its range",
+        ),
+        (
+            ("dimensions", "fuel", "keep", "exclude", 0),
+            "an entity's id is a 64-bit integer, and -9223372036854775809 is beyond its range",
+        ),
+    ]
+
+
 def test_operations_of_the_wrong_shape_are_refused_with_every_mistake() -> None:
     with pytest.raises(ValidationError) as refused:
         Query.model_validate(
@@ -524,6 +548,20 @@ def test_operations_of_the_wrong_shape_are_refused_with_every_mistake() -> None:
             "a dimension's value is text, or an entity's id or key, not True",
         ),
     ]
+
+
+def test_an_instant_beyond_the_years_a_timestamp_holds_is_refused() -> None:
+    with pytest.raises(
+        ValidationError,
+        match=f"'0001-01-01T00:00:00\\+14:00' {OUT_OF_RANGE}",
+    ):
+        query("FPOWERGEN").range("0001-01-01T00:00:00+14:00")
+    # The first local day of year 1 east of UTC starts in year 0, which no timestamp holds.
+    east = query("FPOWERGEN", time_zone="Asia/Tokyo").range("0001-01-01")
+    with pytest.raises(QueryError) as refused:
+        east.keep("power_plant").keep("fuel").keep("scenario").rows()
+
+    assert refused.value.problems == [f"from: '0001-01-01' {OUT_OF_RANGE}"]
 
 
 def test_a_value_dimension_kept_reduced_or_pivoted_with_numbers_is_refused() -> None:

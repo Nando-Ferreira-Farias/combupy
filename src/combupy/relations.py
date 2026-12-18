@@ -40,6 +40,7 @@ from combupy.facts import Dataset
 from combupy.periods import InstantLike, Period
 from combupy.query import current_instant, slice_bounds
 from combupy.registry import Registry, current
+from combupy.schema.tables import SMALLINT, is_id
 from combupy.text import listed
 
 if TYPE_CHECKING:
@@ -56,8 +57,8 @@ class RelationQuerySet[R: Relation]:
     """None: now, when the query runs."""
     entity: int | None = None
     """The id of an entity: only the versions that name it in one of their entity columns."""
-    following: tuple[str | int, ...] | None = None
-    """Only the versions after this position in the order (see `position`)."""
+    after_position: Position | None = None
+    """Only the versions after this position in the order."""
 
     def as_of(self, instant: InstantLike) -> RelationQuerySet[R]:
         """The versions in force at `instant`."""
@@ -68,22 +69,16 @@ class RelationQuerySet[R: Relation]:
         entity columns."""
         return dataclasses.replace(self, entity=entity)
 
-    def after(self, position: Sequence[str | int]) -> RelationQuerySet[R]:
+    def after(self, position: Position | Sequence[str | int]) -> RelationQuerySet[R]:
         """The versions among these that come after `position` in the order, such as the
-        `position` of the last version of a page, for the next page.
+        `position` of the last version of a page, for the next page: a `Position`, or its
+        `values()`, as a cursor holds them.
 
-        Raises ValueError for a position that isn't one of a version of the relation.
+        Raises ValueError for values that aren't a position of a version of the relation.
         """
-        info = _info(self.relation)
-        kinds = [*[str] * len(info.entities), int, str]
-        if len(position) != len(kinds) or any(
-            type(value) is not kind for value, kind in zip(position, kinds, strict=False)
-        ):
-            raise ValueError(
-                f"{tuple(position)!r} is not a position of a {info.code} version: give the keys"
-                f" of its {listed(list(info.entities))}, then its dataset's priority and key"
-            )
-        return dataclasses.replace(self, following=tuple(position))
+        if not isinstance(position, Position):
+            position = Position.read(position, _info(self.relation))
+        return dataclasses.replace(self, after_position=position)
 
     def __iter__(self) -> Iterator[R]:
         return iter(self._fetch(current()))
@@ -100,7 +95,7 @@ class RelationQuerySet[R: Relation]:
         table = t.relations[code]
         names = [*info.entities, *info.columns]
         entities = [t.relation_value(code, name) for name in info.entities]
-        order: list[sa.ColumnElement[Any]] = [
+        order: list[sa.ColumnElement[Any]] = [  # A `Position`'s values.
             *[key.collate("C") for key in entities],
             *t.dataset_rank(),
         ]
@@ -113,9 +108,10 @@ class RelationQuerySet[R: Relation]:
         )
         if self.entity is not None:
             ids = [table.c[column.column] for column in info.entities.values()]
-            query = query.where(sa.or_(*[id == self.entity for id in ids]))
-        if self.following is not None:
-            query = query.where(sa.tuple_(*order) > sa.tuple_(*map(sa.literal, self.following)))
+            query = query.where(sa.or_(*[is_id(id, self.entity) for id in ids]))
+        if self.after_position is not None:
+            after = self.after_position.values()
+            query = query.where(sa.tuple_(*order) > sa.tuple_(*map(sa.literal, after)))
         with registry.engine.connect() as connection:
             rows = connection.execute(query.offset(offset or None).limit(limit)).all()
         declaration = cast(type[R], info.declaration)
@@ -151,19 +147,49 @@ def relation(code: str) -> RelationManager[Relation]:
 
     Raises `LookupError` for a code the catalog doesn't have.
     """
-    catalog = current().catalog
-    if code not in catalog.relations:
-        raise LookupError(f"there is no relation {code}")
-    return RelationManager(cast(type["Relation"], catalog.relations[code].declaration))
+    return RelationManager(current().catalog.relation_class(code))
 
 
-def position(version: Relation) -> tuple[str | int, ...]:
-    """Where `version` stands in the order of its relation's reads: the keys of the entities in
+@dataclass(frozen=True)
+class Position:
+    """Where a version stands in the order of its relation's reads: the keys of the entities in
     its entity columns, in the relation's order, then its dataset's priority and key. A read
     `after` it goes on with the versions that follow it."""
+
+    keys: tuple[str, ...]
+    """The keys of the version's entities, in the order of the relation's entity columns."""
+    priority: int
+    """Its dataset's priority."""
+    dataset: str
+    """Its dataset's key."""
+
+    @classmethod
+    def read(cls, values: Sequence[str | int], info: RelationInfo) -> Position:
+        """The position whose `values()` are `values`, in the relation `info`. Raises ValueError
+        when they aren't a position of one of its versions."""
+        match values:
+            case [*keys, int() as priority, str() as dataset] if (
+                len(keys) == len(info.entities)
+                and all(type(key) is str for key in keys)
+                and type(priority) is int
+                and priority in SMALLINT
+            ):
+                return cls(tuple(str(key) for key in keys), priority, dataset)
+        raise ValueError(
+            f"{tuple(values)!r} is not a position of a {info.code} version: give the keys of its"
+            f" {listed(list(info.entities))}, then its dataset's priority and key"
+        )
+
+    def values(self) -> tuple[str | int, ...]:
+        """Its values, in the order of the reads: the keys, then the priority and the dataset."""
+        return (*self.keys, self.priority, self.dataset)
+
+
+def position(version: Relation) -> Position:
+    """Where `version` stands in the order of its relation's reads."""
     info = _info(type(version))
-    keys = [getattr(version, name) for name in info.entities]
-    return (*keys, version.dataset.priority, version.dataset.key)
+    keys = tuple(getattr(version, name) for name in info.entities)
+    return Position(keys, version.dataset.priority, version.dataset.key)
 
 
 def _info(relation: type[Relation]) -> RelationInfo:

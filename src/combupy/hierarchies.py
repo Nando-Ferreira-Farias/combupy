@@ -7,6 +7,7 @@
         GeoAdmin.objects.descendants("cl.region.nuble")     # the same, without Ñuble
         GeoAdmin.objects.ancestors("cl.site.s")             # Chillán at depth 1, then up
         GeoAdmin.objects.ancestor("cl.site.s", Region)      # Ñuble, whatever its depth
+        GeoAdmin.objects.nearest_ancestor("cl.site.s", Region)   # Ñuble, at depth 3
 
 `hierarchy` starts the same reads from a hierarchy's code, and the reads take an entity, its key
 or its numeric id, and an entity type as a class or a code::
@@ -32,7 +33,7 @@ import dataclasses
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast, overload
+from typing import TYPE_CHECKING, Any, overload
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -40,6 +41,7 @@ from sqlalchemy.dialects import postgresql
 from combupy.periods import InstantLike, Period
 from combupy.query import current_instant
 from combupy.registry import Registry, current
+from combupy.schema.tables import is_id
 
 if TYPE_CHECKING:
     from combupy.models import EntityType, Hierarchy
@@ -187,14 +189,24 @@ class HierarchyManager:
         changes depths, but not the answer. Raises `LookupError` for a key, an id or a code that
         names nothing.
         """
+        nearest = self.nearest_ancestor(entity, entity_type)
+        return None if nearest is None else nearest.entity
+
+    def nearest_ancestor(
+        self, entity: EntityType | str | int, entity_type: type[EntityType] | str
+    ) -> Ancestor | None:
+        """What `ancestor` reads, with its depth above `entity`: the nearest entity above it at
+        the instant whose type is `entity_type` (a class or a code) or a subtype of it; None if
+        there is none.
+
+        Raises `LookupError` for a key, an id or a code that names nothing.
+        """
         code = entity_type if isinstance(entity_type, str) else entity_type._meta.code
         catalog = current().catalog
         if code is None or code not in catalog.entity_types:
             raise LookupError(f"there is no entity type {code}")
         codes = catalog.subtypes(code)
-        return next(
-            (a.entity for a in self.ancestors(entity) if type(a.entity)._meta.code in codes), None
-        )
+        return next((a for a in self.ancestors(entity) if type(a.entity)._meta.code in codes), None)
 
     def _instant(self, registry: Registry) -> datetime:
         return registry.instant(current_instant(self.instant))
@@ -210,10 +222,7 @@ def hierarchy(code: str) -> HierarchyManager:
 
     Raises `LookupError` for a code the catalog doesn't have.
     """
-    hierarchies = current().catalog.hierarchies
-    if code not in hierarchies:
-        raise LookupError(f"there is no hierarchy {code}")
-    return HierarchyManager(cast("type[Hierarchy]", hierarchies[code].declaration))
+    return HierarchyManager(current().catalog.hierarchy_class(code))
 
 
 def descendant_ids(
@@ -336,8 +345,8 @@ def _entity_id(
     if not isinstance(entity, str | int):
         return entity.id
     t = registry.tables
-    named_by = t.entity.c.key if isinstance(entity, str) else t.entity.c.id
-    found = connection.execute(sa.select(t.entity.c.id).where(named_by == entity)).scalar()
+    named = t.entity.c.key == entity if isinstance(entity, str) else is_id(t.entity.c.id, entity)
+    found = connection.execute(sa.select(t.entity.c.id).where(named)).scalar()
     if found is None:
         raise LookupError(f"there is no entity {entity}")
     return int(found)
@@ -364,7 +373,7 @@ def _entities(
         .where(t.entity.c.id == sa.any_(array))
     )
     return {
-        row.id: cast("type[EntityType]", registry.catalog.entity_types[row.code].declaration)(
+        row.id: registry.catalog.entity_type_class(row.code)(
             id=row.id, key=row.key, name=row.name, lifetime=Period.from_range(row.lifetime)
         )
         for row in connection.execute(query)

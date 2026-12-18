@@ -10,6 +10,7 @@ from __future__ import annotations
 import socket
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -114,31 +115,91 @@ def test_it_prints_the_address_it_serves_and_the_openapi_document_s_url(
 
 
 def test_changing_the_project_s_code_reloads_the_server(plain_project: Project) -> None:
+    hello = """
+        from starlette.responses import PlainTextResponse
+
+        from combupy.web.api import api_routes
+        from combupy.web.routing import include, route
+
+
+        def hello(request):
+            return PlainTextResponse("Hello")
+
+
+        urlpatterns = [include("/api", api_routes()), route("/hello", hello)]
+        """
+
     with runserver(plain_project.root) as server:
         before = server.get("/hello")
-        # The server answering means its reloader has noted the files' times, which it compares
-        # the edit's with.
-        plain_project.write(
-            "demo/urls.py",
-            """
-            from starlette.responses import PlainTextResponse
-
-            from combupy.web.api import api_routes
-            from combupy.web.routing import include, route
-
-
-            def hello(request):
-                return PlainTextResponse("Hello")
-
-
-            urlpatterns = [include("/api", api_routes()), route("/hello", hello)]
-            """,
-        )
-        server.wait_until_answering("/hello")
+        edited_until_answering(server, plain_project, "demo/urls.py", hello, "/hello")
         after = server.get("/hello")
 
     assert before.status_code == 404
     assert after.text == "Hello"
+
+
+def edited_until_answering(
+    server: Server, project: Project, path: str, text: str, answering: str
+) -> None:
+    """Write `text` to the project's file `path` until the server answers `answering`.
+
+    uvicorn's reloader notes the files' times at its first look, a moment after it starts the
+    server, and then looks for later ones: an edit made before that first look is missed, until
+    the file is written again."""
+    deadline = time.monotonic() + READY_TIMEOUT
+    while True:
+        project.write(path, text)
+        try:
+            server.wait_until_answering(answering, timeout=1.0)
+            return
+        except AssertionError:
+            if time.monotonic() > deadline or server.process.poll() is not None:
+                raise
+
+
+def test_it_serves_the_application_of_the_project_s_asgi_py(plain_project: Project) -> None:
+    plain_project.write(
+        "demo/asgi.py",
+        """
+        from starlette.responses import PlainTextResponse
+
+        from combupy.web import get_asgi_application
+
+        api = get_asgi_application()
+
+
+        async def application(scope, receive, send):
+            if scope["type"] == "http" and scope["path"] == "/edited":
+                await PlainTextResponse("Edited by hand")(scope, receive, send)
+            else:
+                await api(scope, receive, send)
+        """,
+    )
+
+    with runserver(plain_project.root) as server:
+        edited = server.get("/edited")
+        document = server.get("/openapi.json")
+
+    assert edited.text == "Edited by hand"
+    assert document.status_code == 200
+
+
+def test_a_project_without_an_asgi_py_is_a_usage_error(plain_project: Project) -> None:
+    (plain_project.root / "demo" / "asgi.py").unlink()
+
+    finished = subprocess.run(
+        [COMBUPY, "runserver", f"127.0.0.1:{free_port()}"],
+        cwd=plain_project.root,
+        capture_output=True,
+        text=True,
+        timeout=READY_TIMEOUT,
+    )
+
+    assert (finished.returncode, finished.stdout) == (2, "")
+    assert finished.stderr == (
+        "combupy: error: runserver serves the application of demo.asgi, which the project lacks:"
+        " write demo/asgi.py as startproject does\n"
+    )
 
 
 def test_it_serves_the_project_with_the_settings_module_given(plain_project: Project) -> None:

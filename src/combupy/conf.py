@@ -154,14 +154,8 @@ def yes_or_no(variable: str) -> bool | str:
 
 
 def comma_separated(variable: str) -> list[str]:
-    """Its items separated by commas, such as `grid.models,grid.more_models`."""
+    """Its items separated by commas, such as `first,second`."""
     return [item.strip() for item in variable.split(",") if item.strip()]
-
-
-def comma_separated_origins(variable: str) -> list[str]:
-    """Its origins separated by commas, such as
-    `https://dashboard.example.com,http://localhost:3000`."""
-    return comma_separated(variable)
 
 
 @dataclass(frozen=True)
@@ -192,7 +186,7 @@ SETTINGS = (
     Setting("TIMESERIES_CHUNK_INTERVAL", timedelta(days=7), interval),
     Setting("ROOT_URLCONF", None, module_name),
     Setting("DEBUG", False, boolean, yes_or_no),
-    Setting("CORS_ALLOWED_ORIGINS", (), origins, comma_separated_origins),
+    Setting("CORS_ALLOWED_ORIGINS", (), origins, comma_separated),
     Setting("API_PAGE_LIMIT", 100, positive_integer, digits),
     Setting("API_MAX_PAGE_LIMIT", 1000, positive_integer, digits),
     Setting("API_MAX_POINTS", 1_000_000, positive_integer, digits),

@@ -22,7 +22,6 @@ from starlette.testclient import TestClient
 from combupy.registry import Registry
 from combupy.timeseries import create_ticker, write_points
 from combupy.web import get_asgi_application, get_wsgi_application
-from combupy.web.api.values import BATCH_SIZE
 from tests.support import Project
 from tests.test_api_values import python
 from tests.test_points import GENERATION, SANTIAGO, point
@@ -30,6 +29,8 @@ from tests.test_points import GENERATION, SANTIAGO, point
 FPOWERGEN = "/api/tickers/FPOWERGEN/values"
 HOURS = 600
 """How many hours of generation each series has."""
+BATCH = 1000
+"""How many records an answer of points sends at a time, as the HTTP API's topic guide says."""
 
 
 @pytest.fixture
@@ -74,7 +75,7 @@ def test_a_range_larger_than_a_batch_arrives_in_parts_and_holds_the_points_read_
     assert "content-length" not in response.headers  # Its length isn't known when it starts.
     assert len(parts) > 2
     answer = json.loads(b"".join(parts))
-    assert len(answer["records"]) > BATCH_SIZE
+    assert len(answer["records"]) > BATCH
     assert answer == python("FPOWERGEN", body)
 
 

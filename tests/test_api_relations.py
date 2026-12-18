@@ -11,7 +11,7 @@ dates are local days in America/Santiago, the demo project's TIME_ZONE.
 
 from __future__ import annotations
 
-import dataclasses
+import base64
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -23,21 +23,11 @@ from combupy.models import Relation
 from combupy.periods import Period
 from combupy.query import entities
 from combupy.relations import relation
-from tests.support import GRID
 
 pytestmark = pytest.mark.usefixtures("grid_data")
 
 SUPPLIES = "/api/relations/supply/versions"
 SANTIAGO = ZoneInfo("America/Santiago")
-
-SAMPLE = {
-    "key": "test.sample",
-    "kind": "curated",
-    "priority": 10,
-    "timezone": "America/Santiago",
-    "description": "Biobío and Ñuble around the 2018 split, and two sites with their machines.",
-}
-GRID_DATASET = dataclasses.asdict(GRID.dataset)
 
 
 def as_json(version: Relation) -> dict[str, Any]:
@@ -52,8 +42,9 @@ def as_json(version: Relation) -> dict[str, Any]:
     share = version.share  # type: ignore[attr-defined]
     assert isinstance(share, Decimal)
     return {
-        "dataset": dataclasses.asdict(version.dataset),
-        "period": instant(version.period),
+        "dataset": version.dataset.key,
+        "priority": version.dataset.priority,
+        "valid": instant(version.period),
         "entities": {"machine": version.machine, "site": version.site},  # type: ignore[attr-defined]
         "columns": {"share": str(share)},
     }
@@ -79,20 +70,23 @@ def test_every_dataset_s_version_in_force_comes_with_its_dataset(client: TestCli
     assert body == {
         "results": [
             {
-                "dataset": SAMPLE,
-                "period": {"from": "2015-03-01T00:00:00-03:00", "to": None},
+                "dataset": "test.sample",
+                "priority": 10,
+                "valid": {"from": "2015-03-01T00:00:00-03:00", "to": None},
                 "entities": {"machine": "cl.machine.m1", "site": "cl.site.s"},
                 "columns": {"share": "1"},
             },
             {
-                "dataset": GRID_DATASET,
-                "period": {"from": "2018-01-01T00:00:00-03:00", "to": None},
+                "dataset": "test.grid",
+                "priority": 50,
+                "valid": {"from": "2018-01-01T00:00:00-03:00", "to": None},
                 "entities": {"machine": "cl.machine.m1", "site": "cl.site.s"},
                 "columns": {"share": "0.8"},
             },
             {
-                "dataset": GRID_DATASET,
-                "period": {"from": "2018-01-01T00:00:00-03:00", "to": "2024-07-01T00:00:00-04:00"},
+                "dataset": "test.grid",
+                "priority": 50,
+                "valid": {"from": "2018-01-01T00:00:00-03:00", "to": "2024-07-01T00:00:00-04:00"},
                 "entities": {"machine": "cl.machine.m2", "site": "cl.site.t"},
                 "columns": {"share": "1"},
             },
@@ -106,8 +100,8 @@ def test_the_versions_in_force_are_those_of_the_as_of_instant(client: TestClient
     before_the_grid = page(client, as_of="2017-12-31")["results"]
     after_m2_ended = page(client, as_of="2024-07-01")["results"]
 
-    assert [version["dataset"]["key"] for version in before_the_grid] == ["test.sample"]
-    assert [(v["entities"]["machine"], v["dataset"]["key"]) for v in after_m2_ended] == [
+    assert [version["dataset"] for version in before_the_grid] == ["test.sample"]
+    assert [(v["entities"]["machine"], v["dataset"]) for v in after_m2_ended] == [
         ("cl.machine.m1", "test.sample"),
         ("cl.machine.m1", "test.grid"),
     ]
@@ -129,14 +123,15 @@ def test_an_entity_keeps_the_versions_that_name_it_in_any_entity_column(
 
     def supplies(body: dict[str, Any]) -> list[tuple[str, str, str]]:
         return [
-            (v["entities"]["machine"], v["entities"]["site"], v["dataset"]["key"])
-            for v in body["results"]
+            (v["entities"]["machine"], v["entities"]["site"], v["dataset"]) for v in body["results"]
         ]
 
     assert supplies(naming_site_s) == m1_supplies
     assert supplies(naming_m1) == m1_supplies
     assert supplies(naming_m2) == [("cl.machine.m2", "cl.site.t", "test.grid")]
     assert naming_chillan == {"results": [], "next": None}
+    for unknown in ["999999", str(2**63)]:  # The second, beyond a bigint.
+        assert page(client, as_of="2020-01-01", entity=unknown) == {"results": [], "next": None}
     site_s = entities("site").get(key="cl.site.s")
     read = relation("supply").as_of("2020-01-01").naming(site_s.id)
     assert naming_site_s["results"] == [as_json(version) for version in read]
@@ -165,7 +160,7 @@ def test_walking_next_of_an_entity_s_versions_keeps_the_entity(client: TestClien
     first = page(client, as_of="2020-01-01", entity=site_s, limit="1")
     second = client.get(first["next"]).json()
 
-    assert [version["dataset"]["key"] for version in first["results"]] == ["test.sample"]
+    assert [version["dataset"] for version in first["results"]] == ["test.sample"]
     assert second == {"results": [page(client, as_of="2020-01-01")["results"][1]], "next": None}
 
 
@@ -186,6 +181,15 @@ def test_an_unknown_relation_is_not_found(client: TestClient) -> None:
     assert problem_of(response)["errors"] == [{"detail": "there is no relation ownership"}]
 
 
+PRIORITY_BEYOND = (
+    base64.urlsafe_b64encode(b'["cl.machine.m1","cl.site.s",1180591620717411303424,"test.grid"]')
+    .decode()
+    .rstrip("=")
+)
+"""A cursor made by hand, as a page's is, of a position whose priority is 2**70."""
+NOT_A_CURSOR = "is not a cursor: use the next URL of the page before"
+
+
 @pytest.mark.parametrize(
     ("parameters", "name", "problem"),
     [
@@ -202,6 +206,8 @@ def test_an_unknown_relation_is_not_found(client: TestClient) -> None:
             "'WzVd' is not a cursor: use the next URL of the page before",
         ),
         ({"limit": "0"}, "limit", "0 is not a whole number from 1 to 1000"),
+        # A cursor made by hand, whose priority is beyond a dataset's.
+        ({"cursor": PRIORITY_BEYOND}, "cursor", f"{PRIORITY_BEYOND!r} {NOT_A_CURSOR}"),
     ],
 )
 def test_a_malformed_parameter_is_a_bad_request_naming_it(
@@ -245,5 +251,5 @@ def test_the_relation_route_is_described_with_its_parameters_and_response_model(
     assert operation["parameters"][0]["name"] == "code"
     assert all(parameter["description"] for parameter in parameters.values())
     version = document["components"]["schemas"]["RelationVersion"]
-    assert set(version["properties"]) == {"dataset", "period", "entities", "columns"}
+    assert set(version["properties"]) == {"dataset", "priority", "valid", "entities", "columns"}
     assert all(field["description"] for field in version["properties"].values())

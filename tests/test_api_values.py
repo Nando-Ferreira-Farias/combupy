@@ -46,6 +46,9 @@ STATUS = Ticker(
     dimensions=[EntityDimension("power_plant", Site)],
 )
 
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
+
 
 @pytest.fixture
 def generation(timeseries: str, project_data: Registry) -> None:
@@ -328,7 +331,7 @@ def test_the_range_and_tz_read_as_in_python(api: TestClient, parameters: dict[st
     )
 
 
-MOVED = ("ticker", "from", "until", "until_inclusive", "time_zone")
+GIVEN_OUTSIDE_THE_BODY = ("ticker", "from", "until", "until_inclusive", "time_zone")
 """The query model's fields that the path and the query string give."""
 
 
@@ -349,7 +352,9 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
     query = Query.model_json_schema(ref_template="#/components/schemas/{model}")
     body = schemas["QueryBody"]
     assert body["properties"] == {
-        name: field for name, field in query["properties"].items() if name not in MOVED
+        name: field
+        for name, field in query["properties"].items()
+        if name not in GIVEN_OUTSIDE_THE_BODY
     }
     assert set(body["properties"]) == {"dimensions", "issue", "resample"}
     assert body["additionalProperties"] is False
@@ -447,6 +452,40 @@ def test_every_malformed_query_parameter_is_listed_in_a_bad_request(api: TestCli
             "parameter": "until",
         },
         {"detail": "until_inclusive: 'yes' is not true or false", "parameter": "until_inclusive"},
+    ]
+
+
+def test_an_instant_beyond_the_years_a_timestamp_holds_is_refused_where_it_is(
+    api: TestClient,
+) -> None:
+    beyond = "0001-01-01T00:00:00+14:00"
+    under = {"entity": "cl.region.nuble", "hierarchy": "geo_admin", "as_of": beyond}
+    body = {"dimensions": {"power_plant": {"keep": {}, "under": under}, "fuel": "diesel"}}
+    body["dimensions"]["scenario"] = "avg"
+
+    in_the_query_string = api.post(FPOWERGEN, params={"from": beyond}, json=DIESEL_OF_SITE_S)
+    in_the_time_zone = api.post(
+        FPOWERGEN, params={"until": "0001-01-01", "tz": "Asia/Tokyo"}, json=DIESEL_OF_SITE_S
+    )
+    in_the_body = api.post(FPOWERGEN, json=body)
+
+    assert problem(in_the_query_string, 400)["errors"] == [
+        {
+            "detail": f"from: '{beyond}' {OUT_OF_RANGE}",
+            "parameter": "from",
+        }
+    ]
+    assert problem(in_the_time_zone, 400)["errors"] == [
+        {
+            "detail": f"until: '0001-01-01' {OUT_OF_RANGE}",
+            "parameter": "until",
+        }
+    ]
+    assert problem(in_the_body, 422)["errors"] == [
+        {
+            "detail": f"dimensions.power_plant.under.as_of: '{beyond}' {OUT_OF_RANGE}",
+            "pointer": "/dimensions/power_plant/under/as_of",
+        }
     ]
 
 
@@ -605,6 +644,41 @@ def test_a_body_the_query_model_can_t_read_is_refused_with_each_problem_where_it
             "pointer": "/issue/known_at",
         },
         {"detail": "colour: Extra inputs are not permitted", "pointer": "/colour"},
+    ]
+
+
+def test_an_entity_id_beyond_a_bigint_is_refused_where_it_is(api: TestClient) -> None:
+    body = {"dimensions": {"power_plant": 2**70, "fuel": "diesel", "scenario": "avg"}}
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "dimensions.power_plant: an entity's id is a 64-bit integer, and"
+            " 1180591620717411303424 is beyond its range",
+            "pointer": "/dimensions/power_plant",
+        }
+    ]
+
+
+def test_a_body_the_query_model_can_t_read_still_lists_its_dimensions_problems(
+    api: TestClient,
+) -> None:
+    body = {"dimensions": {"power_plant": {"reduce": "median"}, "colour": "red"}}
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "dimensions.power_plant.reduce: Input should be 'sum', 'mean', 'min', 'max'"
+            " or 'count'",
+            "pointer": "/dimensions/power_plant/reduce",
+        },
+        {
+            "detail": "every dimension needs an operation, and the dimensions fuel and scenario"
+            " have none"
+        },
+        {"detail": "FPOWERGEN has no dimension colour"},
     ]
 
 

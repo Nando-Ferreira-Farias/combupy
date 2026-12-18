@@ -73,21 +73,17 @@ def test_a_code_with_a_slash_resolves_as_the_last_part_of_the_path(client: TestC
         (
             "/api/aliases/cl.cut/08401",
             "2018-09-06",
-            "cl.cut 08401 meant no entity as of 2018-09-06T03:00:00+00:00",
+            "cl.cut 08401 meant no entity as of 2018-09-06T00:00:00-03:00",
         ),
         (
             "/api/aliases/cl.cen/101",
             "2015-02-28",
-            "cl.cen 101 meant no entity as of 2015-02-28T03:00:00+00:00",
+            "cl.cen 101 meant no entity as of 2015-02-28T00:00:00-03:00",
         ),
-        (
-            "/api/aliases/cl.unknown/101",
-            "2020-07-01",
-            "cl.unknown 101 meant no entity as of 2020-07-01T04:00:00+00:00",
-        ),
+        ("/api/aliases/cl.unknown/101", "2020-07-01", "there is no alias scheme cl.unknown"),
     ],
 )
-def test_a_code_that_meant_no_entity_then_is_not_found(
+def test_a_code_that_meant_no_entity_then_or_an_unknown_scheme_is_not_found(
     client: TestClient, path: str, as_of: str, detail: str
 ) -> None:
     response = client.get(path, params={"as_of": as_of})

@@ -37,7 +37,9 @@ when any is malformed.
 
 A route that answers in more formats than JSON, as the built-in routes of points do in CSV, Arrow
 and Parquet, declares them with `formats` (see `combupy.web.formats`), and its view answers in
-the one `chosen_format` chooses for the request.
+the one `chosen_format` chooses for the request. A route with a response model and no formats
+answers JSON alone: a request that asks for another format, by the `format` parameter or the
+`Accept` header, is not acceptable (406).
 
 Starlette's own `Route` and `Mount` work in `urlpatterns` too; the OpenAPI document lists such a
 route without models.
@@ -60,7 +62,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Mount, Route
 
 from combupy.registry import current
-from combupy.web.formats import Format
+from combupy.web.formats import JSON_ONLY, Format, chosen_format
 from combupy.web.parameters import Parameters
 from combupy.web.responses import json_response
 
@@ -85,7 +87,8 @@ class ApiRoute(Route):
         parameters: type[Parameters] | None = None,
         formats: Sequence[Format] = (),
     ) -> None:
-        super().__init__(path, _answering(view), methods=methods, name=name)
+        json_only = response_model is not None and not formats
+        super().__init__(path, _answering(view, json_only), methods=methods, name=name)
         self.parameters = parameters
         """The model of the path and query parameters the route takes, or None when it takes
         none."""
@@ -115,10 +118,12 @@ def route(
     answers (a `GET` route answers `HEAD` too), and any other method gets 405. `name` names the
     route for `request.url_for` (default: the view's name). `request_model` is the model of the
     JSON body the view reads, and `response_model` the model of what it answers, for the OpenAPI
-    document. `parameters` is the model of the path and query parameters the route takes, which
-    the view reads with `parameters.from_request(request)`. `formats` are the formats it answers
-    in, when it answers in more than JSON, which the view chooses among with
-    `combupy.web.formats.chosen_format` (the `format` parameter isn't in `parameters`).
+    document: the route checks neither the body nor the answer against them, so a view that
+    reads a body is async, and checks it itself. `parameters` is the model of the path and query
+    parameters the route takes, which the view reads with `parameters.from_request(request)`.
+    `formats` are the formats it answers in, when it answers in more than JSON, which the view
+    chooses among with `combupy.web.formats.chosen_format` (the `format` parameter isn't in
+    `parameters`).
     """
     return ApiRoute(
         path,
@@ -138,8 +143,10 @@ def include(prefix: str, routes: Sequence[BaseRoute]) -> Mount:
     return Mount("/" + prefix.strip("/"), routes=list(routes))
 
 
-def _answering(view: View) -> Callable[[Request], Awaitable[Response]]:
-    """`view` as Starlette calls an endpoint: async, answering a response."""
+def _answering(view: View, json_only: bool) -> Callable[[Request], Awaitable[Response]]:
+    """`view` as Starlette calls an endpoint: async, answering a response. A route that answers
+    `json_only` refuses another format (406) once the view has answered, so that the request's
+    other problems come first."""
 
     @functools.wraps(view)
     async def answer(request: Request) -> Response:
@@ -148,6 +155,8 @@ def _answering(view: View) -> Callable[[Request], Awaitable[Response]]:
             result = await view(request)
         else:
             result = await run_in_threadpool(cast(Callable[[Request], Answer], view), request)
+        if json_only:
+            chosen_format(JSON_ONLY, request)
         if isinstance(result, Response):
             return result
         return json_response(result, time_zone=current().settings.TIME_ZONE)

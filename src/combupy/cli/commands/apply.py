@@ -45,7 +45,6 @@ from combupy.cli.base import BaseCommand, CommandError
 from combupy.cli.commands.show import describe
 from combupy.cli.output import (
     fact_json,
-    json_value,
     period_text,
     print_json,
     shown_path,
@@ -54,6 +53,7 @@ from combupy.cli.output import (
 from combupy.conf import Settings
 from combupy.data_contract import FolderReading, dataset_folders, read_folder
 from combupy.facts import Claim, DesiredState, RelationVersion
+from combupy.json_values import json_value
 from combupy.periods import Period
 from combupy.sync import (
     Close,

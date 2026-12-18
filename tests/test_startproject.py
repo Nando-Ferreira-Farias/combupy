@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib
 import sys
+import tomllib
+from importlib.metadata import version
 
 import httpx2
 import pytest
@@ -43,6 +45,17 @@ def test_a_new_project_s_settings_module_writes_every_setting_but_the_database_u
     for name in written - {"MODELS", "DATA_DIR", "MIGRATIONS_DIR", "ROOT_URLCONF"}:
         assert getattr(settings, name) == getattr(defaults, name), name
     assert settings.ROOT_URLCONF == "demo.urls"
+
+
+def test_a_new_project_depends_on_combupy_with_its_http_api(project: Project) -> None:
+    """So that installing the project, as a deployment does, installs what `runserver` and its
+    server files need."""
+    assert main(["startproject", "demo"]) == 0
+
+    with (project.root / "demo" / "pyproject.toml").open("rb") as file:
+        dependencies = tomllib.load(file)["project"]["dependencies"]
+
+    assert dependencies == [f"combupy[api]>={version('combupy')}"]
 
 
 def test_a_new_project_s_server_files_import_and_serve_the_built_in_routes(

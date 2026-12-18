@@ -16,7 +16,8 @@ import json
 import math
 import subprocess
 import sys
-from datetime import datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -27,13 +28,13 @@ import pyarrow.parquet as pq
 import pytest
 from starlette.testclient import TestClient
 
+from combupy.registry import Registry
 from combupy.timeseries import EntityDimension, Ticker, ValueType, create_ticker, write_points
 from combupy.web import get_asgi_application
-from combupy.web.api import values
-from combupy.web.api.values import BATCH_SIZE
 from tests.support import Project
 from tests.test_api_cors import DASHBOARD, allowed, cors_headers
 from tests.test_api_streaming import (
+    BATCH,
     DIESEL_OF_SITE_S,
     FPOWERGEN,
     QUERIES,
@@ -44,7 +45,7 @@ from tests.test_api_streaming import (
 )
 from tests.test_api_tickers import series_id
 from tests.test_api_values import SCENARIOS, api, generation, python
-from tests.test_points import at
+from tests.test_points import GENERATION, SANTIAGO, at, point
 from tests.testproject.models import Site
 
 # The fixtures, imported for pytest to find here.
@@ -103,7 +104,7 @@ def as_csv(answer: dict[str, Any]) -> dict[str, Any]:
 
 def from_arrow(table: pa.Table) -> dict[str, Any]:
     """The names, columns and records of an answer in Arrow or Parquet, read as `table`, each
-    record's values as JSON holds them, but a numeric value as a Decimal (see `as_arrow`)."""
+    record's values as JSON writes them."""
     metadata = table.schema.metadata or {}
     return {
         "names": table.column_names,
@@ -113,7 +114,7 @@ def from_arrow(table: pa.Table) -> dict[str, Any]:
 
 
 def arrow_cell(value: object) -> object:
-    """A value read from Arrow, as JSON holds it, but a Decimal kept."""
+    """A value read from Arrow, as JSON writes it."""
     if isinstance(value, datetime):
         return value.isoformat()
     if isinstance(value, float) and not math.isfinite(value):
@@ -123,23 +124,8 @@ def arrow_cell(value: object) -> object:
 
 def as_arrow(answer: dict[str, Any]) -> dict[str, Any]:
     """The names, columns and records of a JSON answer, as `from_arrow` reads an answer in Arrow
-    or Parquet: a numeric value is a Decimal, which equals the same number with more zeros."""
-    names = answer["names"]
-    # The values' columns come after `ref_ts` (and `issue_ts`).
-    first = 1 + max(names.index(name) for name in ("ref_ts", "issue_ts") if name in names)
-    numeric = answer["value_type"] == "numeric"
-
-    def cell(position: int, value: Any) -> Any:
-        return Decimal(value) if numeric and position >= first and value is not None else value
-
-    return {
-        "names": names,
-        "columns": answer["columns"],
-        "records": [
-            [cell(position, value) for position, value in enumerate(record)]
-            for record in answer["records"]
-        ],
-    }
+    or Parquet."""
+    return {key: answer[key] for key in ("names", "columns", "records")}
 
 
 def from_arrow_stream(response: httpx2.Response) -> dict[str, Any]:
@@ -232,7 +218,7 @@ def test_a_range_larger_than_a_batch_arrives_in_parts_in_csv_and_arrow(
     assert "content-length" not in response.headers  # Its length isn't known when it starts.
     assert len(parts) > 2
     found = decoded(httpx2.Response(200, headers=response.headers, content=b"".join(parts)))
-    assert len(found["records"]) > BATCH_SIZE
+    assert len(found["records"]) > BATCH
     assert found == EXPECTED[format](python("FPOWERGEN", body))
 
 
@@ -242,24 +228,38 @@ def row_groups(response: httpx2.Response) -> list[int]:
     return [metadata.row_group(group).num_rows for group in range(metadata.num_row_groups)]
 
 
-@pytest.mark.parametrize(
-    ("body", "groups"),
-    [(QUERIES["long"], [1000, 1000, 400]), (QUERIES["wide"], [1000, 200])],
-    ids=QUERIES.keys(),
-)
-def test_a_parquet_answer_arrives_a_row_group_of_many_batches_at_a_time(
-    hours: TestClient, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any], groups: list[int]
-) -> None:
-    whole = hours.post(FPOWERGEN, params={"format": "parquet"}, json=body)
-    monkeypatch.setattr(values, "ROW_GROUP_SIZE", BATCH_SIZE)
-    with hours.stream("POST", FPOWERGEN, params={"format": "parquet"}, json=body) as response:
-        parts = list(response.iter_raw())
-    grouped = httpx2.Response(200, headers=response.headers, content=b"".join(parts))
+ROW_GROUP = 100_000
+"""How many records a row group of an answer in Parquet holds, the last one aside, as the HTTP
+API's topic guide says."""
 
-    assert row_groups(whole) == [sum(groups)]  # Fewer records than ROW_GROUP_SIZE.
-    assert row_groups(grouped) == groups
-    assert len(parts) == len(groups)  # The last row group comes with the file's footer.
-    assert from_parquet(grouped) == from_parquet(whole) == as_arrow(python("FPOWERGEN", body))
+
+@pytest.fixture
+def more_hours_than_a_row_group(timeseries: str, project_data: Registry) -> None:
+    """Site S's hourly generation from coal over 100,500 hours, from January 1, 2026: more
+    records than a row group of Parquet holds."""
+    create_ticker(GENERATION)
+    start = datetime(2026, 1, 1, tzinfo=SANTIAGO).astimezone(UTC)  # An hour is 3600 s in UTC.
+    write_points(
+        "FPOWERGEN",
+        [
+            point("cl.site.s", "coal", start + timedelta(hours=hour), float(hour))
+            for hour in range(ROW_GROUP + 500)
+        ],
+    )
+
+
+@pytest.mark.usefixtures("more_hours_than_a_row_group")
+def test_a_parquet_answer_arrives_a_row_group_of_many_batches_at_a_time(
+    client: TestClient,
+) -> None:
+    body = QUERIES["long"]
+    with client.stream("POST", FPOWERGEN, params={"format": "parquet"}, json=body) as response:
+        parts = list(response.iter_raw())
+    answer = httpx2.Response(200, headers=response.headers, content=b"".join(parts))
+
+    assert row_groups(answer) == [ROW_GROUP, 500]
+    assert len(parts) == 2  # The last row group comes with the file's footer.
+    assert from_parquet(answer) == as_arrow(python("FPOWERGEN", body))
 
 
 @pytest.mark.usefixtures("hourly")
@@ -347,17 +347,18 @@ def test_each_value_type_is_answered_in_each_format_as_in_json(
 
 @pytest.mark.usefixtures("typed")
 @pytest.mark.parametrize("format", ["arrow", "parquet"])
-def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_can_t_hold_it(
+def test_a_numeric_value_is_text_with_every_digit_as_json_writes_it(
     api: TestClient, format: str
 ) -> None:
     written = [
-        Decimal("0.333333333333333333333333"),
-        Decimal("2.0000000000000000005"),  # Halfway: to the even digit.
-        Decimal("99999999999999999999.999999999999999999"),  # The largest it holds.
-        Decimal("99999999999999999999.9999999999999999999"),  # 100000000000000000000 rounded.
-        Decimal("100000000000000000000"),
+        Decimal("0.333333333333333333333333"),  # More than 18 places.
+        Decimal("2.0000000000000000005"),
+        Decimal("99999999999999999999.9999999999999999999"),
+        Decimal("100000000000000000000"),  # 10**20.
+        Decimal("-123456789012345678901234567890.5"),
         Decimal("NaN"),
         Decimal("Infinity"),
+        Decimal("-Infinity"),
     ]
     write_points(
         "FNUMERIC",
@@ -368,20 +369,21 @@ def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_c
     )
     body = {"dimensions": {"power_plant": "cl.site.t"}}
     january_2 = {"from": "2026-01-02"}
+    in_json = asked(api, "FNUMERIC", body, **january_2).json()
 
     answer = asked(api, "FNUMERIC", body, format=format, **january_2)
 
+    assert decoded(answer) == as_arrow(in_json)
     assert [record[-1] for record in decoded(answer)["records"]] == [
-        Decimal("0.333333333333333333"),
-        Decimal("2"),
-        Decimal("99999999999999999999.999999999999999999"),
-        None,
-        None,
-        None,
-        None,
+        "0.333333333333333333333333",
+        "2.0000000000000000005",
+        "99999999999999999999.9999999999999999999",
+        "100000000000000000000",
+        "-123456789012345678901234567890.5",
+        "NaN",
+        "Infinity",
+        "-Infinity",
     ]
-    in_json = asked(api, "FNUMERIC", body, **january_2).json()
-    assert [record[-1] for record in in_json["records"]] == [str(value) for value in written]
 
 
 @pytest.mark.usefixtures("typed")
@@ -391,12 +393,12 @@ def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_c
     [
         ("float", pa.float64()),
         ("int", pa.int64()),
-        ("numeric", pa.decimal128(38, 18)),
+        ("numeric", pa.string()),
         ("bool", pa.bool_()),
         ("text", pa.string()),
     ],
 )
-def test_each_column_has_the_type_of_its_values_and_timestamps_the_query_s_time_zone(
+def test_each_column_has_the_type_of_its_values_and_ref_ts_the_query_s_time_zone(
     api: TestClient, format: str, value_type: ValueType, arrow_type: pa.DataType
 ) -> None:
     code = of_type(value_type).code
@@ -560,6 +562,89 @@ def test_an_unsupported_format_is_not_acceptable_naming_the_supported_ones(
     }
 
 
+JSON_ONLY = ["/api/tickers", "/api/entity-types/site/entities", "/api/datasets"]
+"""Routes that answer only JSON, of the time series' and the registry's."""
+
+
+@pytest.mark.parametrize("path", JSON_ONLY)
+@pytest.mark.parametrize(
+    ("asked_for", "problem"),
+    [
+        (
+            {"params": {"format": "csv"}},
+            {
+                "detail": "the format 'csv' isn't supported: ask for json",
+                "errors": [{"detail": "format: 'csv' is not json", "parameter": "format"}],
+            },
+        ),
+        (
+            {"headers": {"Accept": "text/csv"}},
+            {
+                "detail": "the Accept header asks for no supported media type: ask for"
+                " application/json",
+                "errors": [
+                    {
+                        "detail": "the Accept header asks for no supported media type: ask for"
+                        " application/json"
+                    }
+                ],
+            },
+        ),
+    ],
+)
+def test_a_json_only_route_refuses_another_format_naming_json(
+    api: TestClient, path: str, asked_for: dict[str, Any], problem: dict[str, Any]
+) -> None:
+    response = api.get(path, **asked_for)
+
+    assert response.status_code == 406
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Not Acceptable",
+        "status": 406,
+        **problem,
+    }
+
+
+@pytest.mark.parametrize("path", JSON_ONLY)
+def test_a_json_only_route_answers_json_asked_for_by_name_or_media_type(
+    api: TestClient, path: str
+) -> None:
+    by_name = api.get(path, params={"format": "json"})
+    by_media_type = api.get(path, headers={"Accept": "text/html, application/json;q=0.5"})
+
+    assert by_name.status_code == by_media_type.status_code == 200
+    assert by_name.json() == by_media_type.json() == api.get(path).json()
+
+
+def test_a_request_s_other_problems_come_before_its_format(api: TestClient) -> None:
+    unknown = api.get("/api/entities/999999", params={"format": "csv"})
+    malformed = api.get("/api/tickers", params={"limit": "0", "format": "csv"})
+
+    assert (unknown.status_code, malformed.status_code) == (404, 400)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        lambda api: api.post(f"{FPOWERGEN}?format=csv&format=json", json=DIESEL_OF_SITE_S),
+        lambda api: api.get("/api/tickers?format=csv&format=json"),
+    ],
+)
+def test_a_format_given_twice_is_a_bad_request(
+    api: TestClient, asked: Callable[[TestClient], httpx2.Response]
+) -> None:
+    response = asked(api)
+
+    assert response.status_code == 400
+    assert response.json()["errors"] == [
+        {
+            "detail": "format: 'csv' and 'json' are given, and it takes one value",
+            "parameter": "format",
+        }
+    ]
+
+
 @pytest.fixture
 def without_pyarrow(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hide pyarrow, as if combupy[arrow] weren't installed."""
@@ -618,7 +703,7 @@ def test_the_built_in_routes_need_no_pyarrow() -> None:
     hidden = "import sys; sys.modules['pyarrow'] = None; "
 
     imported = subprocess.run(
-        [sys.executable, "-c", hidden + "import combupy.web, combupy.web.api.values"],
+        [sys.executable, "-c", hidden + "import combupy.web, combupy.web.api"],
         capture_output=True,
         text=True,
         check=False,

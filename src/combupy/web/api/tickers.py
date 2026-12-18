@@ -1,48 +1,57 @@
-"""Tickers and their series over HTTP: the list of tickers, one ticker's definition, and a ticker's
-series, filtered by dimension values.
+"""Tickers and their series over HTTP: the list of tickers, one ticker's definition, a ticker's
+series, filtered by dimension values, and one series' points.
 
 They answer as the Python API reads them (`combupy.timeseries`): a ticker's definition as
 `get_ticker` and `tickers` read it, and its series as `series_of` does, each with its id and its
 value of each dimension, an entity dimension's being the entity's id. Tickers have no numeric id:
 their list is paged in the order of their codes, by code point, as `tickers` reads it
 (`combupy.web.paging.KeysetPageParameters`). A ticker's series are paged in id order.
+
+`GET /api/series/{id}/points` reads one series' points, by the series' id: the query of its
+ticker that filters each dimension to the series' value (`combupy.timeseries.query_series`), with
+the range, `tz` and the issue mode from the query string
+(`combupy.web.parameters.IssueParameters`). It answers with
+`combupy.web.api.values.points_response`, as the values route does for that query.
 """
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
+from typing import Annotated
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 from starlette.requests import Request
+from starlette.responses import Response
 
 from combupy import timeseries
-from combupy.timeseries.definitions import text_value
-from combupy.web.api.entities import entity_id
-from combupy.web.api.values import ValueType
-from combupy.web.paging import KeysetPageParameters, PageParameters, not_a_cursor
+from combupy.timeseries import definitions
+from combupy.web.api.values import points_response
+from combupy.web.encoders import ValueType
+from combupy.web.paging import Key, KeysetPageParameters, PageParameters
 from combupy.web.parameters import (
+    IssueParameters,
+    NumericId,
     Parameters,
-    malformed,
-    malformed_parameter,
+    RangeParameters,
+    Undeclared,
     malformed_parameters,
 )
-from combupy.web.problems import ProblemError
-from combupy.web.responses import Page, ResponseModel
+from combupy.web.problems import not_found_if_missing
+from combupy.web.responses import Described, Page, ResponseModel
 
-type TimeAxisMode = Annotated[
-    Literal["single", "double"],
-    Field(
-        description="Whether a ticker's points carry `ref_ts` only (`single`), or `ref_ts` and"
-        " `issue_ts` (`double`), such as a forecast's runs or a figure's revisions."
+TimeAxisMode = Annotated[
+    definitions.TimeAxisMode,
+    Described(
+        "Whether a ticker's points carry `ref_ts` only (`single`), or `ref_ts` and `issue_ts`"
+        " (`double`), such as a forecast's runs or a figure's revisions."
     ),
 ]
 """`combupy.timeseries.TimeAxisMode`, with its description for the OpenAPI document."""
 
-type DimensionKind = Annotated[
-    Literal["entity", "value"],
-    Field(
-        description="What a dimension's values are: entities of one entity type (`entity`), or"
-        " plain text (`value`)."
+DimensionKind = Annotated[
+    definitions.DimensionKind,
+    Described(
+        "What a dimension's values are: entities of one entity type (`entity`), or plain text"
+        " (`value`)."
     ),
 ]
 """`combupy.timeseries.definitions.DimensionKind`, with its description for the OpenAPI
@@ -122,17 +131,19 @@ def list_tickers(request: Request) -> Tickers:
     """The tickers, each with its definition, in the order of their codes, by code point (upper
     case before lower case)."""
     parameters = TickerListParameters.from_request(request)
-    after = None
-    if parameters.after is not None:
-        match parameters.after:
-            case (str() as code,):
-                after = code
-            case _:  # The cursor of another list.
-                cursor = request.query_params["cursor"]
-                raise malformed_parameter("cursor", str(not_a_cursor(cursor)))
+    after = None if parameters.after is None else parameters.from_cursor(request, _ticker_code)
     found = timeseries.tickers(after=after, limit=parameters.limit + 1)
     results, next = parameters.paged(request, found, lambda ticker: (ticker.code,))
     return Tickers(results=[Ticker.of(ticker) for ticker in results], next=next)
+
+
+def _ticker_code(key: Key) -> str:
+    """The code of the ticker that the key of a cursor of the tickers' list holds. Raises
+    ValueError when it holds none."""
+    match key:
+        case (str() as code,):
+            return code
+    raise ValueError(f"{key!r} holds no ticker's code")
 
 
 class TickerParameters(Parameters):
@@ -146,10 +157,8 @@ def get_ticker(request: Request) -> Ticker:
     """One ticker's definition: its dimensions, unit, value type and time axis mode. An unknown
     ticker is not found (404)."""
     parameters = TickerParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         return Ticker.of(timeseries.get_ticker(parameters.code))
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
 
 
 class Series(ResponseModel):
@@ -175,27 +184,11 @@ class SeriesListParameters(PageParameters):
 
     code: str
     """The ticker's code, such as `FPOWERGEN`."""
-    dimensions: dict[str, str] = Field(default_factory=dict)
+    dimensions: Annotated[dict[str, str], Undeclared()] = Field(default_factory=dict)
     """The values that filter the series, written as one query parameter for each dimension,
     named after it, such as `fuel=diesel&power_plant=12`: only the series with each value are
     listed. An entity dimension's value is an entity's numeric id. Every query parameter but
-    `cursor` and `limit` filters a dimension."""
-
-    @classmethod
-    def from_request(cls, request: Request) -> Self:
-        """The parameters of `request`, read: each query parameter but those of a page is a
-        dimension's value. Raises `combupy.web.problems.ProblemError`, which answers 400, when
-        any is malformed."""
-        paging = {"cursor", "limit"}
-        dimensions = {
-            name: value for name, value in request.query_params.items() if name not in paging
-        }
-        try:
-            return cls.model_validate(
-                {**request.query_params, **request.path_params, "dimensions": dimensions}
-            )
-        except ValidationError as error:
-            raise malformed(error) from None
+    `cursor`, `limit` and `format` filters a dimension."""
 
 
 def list_series(request: Request) -> SeriesPage:
@@ -207,39 +200,92 @@ def list_series(request: Request) -> SeriesPage:
     An unknown ticker is not found (404). A filter that names a dimension the ticker doesn't
     have, or gives a dimension a value it can't hold, is a bad request (400)."""
     parameters = SeriesListParameters.from_request(request)
-    try:
+    given = parameters.dimensions
+    with not_found_if_missing():
         ticker = timeseries.get_ticker(parameters.code)
-        found = timeseries.series_of(
-            ticker.code,
-            _filters(ticker, parameters.dimensions),
-            after=parameters.after,
-            limit=parameters.limit + 1,
-        )
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
+        values, problems = _filters(ticker, given)
+        try:
+            found = timeseries.series_of(
+                ticker.code, values, after=parameters.after, limit=parameters.limit + 1
+            )
+        except timeseries.SeriesError as error:
+            problems |= error.dimensions
+    if problems:
+        raise malformed_parameters({name: problems[name] for name in given if name in problems})
     results, next = parameters.paged(request, found, lambda series: series.id)
     return SeriesPage(results=[Series.model_validate(series) for series in results], next=next)
 
 
-def _filters(ticker: timeseries.Ticker, given: dict[str, str]) -> dict[str, object]:
+def _filters(
+    ticker: timeseries.Ticker, given: dict[str, str]
+) -> tuple[dict[str, object], dict[str, str]]:
     """The dimension values that the query parameters `given` filter the series of `ticker` by,
-    by dimension name: an entity dimension's as an entity id. Raises the 400 problem of the
-    parameters that name no dimension of the ticker, or give a value the dimension can't
-    hold."""
-    dimensions = {dimension.name: dimension for dimension in ticker.dimensions}
+    by name, an entity dimension's read as an entity's id, and the problems of the entity ids
+    that don't read, by name. `series_of` checks the rest."""
+    entity_dimensions = {
+        dimension.name
+        for dimension in ticker.dimensions
+        if isinstance(dimension, timeseries.EntityDimension)
+    }
     values: dict[str, object] = {}
     problems: dict[str, str] = {}
     for name, text in given.items():
-        dimension = dimensions.get(name)
         try:
-            if dimension is None:
-                problems[name] = f"{ticker.code} has no dimension {name}"
-            elif isinstance(dimension, timeseries.EntityDimension):
-                values[name] = entity_id(text)
-            else:
-                values[name] = text_value(text)
+            values[name] = NumericId("entity").read(text) if name in entity_dimensions else text
         except ValueError as error:
             problems[name] = str(error)
-    if problems:
-        raise malformed_parameters(problems)
-    return values
+    return values, problems
+
+
+SeriesId = Annotated[int, NumericId("series")]
+"""A series' numeric id, as a path parameter. (Not a `type` alias: Pydantic would make it a
+component of its own, which a parameter can't refer to.)"""
+
+
+class SeriesPointsParameters(IssueParameters, RangeParameters):
+    """The parameters of a read of one series' points: the series, by its id, the `ref_ts` range,
+    the time zone, and on a double-axis ticker the issue mode."""
+
+    id: SeriesId
+    """The series' numeric id, as the list of its ticker's series gives it."""
+
+
+def read_series_points(request: Request) -> Response:
+    """One series' points, by the series' id, as a query of its ticker that filters each
+    dimension to the series' value reads them: the answer is the values route's for that query.
+
+    The query string gives the `ref_ts` range (`from`, `until`, `until_inclusive`), the time zone
+    (`tz`) and, on a double-axis ticker, the issue mode: `known_at` (an instant), `issued_at` (an
+    instant) or `issue` (`all`, or `known_at` to read known at now), at most one of them.
+    Without one, a double-axis ticker's points are read known at now. The answer is JSON, CSV,
+    Arrow or Parquet, as the `format` parameter or the `Accept` header chooses.
+
+    The answer is streamed as the points are read. Every error is answered before it starts. An
+    unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
+    bad request (400). An issue mode on a single-axis ticker is refused (422). A format that
+    isn't supported, or whose package isn't installed, is not acceptable (406). A read of more
+    rows than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with
+    its row count and the cap: narrow its range."""
+    parameters = SeriesPointsParameters.from_request(request)
+    with not_found_if_missing():
+        read = timeseries.query_series(parameters.id, time_zone=parameters.tz)
+    read = read.range(
+        parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
+    )
+    query = _with_issue_mode(read, parameters).model
+    return points_response(query, request, too_large="narrow its range")
+
+
+def _with_issue_mode(
+    read: timeseries.QueryBuilder, parameters: IssueParameters
+) -> timeseries.QueryBuilder:
+    """`read`, with the issue mode that `parameters` state, if any."""
+    if parameters.issue == "all":
+        return read.all_issues()
+    if parameters.issue == "known_at":
+        return read.known_at()
+    if parameters.known_at is not None:
+        return read.known_at(parameters.known_at)
+    if parameters.issued_at is not None:
+        return read.issued_at(parameters.issued_at)
+    return read

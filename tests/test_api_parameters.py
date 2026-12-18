@@ -23,6 +23,9 @@ pytestmark = pytest.mark.usefixtures("project_data")
 
 ENTITY_LIST = "/api/entity-types/admin_area/entities"
 
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
+
 
 def test_walking_next_gives_every_entity_once_in_id_order(client: TestClient) -> None:
     every = sorted(entities("admin_area").as_of("2020-01-01"), key=lambda area: area.id)
@@ -142,6 +145,18 @@ def test_tz_gives_the_zone_a_plain_date_as_of_is_read_in(client: TestClient) -> 
             "'2020-01-01T00:00:00 00:00' is not a date or an ISO timestamp (a + in a query string"
             " reads as a space: write it as %2B)",
         ),
+        (
+            ENTITY_LIST,
+            {"as_of": "0001-01-01T00:00:00+14:00"},
+            "as_of",
+            f"'0001-01-01T00:00:00+14:00' {OUT_OF_RANGE}",
+        ),
+        (
+            ENTITY_LIST,
+            {"as_of": "0001-01-01", "tz": "Asia/Tokyo"},  # Year 0, in UTC.
+            "as_of",
+            f"'0001-01-01' {OUT_OF_RANGE}",
+        ),
         (ENTITY_LIST, {"tz": "Mars/Olympus"}, "tz", "'Mars/Olympus' is not a known time zone"),
         (ENTITY_LIST, {"tz": ""}, "tz", "'' is not a known time zone"),
         (ENTITY_LIST, {"limit": "1001"}, "limit", "1001 is not a whole number from 1 to 1000"),
@@ -152,6 +167,12 @@ def test_tz_gives_the_zone_a_plain_date_as_of_is_read_in(client: TestClient) -> 
             {"cursor": "abc"},
             "cursor",
             "'abc' is not a cursor: use the next URL of the page before",
+        ),
+        (  # A cursor made by hand, of an id beyond a bigint: [9223372036854775808].
+            ENTITY_LIST,
+            {"cursor": "WzkyMjMzNzIwMzY4NTQ3NzU4MDhd"},
+            "cursor",
+            "'WzkyMjMzNzIwMzY4NTQ3NzU4MDhd' is not a cursor: use the next URL of the page before",
         ),
         (
             "/api/entities/cl.site.s",
@@ -176,6 +197,20 @@ def test_a_malformed_parameter_is_a_bad_request_naming_it(
         "detail": f"the parameter {name} is malformed",
         "errors": [{"detail": f"{name}: {problem}", "parameter": name}],
     }
+
+
+def test_a_parameter_given_more_than_once_is_a_bad_request_naming_it(client: TestClient) -> None:
+    response = client.get(f"{ENTITY_LIST}?key=cl&key=cl.region.nuble&limit=1&limit=2&tz=UTC")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "the parameters key and limit are malformed"
+    assert response.json()["errors"] == [
+        {
+            "detail": "key: 'cl' and 'cl.region.nuble' are given, and it takes one value",
+            "parameter": "key",
+        },
+        {"detail": "limit: '1' and '2' are given, and it takes one value", "parameter": "limit"},
+    ]
 
 
 def test_every_malformed_parameter_is_listed(client: TestClient) -> None:

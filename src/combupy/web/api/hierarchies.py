@@ -9,35 +9,18 @@ and a tree's node with its path. An answer is one page: its `next` is always nul
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
-from pydantic import WithJsonSchema
 from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy.hierarchies import Ancestor as AncestorRead
 from combupy.hierarchies import TreeNode as TreeNodeRead
 from combupy.hierarchies import hierarchy
-from combupy.models import EntityType
-from combupy.web.api.entities import EntityParameters, entity_id
-from combupy.web.parameters import AsOfParameters, read_with
-from combupy.web.problems import ProblemError
-from combupy.web.responses import Page, ResponseModel, json_response
-
-
-class EntitySummary(ResponseModel):
-    """An entity in a hierarchy: its id, key, entity type and name, without its lifetime and
-    attributes, which the read of one entity by its id gives."""
-
-    id: int
-    """The entity's numeric id, which never changes."""
-    key: str
-    """The entity's key: its permanent, human-readable identifier, unique in the registry, such
-    as `cl.commune.chillan`."""
-    type: str
-    """The code of the entity's own entity type, such as `commune`."""
-    name: str
-    """The entity's name, as the claim of the dataset with the lowest priority number gives it."""
+from combupy.web.api.entities import EntityParameters, EntitySummary
+from combupy.web.parameters import AsOfParameters, NumericId
+from combupy.web.problems import not_found_if_missing
+from combupy.web.responses import Page, json_response
 
 
 class Ancestor(EntitySummary):
@@ -51,7 +34,7 @@ class Ancestor(EntitySummary):
     @classmethod
     def of(cls, ancestor: AncestorRead) -> Ancestor:
         """The ancestor, as the Python API read it."""
-        return cls(**_summary(ancestor.entity), depth=ancestor.depth)
+        return cls.of_entity(ancestor.entity, depth=ancestor.depth)
 
 
 class TreeNode(EntitySummary):
@@ -69,7 +52,7 @@ class TreeNode(EntitySummary):
     def of(cls, node: TreeNodeRead) -> TreeNode:
         """The node, as the Python API read it."""
         path = [entity.id for entity in node.path]
-        return cls(**_summary(node.entity), depth=node.depth, path=path)
+        return cls.of_entity(node.entity, depth=node.depth, path=path)
 
 
 class Ancestors(Page[Ancestor]):
@@ -101,14 +84,13 @@ def list_ancestors(request: Request) -> Response:
     hierarchy changes depths, but not the answer. An unknown entity id, hierarchy or entity type
     is not found (404)."""
     parameters = AncestorParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         read = hierarchy(parameters.hierarchy).as_of(parameters.as_of)
-        found = read.ancestors(parameters.id)
-        if parameters.entity_type is not None:
-            nearest = read.ancestor(parameters.id, parameters.entity_type)
-            found = [ancestor for ancestor in found if ancestor.entity == nearest]
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
+        if parameters.entity_type is None:
+            found = read.ancestors(parameters.id)
+        else:
+            nearest = read.nearest_ancestor(parameters.id, parameters.entity_type)
+            found = [] if nearest is None else [nearest]
     page = Ancestors(results=[Ancestor.of(ancestor) for ancestor in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
 
@@ -125,10 +107,8 @@ def list_descendants(request: Request) -> Response:
     then.
     An unknown entity id or hierarchy is not found (404)."""
     parameters = EntityInHierarchyParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         found = hierarchy(parameters.hierarchy).as_of(parameters.as_of).descendants(parameters.id)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     page = Descendants(results=[TreeNode.of(node) for node in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
 
@@ -143,7 +123,7 @@ class TreeParameters(AsOfParameters):
 
     code: str
     """The code of the hierarchy, such as `geo_admin`."""
-    entity: Annotated[int | None, read_with(entity_id), WithJsonSchema({"type": "integer"})] = None
+    entity: Annotated[int | None, NumericId("entity")] = None
     """The numeric id of the entity at the top of the tree. Default: the tree from the
     hierarchy's roots."""
 
@@ -155,19 +135,7 @@ def get_tree(request: Request) -> Response:
     and is empty when nothing places the entity in the hierarchy then. An unknown hierarchy or
     entity id is not found (404)."""
     parameters = TreeParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         found = hierarchy(parameters.code).as_of(parameters.as_of).tree(parameters.entity)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     page = Tree(results=[TreeNode.of(node) for node in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
-
-
-def _summary(entity: EntityType) -> dict[str, Any]:
-    """The fields of `EntitySummary` for `entity`, as the Python API read it."""
-    return {
-        "id": entity.id,
-        "key": entity.key,
-        "type": type(entity)._meta.code,
-        "name": entity.name,
-    }

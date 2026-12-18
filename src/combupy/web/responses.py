@@ -11,7 +11,7 @@ writes a model, or any value JSON can hold once converted, as a JSON body:
   are, since JSON has no such numbers;
 - a `combupy.periods.Period` as `{"from": ..., "to": ...}`, null for an open end.
 
-Those are the conversions of `combupy show --json` (`combupy.cli.output.json_value`), so that
+Those are the conversions of `combupy show --json` (`combupy.json_values.json_value`), so that
 the API and the command line write values alike.
 """
 
@@ -20,11 +20,14 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from datetime import datetime
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, GetJsonSchemaHandler, WithJsonSchema
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import core_schema
 from starlette.responses import Response
 
-from combupy.cli.output import json_value
+from combupy.json_values import json_value
 
 JSON_MEDIA_TYPE = "application/json"
 
@@ -37,6 +40,39 @@ class ResponseModel(BaseModel):
     model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True, frozen=True)
 
 
+class Described:
+    """The marker of an alias of the Python API's, such as `combupy.timeseries.ValueType`, that
+    gives its schema in the OpenAPI document a description: `Annotated[Alias, Described(text)]`,
+    so that the web layer describes the alias rather than copies it."""
+
+    def __init__(self, description: str) -> None:
+        self.description = description
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        json_schema = handler(schema)
+        handler.resolve_ref_schema(json_schema)["description"] = self.description
+        return json_schema
+
+
+type JsonValue = Annotated[
+    Any,
+    WithJsonSchema(
+        {
+            "type": ["string", "number", "boolean", "null"],
+            "description": "A value, as JSON writes it: a number, a boolean or null; a string for"
+            " text, and for a `numeric` value, to keep every digit; an ISO date, or an ISO 8601"
+            " timestamp with the offset of the answer's time zone; a code's code, and the key of"
+            " the entity a reference names. A float's NaN and infinities are the strings `NaN`,"
+            " `Infinity` and `-Infinity`.",
+        }
+    ),
+]
+"""A value of any type, such as an attribute's, a relation column's or a point's, as
+`json_response` writes it, which the OpenAPI document describes once."""
+
+
 class Period(ResponseModel):
     """A half-open period `[from, to)`, such as an entity's lifetime or a version's validity
     period."""
@@ -46,6 +82,18 @@ class Period(ResponseModel):
     end: datetime | None = Field(serialization_alias="to")
     """When it ends (the instant itself is outside it), or null when it holds until further
     notice."""
+
+
+class StatedVersion(ResponseModel):
+    """A version of a fact, as one dataset states it, over its validity period."""
+
+    dataset: str
+    """The key of the dataset that states it, such as `cl.curated`."""
+    priority: int
+    """The dataset's priority: when datasets disagree, readers see the dataset with the lowest
+    priority number, and ties go to the dataset key that sorts first."""
+    valid: Period
+    """Its validity period."""
 
 
 class Page[T](ResponseModel):

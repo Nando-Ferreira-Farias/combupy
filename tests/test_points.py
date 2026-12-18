@@ -40,6 +40,7 @@ from combupy.timeseries import (
     write_points,
 )
 from combupy.timeseries.points import PointWriter
+from combupy.timeseries.query_model import dimension_problems
 from combupy.timeseries.store import TickerStore
 from tests.test_tickers import in_another_session
 from tests.testproject.models import Machine, Site, SolarPark
@@ -558,6 +559,18 @@ def test_a_query_that_leaves_dimensions_out_or_names_unknown_ones_is_refused_lis
         "  every dimension needs an operation, and the dimensions fuel and scenario have none\n"
         "  FPOWERGEN has no dimensions plant and source"
     )
+
+
+def test_the_dimensions_a_query_leaves_out_or_names_unknown_are_found_from_their_names() -> None:
+    """Without reading the operations: a query's dimensions can be checked even where the query
+    model can't read it, as the HTTP API's values route does."""
+    ticker = get_ticker("FPOWERGEN")
+
+    assert dimension_problems(ticker, ["power_plant", "plant", "source"]) == [
+        "every dimension needs an operation, and the dimensions fuel and scenario have none",
+        "FPOWERGEN has no dimensions plant and source",
+    ]
+    assert dimension_problems(ticker, ["power_plant", "fuel", "scenario"]) == []
 
 
 def test_a_query_that_leaves_one_dimension_out_or_names_one_unknown_is_refused() -> None:

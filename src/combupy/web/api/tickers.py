@@ -300,7 +300,8 @@ def read_series_points(request: Request) -> Response:
     read = read.range(
         parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
     )
-    return points_response(_with_issue_mode(read, parameters).model, request)
+    query = _with_issue_mode(read, parameters).model
+    return points_response(query, request, too_large="narrow its range")
 
 
 def _with_issue_mode(

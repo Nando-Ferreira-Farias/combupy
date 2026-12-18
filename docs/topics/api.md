@@ -297,8 +297,10 @@ before any point is sent, with a 413:
 the query of POWERGEN reads 1500000 rows, more than the 1000000 a response may hold (API_MAX_POINTS): narrow its range, or resample it
 ```
 
-The cap counts rows, not values: a row of the wide format counts as one, however many columns it
-has.
+The detail ends with what the route can do to read fewer rows: the values route's says to narrow
+the range or resample, and a series' points' only to narrow the range, since they can't be
+resampled. The cap counts rows, not values: a row of the wide format counts as one, however many
+columns it has.
 
 Every check runs before the answer starts, since an error can't become a problem once it has. An
 error after that, such as the database going away, cuts the answer short, and the caller's HTTP

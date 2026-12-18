@@ -138,10 +138,10 @@ def _answer(parameters: ValuesParameters, body: object, request: Request) -> Res
         problems += [ProblemItem(detail=text) for text in query.problems(ticker, current().catalog)]
     if query is None or problems:
         raise _refused(ticker.code, problems)
-    return points_response(query, request)
+    return points_response(query, request, too_large="narrow its range, or resample it")
 
 
-def points_response(query: Query, request: Request) -> Response:
+def points_response(query: Query, request: Request, *, too_large: str) -> Response:
     """The answer to `request`, which asks for `query`, which must fit its ticker's definition:
     its points, in the format of `combupy.web.encoders.FORMATS` the request chooses, streamed a
     batch of records at a time. Runs in the threadpool.
@@ -150,7 +150,9 @@ def points_response(query: Query, request: Request) -> Response:
     connection, and counts its rows. Raises a 406 `ProblemError` if the request asks for a format
     that isn't supported or whose package is missing, a 404 one if the ticker is gone, a 422 one
     for a problem the read finds (an `under` selector's unknown entity, or a clash of pivoted
-    columns), and a 413 one if it reads more rows than the point cap, API_MAX_POINTS."""
+    columns), and a 413 one if it reads more rows than the point cap, API_MAX_POINTS, whose detail
+    ends with `too_large`: what the route's caller can do to read fewer, such as `narrow its
+    range`."""
     chosen = chosen_format(FORMATS, request)
     try:
         result = read_batches(query, size=BATCH_SIZE)
@@ -166,7 +168,7 @@ def points_response(query: Query, request: Request) -> Response:
         raise ProblemError(
             HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
             f"the query of {result.ticker.code} reads {result.rows} rows, more than the {cap} a"
-            " response may hold (API_MAX_POINTS): narrow its range, or resample it",
+            f" response may hold (API_MAX_POINTS): {too_large}",
         )
     return chosen.response(result)
 

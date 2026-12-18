@@ -123,8 +123,9 @@ curl 'http://127.0.0.1:8000/api/tickers?limit=1'
 
 The points are never paged: they come whole, or not at all. A query that reads more rows than
 the **point cap**, API_MAX_POINTS (1,000,000 by default; a row of the wide format counts once), is
-refused before any point is sent, with its row count and the cap in `detail`: narrow its range,
-resample it, or reduce a dimension.
+refused before any point is sent, with its row count and the cap in `detail`. On the values
+route, narrow its range, resample it, or reduce a dimension; on a series' points, narrow its
+range.
 
 ## Errors
 

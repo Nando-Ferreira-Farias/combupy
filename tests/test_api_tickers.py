@@ -458,11 +458,11 @@ def test_a_series_points_are_streamed_and_refused_over_the_point_cap(
         "title": HTTPStatus(413).phrase,  # Its phrase changed in Python 3.13.
         "status": 413,
         "detail": "the query of FPOWERGEN reads 4 rows, more than the 3 a response may hold"
-        " (API_MAX_POINTS): narrow its range, or resample it",
+        " (API_MAX_POINTS): narrow its range",  # A series' points can't be resampled.
         "errors": [
             {
                 "detail": "the query of FPOWERGEN reads 4 rows, more than the 3 a response may"
-                " hold (API_MAX_POINTS): narrow its range, or resample it"
+                " hold (API_MAX_POINTS): narrow its range"
             }
         ],
     }

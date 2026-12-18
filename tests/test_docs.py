@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -165,6 +166,36 @@ def test_llms_txt_links_to_the_time_series_pages(site: Path) -> None:
 
     for page in TIME_SERIES_PAGES:
         assert f"{SITE_URL}dev/{page}" in links
+
+
+HTTP_API_PAGES = [
+    "tutorial/api.html",
+    "topics/api.html",
+    "howto/add-the-server-files.html",
+    "howto/deploy.html",
+    "reference/http.html",
+    "releases/0.3.html",
+]
+"""The pages that 0.3 adds, for the HTTP API."""
+
+
+def test_llms_txt_links_to_the_http_api_pages(site: Path) -> None:
+    links = markdown_links((site / "dev" / "llms.txt").read_text())
+
+    for page in HTTP_API_PAGES:
+        assert f"{SITE_URL}dev/{page}" in links
+
+
+def test_the_0_3_release_notes_link_every_page_that_0_3_adds(dev_build: Path) -> None:
+    html = (dev_build / "releases" / "0.3.html").read_text()
+
+    linked = {
+        posixpath.normpath(posixpath.join("releases", link))
+        for link in re.findall(r'<a class="reference internal" href="([^"#]+)', html)
+    }
+    for page in HTTP_API_PAGES:
+        if page != "releases/0.3.html":
+            assert page in linked, page
 
 
 def test_the_command_reference_has_an_entry_for_every_command(dev_build: Path) -> None:

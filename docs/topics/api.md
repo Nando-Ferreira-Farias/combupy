@@ -236,13 +236,25 @@ Each format holds the same records:
 - **Arrow** is an IPC stream, with a record batch for each 1,000 records, and **Parquet** a file,
   with row groups of 100,000 records. Both have a column for each name: a dimension's holds text,
   `ref_ts` and `issue_ts` are timestamps in microseconds in the query's time zone, and the values'
-  column has the type of the values: `float64`, `int64`, `decimal128(38, 18)` for `numeric`,
-  `bool`, or `string` for `text`. The schema's metadata holds the `columns` map, as JSON, under
-  `columns`.
+  column has the type of the values: `float64`, `int64`, `bool`, or `string` for `text` and for
+  `numeric`. The schema's metadata holds the `columns` map, as JSON, under `columns`.
 
-Arrow and Parquet lose what their types can't hold: a `numeric` value is rounded to 18 decimal
-places, and one of more than 20 digits before the point, like a float's NaN and infinities, is
-null. JSON and CSV keep every value.
+A `numeric` value is text in Arrow and Parquet, written as JSON writes it, so that every format
+holds every value whole: each digit, and `NaN`, `Infinity` and `-Infinity`, which no decimal type
+of Arrow can hold. Cast the column to compute with it. A cast to a decimal type keeps the digits
+that the type has room for, and fails on a value that it can't hold, such as NaN, rather than lose
+it; a cast to `float64` reads every value, rounded to a float:
+
+```python
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
+
+table = pq.read_table("points.parquet")  # An answer in Parquet, saved to a file.
+values = pc.cast(table["value"], pa.decimal128(38, 18))
+```
+
+polars casts the same way: `pl.col("value").cast(pl.Decimal(38, 18))`.
 
 pandas and polars read Parquet and CSV from a URL:
 

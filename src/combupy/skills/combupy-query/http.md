@@ -108,9 +108,8 @@ or `parquet`) chooses another, and wins over the `Accept` header, whose media ty
   map is in the `Combupy-Columns` header, as JSON.
 - Arrow (a stream of record batches) and Parquet: a column for each of `names`, of the type of
   its values, with the `columns` map in the schema's metadata, under `columns`. The server needs
-  `combupy[arrow]` for them. A `numeric` value is rounded to 18 places, and NaN, the infinities
-  and values of more than 20 digits before the point are null: read a `numeric` ticker as JSON or
-  CSV when every digit counts.
+  `combupy[arrow]` for them. A `numeric` value is text, as JSON writes it, every digit kept: cast
+  its column to a decimal type to compute with it.
 
 ## Lists and the point cap
 

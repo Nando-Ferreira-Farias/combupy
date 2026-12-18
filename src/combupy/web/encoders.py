@@ -9,8 +9,9 @@ arriving at once and never sits whole in memory.
 - CSV: a row of the names, then a row for each record, with the `columns` map in the
   `Combupy-Columns` header (`COLUMNS_HEADER`);
 - Arrow (an IPC stream) and Parquet, which need pyarrow (`combupy[arrow]`): a column for each name,
-  of the type of its values, and the `columns` map in the schema's metadata. Parquet is written in
-  row groups of `ROW_GROUP_SIZE` records.
+  of the type of its values, and the `columns` map in the schema's metadata. A `numeric` value is
+  text, as JSON writes it, so that it keeps every digit, and NaN and the infinities. Parquet is
+  written in row groups of `ROW_GROUP_SIZE` records.
 
 To add a format, write a generator of the answer's parts from a `BatchedResult`, which reads it in
 a `with` statement so that the read ends however the answer does, and add a `PointsFormat` that
@@ -24,7 +25,6 @@ import io
 import json
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
-from decimal import Context, Decimal
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import Field, WithJsonSchema
@@ -215,14 +215,14 @@ def _write_row_group(
 
 def _arrow_schema(result: BatchedResult) -> pa.Schema:
     """The Arrow schema of the points that `result` reads: a dimension's column holds text, an
-    instant's a timestamp in the query's time zone, and a value's the type of the values. Its
-    metadata holds the `columns` map, as JSON."""
+    instant's a timestamp in the query's time zone, and a value's the type of the values, text for
+    `numeric` values. Its metadata holds the `columns` map, as JSON."""
     import pyarrow as pa
 
     value_type = {
         "float": pa.float64(),
         "int": pa.int64(),
-        "numeric": pa.decimal128(DECIMAL_DIGITS, DECIMAL_PLACES),
+        "numeric": pa.string(),  # No Arrow type holds every decimal, NaN and the infinities.
         "bool": pa.bool_(),
         "text": pa.string(),
     }[result.value_type]
@@ -240,41 +240,21 @@ def _arrow_schema(result: BatchedResult) -> pa.Schema:
 
 
 def _record_batch(schema: pa.Schema, records: Sequence[Sequence[object]]) -> pa.RecordBatch:
-    """`records` as an Arrow record batch of `schema`."""
+    """`records` as an Arrow record batch of `schema`. A text column holds its values as JSON
+    writes them, such as a `numeric` value's every digit."""
     import pyarrow as pa
 
     columns = list(zip(*records, strict=True)) if records else [() for _ in schema]
     arrays = [
         pa.array(
-            [_decimal(value) for value in values] if pa.types.is_decimal(field.type) else values,
+            [json_value(value, "UTC") for value in values]  # A text column holds no instant.
+            if pa.types.is_string(field.type)
+            else values,
             type=field.type,
         )
         for values, field in zip(columns, schema, strict=True)
     ]
     return pa.record_batch(arrays, schema=schema)
-
-
-DECIMAL_DIGITS = 38
-"""How many digits a `numeric` value has in Arrow and Parquet: those of the widest decimal that
-most tools read (`decimal128`)."""
-DECIMAL_PLACES = 18
-"""How many of a `numeric` value's digits in Arrow and Parquet come after the point."""
-
-_PLACES = Decimal(1).scaleb(-DECIMAL_PLACES)
-_ROUNDING = Context(prec=DECIMAL_DIGITS + 1)  # Room for a carry, as 9.99... rounds up to 10.
-
-
-def _decimal(value: object) -> Decimal | None:
-    """A `numeric` value as Arrow's decimal holds it: rounded to `DECIMAL_PLACES` places, or None
-    when the decimal can't hold it: NaN, an infinity, or a value of more than `DECIMAL_DIGITS -
-    DECIMAL_PLACES` digits before the point."""
-    if not isinstance(value, Decimal) or not value.is_finite():
-        return None
-    whole_digits = DECIMAL_DIGITS - DECIMAL_PLACES
-    if value.adjusted() >= whole_digits:
-        return None
-    rounded = value.quantize(_PLACES, context=_ROUNDING)
-    return rounded if rounded.adjusted() < whole_digits else None
 
 
 class _Sink(io.BytesIO):
@@ -316,12 +296,10 @@ ARROW = PointsFormat(
     description="The points as an Arrow IPC stream: a column for each of `names`, and a record"
     " batch for each batch of records read. A dimension's column holds text, `ref_ts` and"
     " `issue_ts` are timestamps in microseconds in the query's time zone, and the values' columns"
-    " have the type of `value_type`: `float64`, `int64`,"
-    f" `decimal128({DECIMAL_DIGITS}, {DECIMAL_PLACES})` for `numeric`, `bool` or `string` for"
-    f" `text`. A `numeric` value is rounded to {DECIMAL_PLACES} places, and one the decimal can't"
-    f" hold, NaN, an infinity, or one of more than {DECIMAL_DIGITS - DECIMAL_PLACES} digits"
-    " before the point, is null. The schema's metadata holds the `columns` map, as JSON, under"
-    " `columns`.",
+    " have the type of `value_type`: `float64`, `int64`, `bool`, or `string` for `text` and for"
+    " `numeric`, whose values are written as JSON writes them, every digit kept, and `NaN`,"
+    " `Infinity` and `-Infinity`: cast them to a decimal type to compute with them. The schema's"
+    " metadata holds the `columns` map, as JSON, under `columns`.",
     package="pyarrow",
     extra="combupy[arrow]",
     write=_arrow_parts,

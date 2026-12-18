@@ -103,7 +103,7 @@ def as_csv(answer: dict[str, Any]) -> dict[str, Any]:
 
 def from_arrow(table: pa.Table) -> dict[str, Any]:
     """The names, columns and records of an answer in Arrow or Parquet, read as `table`, each
-    record's values as JSON holds them, but a numeric value as a Decimal (see `as_arrow`)."""
+    record's values as JSON writes them."""
     metadata = table.schema.metadata or {}
     return {
         "names": table.column_names,
@@ -113,7 +113,7 @@ def from_arrow(table: pa.Table) -> dict[str, Any]:
 
 
 def arrow_cell(value: object) -> object:
-    """A value read from Arrow, as JSON holds it, but a Decimal kept."""
+    """A value read from Arrow, as JSON writes it."""
     if isinstance(value, datetime):
         return value.isoformat()
     if isinstance(value, float) and not math.isfinite(value):
@@ -123,23 +123,8 @@ def arrow_cell(value: object) -> object:
 
 def as_arrow(answer: dict[str, Any]) -> dict[str, Any]:
     """The names, columns and records of a JSON answer, as `from_arrow` reads an answer in Arrow
-    or Parquet: a numeric value is a Decimal, which equals the same number with more zeros."""
-    names = answer["names"]
-    # The values' columns come after `ref_ts` (and `issue_ts`).
-    first = 1 + max(names.index(name) for name in ("ref_ts", "issue_ts") if name in names)
-    numeric = answer["value_type"] == "numeric"
-
-    def cell(position: int, value: Any) -> Any:
-        return Decimal(value) if numeric and position >= first and value is not None else value
-
-    return {
-        "names": names,
-        "columns": answer["columns"],
-        "records": [
-            [cell(position, value) for position, value in enumerate(record)]
-            for record in answer["records"]
-        ],
-    }
+    or Parquet."""
+    return {key: answer[key] for key in ("names", "columns", "records")}
 
 
 def from_arrow_stream(response: httpx2.Response) -> dict[str, Any]:
@@ -361,17 +346,18 @@ def test_each_value_type_is_answered_in_each_format_as_in_json(
 
 @pytest.mark.usefixtures("typed")
 @pytest.mark.parametrize("format", ["arrow", "parquet"])
-def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_can_t_hold_it(
+def test_a_numeric_value_is_text_with_every_digit_as_json_writes_it(
     api: TestClient, format: str
 ) -> None:
     written = [
-        Decimal("0.333333333333333333333333"),
-        Decimal("2.0000000000000000005"),  # Halfway: to the even digit.
-        Decimal("99999999999999999999.999999999999999999"),  # The largest it holds.
-        Decimal("99999999999999999999.9999999999999999999"),  # 100000000000000000000 rounded.
-        Decimal("100000000000000000000"),
+        Decimal("0.333333333333333333333333"),  # More than 18 places.
+        Decimal("2.0000000000000000005"),
+        Decimal("99999999999999999999.9999999999999999999"),
+        Decimal("100000000000000000000"),  # 10**20.
+        Decimal("-123456789012345678901234567890.5"),
         Decimal("NaN"),
         Decimal("Infinity"),
+        Decimal("-Infinity"),
     ]
     write_points(
         "FNUMERIC",
@@ -382,20 +368,21 @@ def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_c
     )
     body = {"dimensions": {"power_plant": "cl.site.t"}}
     january_2 = {"from": "2026-01-02"}
+    in_json = asked(api, "FNUMERIC", body, **january_2).json()
 
     answer = asked(api, "FNUMERIC", body, format=format, **january_2)
 
+    assert decoded(answer) == as_arrow(in_json)
     assert [record[-1] for record in decoded(answer)["records"]] == [
-        Decimal("0.333333333333333333"),
-        Decimal("2"),
-        Decimal("99999999999999999999.999999999999999999"),
-        None,
-        None,
-        None,
-        None,
+        "0.333333333333333333333333",
+        "2.0000000000000000005",
+        "99999999999999999999.9999999999999999999",
+        "100000000000000000000",
+        "-123456789012345678901234567890.5",
+        "NaN",
+        "Infinity",
+        "-Infinity",
     ]
-    in_json = asked(api, "FNUMERIC", body, **january_2).json()
-    assert [record[-1] for record in in_json["records"]] == [str(value) for value in written]
 
 
 @pytest.mark.usefixtures("typed")
@@ -405,7 +392,7 @@ def test_a_numeric_value_is_rounded_to_18_places_or_null_where_arrow_s_decimal_c
     [
         ("float", pa.float64()),
         ("int", pa.int64()),
-        ("numeric", pa.decimal128(38, 18)),
+        ("numeric", pa.string()),
         ("bool", pa.bool_()),
         ("text", pa.string()),
     ],

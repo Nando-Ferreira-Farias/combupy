@@ -19,15 +19,15 @@ power plants are examples.
 
 You need:
 
-- Python 3.12 or later, with combupy installed: `pip install combupy`, preferably in a virtual
-  environment;
+- Python 3.12 or later, with combupy and its HTTP API installed: `pip install "combupy[api]"`,
+  preferably in a virtual environment;
 - a PostgreSQL database, version 15 or later, on your machine or on a managed service, that you
   own. combupy creates the `btree_gist` extension in it if it isn't there yet.
 
 The part on time series also needs the `timeseries` extra, `pip install
 "combupy[timeseries]"`, and a database with TimescaleDB available, such as the
 `timescale/timescaledb-ha` Docker image or Timescale's own service. The last part, on the HTTP
-API, needs the `api` extra, `pip install "combupy[api]"`, and curl.
+API, needs curl.
 
 Every step of the tutorial runs in combupy's continuous integration, so what you read here is what
 combupy does.

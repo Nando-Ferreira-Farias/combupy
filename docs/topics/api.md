@@ -23,9 +23,9 @@ authenticates its callers (see {doc}`/howto/deploy`).
 
 The API needs the `api` extra: `pip install "combupy[api]"`. It brings Starlette, the web framework
 that the API is built on, the uvicorn server, a2wsgi, which runs the application under WSGI
-servers, and Pydantic. Plain `combupy` leaves them out, so that a project that doesn't serve its
-data stays lean. A project's `pyproject.toml`, as `startproject` writes it, depends on plain
-`combupy`: make its dependency `combupy[api]` when it serves its data.
+servers, and Pydantic. A project's `pyproject.toml`, as `startproject` writes it, depends on
+`combupy[api]`, so that installing the project installs them. Plain `combupy` leaves them out:
+a project that doesn't serve its data may depend on it alone, and stay lean.
 
 A project serves its data through three files of its package, which `startproject` writes, and
 which {doc}`/howto/add-the-server-files` adds to a project made before combupy 0.3:

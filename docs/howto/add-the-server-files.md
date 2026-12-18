@@ -12,14 +12,11 @@ In your own project, write the files in its package, with its name in place of `
 
 ## Installing the API
 
-The HTTP API needs the `api` extra: install it with `pip install "combupy[api]"`. It brings
-Starlette, the web framework that the API is built on, the uvicorn server, a2wsgi, for WSGI
-servers, and Pydantic. Plain `combupy` leaves them out, so that a project that doesn't serve its
-data stays lean.
-
-A project's `pyproject.toml` depends on plain `combupy`, as `startproject` wrote it. Make the
-dependency `combupy[api]`, so that installing the project, as a deployment does, installs the
-server too:
+The HTTP API needs the `api` extra, which brings Starlette, the web framework that the API is built
+on, the uvicorn server, a2wsgi, for WSGI servers, and Pydantic. `startproject` writes a project
+that depends on `combupy[api]`, but before 0.3 it wrote one that depends on plain `combupy`. Make
+the dependency `combupy[api]`, as 0.3 writes it, then install the project again, so that its
+environment, and a deployment's, has the server:
 
 ```{code-block} toml
 :caption: `pyproject.toml`

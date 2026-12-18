@@ -15,15 +15,11 @@ authenticates its callers.
 
 ## Installing the API
 
-The HTTP API comes with the `api` extra: install it with `pip install "combupy[api]"`. It brings
-Starlette, the web framework that the API is built on, the uvicorn server, a2wsgi, for WSGI
-servers, and Pydantic, which checks requests and describes answers. Plain `combupy` leaves them
-out, so that a project that doesn't serve its data stays lean, and `combupy runserver` stops,
-naming the extra, when it is missing.
-
-The project's `pyproject.toml`, which `startproject` wrote, depends on plain `combupy`. When you
-deploy the project to serve its data, make that dependency `combupy[api]`, so that installing the
-project installs the server too.
+The HTTP API comes with the `api` extra, which you installed in {doc}`the introduction <index>`
+with `pip install "combupy[api]"`, and which the project's `pyproject.toml`, as `startproject`
+wrote it, depends on: installing the project, as a deployment does, installs the server too. It
+brings Starlette, the web framework that the API is built on, the uvicorn server, a2wsgi, for WSGI
+servers, and Pydantic, which checks requests and describes answers.
 
 ## The project's routes
 

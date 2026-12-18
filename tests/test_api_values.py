@@ -46,6 +46,9 @@ STATUS = Ticker(
     dimensions=[EntityDimension("power_plant", Site)],
 )
 
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
+
 
 @pytest.fixture
 def generation(timeseries: str, project_data: Registry) -> None:
@@ -447,6 +450,40 @@ def test_every_malformed_query_parameter_is_listed_in_a_bad_request(api: TestCli
             "parameter": "until",
         },
         {"detail": "until_inclusive: 'yes' is not true or false", "parameter": "until_inclusive"},
+    ]
+
+
+def test_an_instant_beyond_the_years_a_timestamp_holds_is_refused_where_it_is(
+    api: TestClient,
+) -> None:
+    beyond = "0001-01-01T00:00:00+14:00"
+    under = {"entity": "cl.region.nuble", "hierarchy": "geo_admin", "as_of": beyond}
+    body = {"dimensions": {"power_plant": {"keep": {}, "under": under}, "fuel": "diesel"}}
+    body["dimensions"]["scenario"] = "avg"
+
+    in_the_query_string = api.post(FPOWERGEN, params={"from": beyond}, json=DIESEL_OF_SITE_S)
+    in_the_time_zone = api.post(
+        FPOWERGEN, params={"until": "0001-01-01", "tz": "Asia/Tokyo"}, json=DIESEL_OF_SITE_S
+    )
+    in_the_body = api.post(FPOWERGEN, json=body)
+
+    assert problem(in_the_query_string, 400)["errors"] == [
+        {
+            "detail": f"from: '{beyond}' {OUT_OF_RANGE}",
+            "parameter": "from",
+        }
+    ]
+    assert problem(in_the_time_zone, 400)["errors"] == [
+        {
+            "detail": f"until: '0001-01-01' {OUT_OF_RANGE}",
+            "parameter": "until",
+        }
+    ]
+    assert problem(in_the_body, 422)["errors"] == [
+        {
+            "detail": f"dimensions.power_plant.under.as_of: '{beyond}' {OUT_OF_RANGE}",
+            "pointer": "/dimensions/power_plant/under/as_of",
+        }
     ]
 
 

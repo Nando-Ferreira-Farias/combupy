@@ -44,6 +44,9 @@ __all__ = ["plants"]  # The fixture, imported for pytest to find here.
 
 pytestmark = pytest.mark.usefixtures("plants", "generation")
 
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
+
 
 @pytest.fixture
 def generation(plants: Registry) -> None:
@@ -545,6 +548,20 @@ def test_operations_of_the_wrong_shape_are_refused_with_every_mistake() -> None:
             "a dimension's value is text, or an entity's id or key, not True",
         ),
     ]
+
+
+def test_an_instant_beyond_the_years_a_timestamp_holds_is_refused() -> None:
+    with pytest.raises(
+        ValidationError,
+        match=f"'0001-01-01T00:00:00\\+14:00' {OUT_OF_RANGE}",
+    ):
+        query("FPOWERGEN").range("0001-01-01T00:00:00+14:00")
+    # The first local day of year 1 east of UTC starts in year 0, which no timestamp holds.
+    east = query("FPOWERGEN", time_zone="Asia/Tokyo").range("0001-01-01")
+    with pytest.raises(QueryError) as refused:
+        east.keep("power_plant").keep("fuel").keep("scenario").rows()
+
+    assert refused.value.problems == [f"from: '0001-01-01' {OUT_OF_RANGE}"]
 
 
 def test_a_value_dimension_kept_reduced_or_pivoted_with_numbers_is_refused() -> None:

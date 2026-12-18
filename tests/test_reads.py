@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 import pytest
 
 import combupy
+from combupy.periods import PeriodError
 from combupy.query import entities, entity
 from combupy.registry import Registry
 from combupy.sync import Claim, Dataset, DesiredState, sync
 from tests.testproject.models import AdminArea, Country, Region
 
 SAMPLE = Dataset("test.sample", kind="curated", timezone="America/Santiago")
+
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
 
 
 @pytest.fixture(autouse=True)
@@ -83,6 +88,15 @@ def test_an_entity_is_read_by_its_id_whatever_its_type() -> None:
     assert (found.id, found.key, found.name) == (nuble.id, "cl.region.nuble", "Ñuble")
     with combupy.as_of("2019-01-01"):
         assert entity(nuble.id) == nuble
+
+
+@pytest.mark.parametrize("instant", ["0001-01-01T00:00:00+14:00", "9999-12-31T23:00:00-14:00"])
+def test_an_instant_beyond_the_years_a_timestamp_holds_is_refused(instant: str) -> None:
+    with pytest.raises(
+        PeriodError,
+        match=f"^{re.escape(repr(instant))} {OUT_OF_RANGE}$",
+    ):
+        list(entities("admin_area").as_of(instant))
 
 
 def test_an_entity_read_by_id_must_exist_at_the_instant() -> None:

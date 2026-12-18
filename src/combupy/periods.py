@@ -34,8 +34,11 @@ def instant(value: InstantLike, time_zone: str) -> datetime:
     """The instant `value` means in `time_zone`, in UTC.
 
     A date (or a `YYYY-MM-DD` string) is the start of that local day. On a day whose local
-    midnight doesn't exist, it is the instant the clocks jumped.
+    midnight doesn't exist, it is the instant the clocks jumped. Raises `PeriodError` for a
+    value that isn't an instant, or one beyond the years 1 to 9999 in UTC, which a timestamp
+    holds.
     """
+    given = value
     if isinstance(value, str):
         try:
             value = date.fromisoformat(value) if len(value) == 10 else datetime.fromisoformat(value)
@@ -45,7 +48,12 @@ def instant(value: InstantLike, time_zone: str) -> datetime:
         value = datetime(value.year, value.month, value.day)
     if value.tzinfo is None:
         value = value.replace(tzinfo=ZoneInfo(time_zone))
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError:
+        raise PeriodError(
+            f"{given!r} is out of range: an instant is between the years 1 and 9999, in UTC"
+        ) from None
 
 
 def length_pattern(units: Sequence[str]) -> str:

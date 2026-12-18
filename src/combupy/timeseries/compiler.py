@@ -41,7 +41,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from combupy.hierarchies import descendant_ids
-from combupy.periods import instant
+from combupy.periods import PeriodError, instant
 from combupy.registry import Registry
 from combupy.timeseries.definitions import EntityDimension, Ticker, ValueType
 from combupy.timeseries.query_model import (
@@ -53,6 +53,7 @@ from combupy.timeseries.query_model import (
     KnownAt,
     Pivot,
     Query,
+    QueryError,
     Reduce,
     Under,
     Values,
@@ -192,6 +193,15 @@ class Compiler:
         self.entities: dict[str, sa.FromClause] = {}
         """The registry's `entity` table, joined for each entity dimension, by its name."""
 
+    def instant(self, value: str, field: str) -> datetime:
+        """The instant `value`, the query's `field`, means in the query's time zone. Raises
+        `QueryError` for one beyond the years a timestamp holds, as a local date of year 1 east
+        of UTC is: the query model reads an instant's text, but not in the query's time zone."""
+        try:
+            return instant(value, self.time_zone)
+        except PeriodError as error:
+            raise QueryError(self.query.ticker, [f"{field}: {error}"]) from None
+
     def compiled(self) -> Compiled:
         """The query as one statement: each stage, in the order the spec evaluates them."""
         frame = self.points()
@@ -231,9 +241,9 @@ class Compiler:
         """The points whose `ref_ts` is in the query's range."""
         query = self.query
         if query.from_ is not None:
-            frame = frame.where(frame.ref_ts >= instant(query.from_, self.time_zone))
+            frame = frame.where(frame.ref_ts >= self.instant(query.from_, "from"))
         if query.until is not None:
-            until = instant(query.until, self.time_zone)
+            until = self.instant(query.until, "until")
             before = frame.ref_ts <= until if query.until_inclusive else frame.ref_ts < until
             frame = frame.where(before)
         return frame
@@ -249,9 +259,9 @@ class Compiler:
             case "all":
                 return frame
             case IssuedAt(at=at):
-                frame = frame.where(issue_ts == instant(at, self.time_zone))
+                frame = frame.where(issue_ts == self.instant(at, "issue.at"))
             case KnownAt(known_at=known_at):
-                frame = self.known_at(frame, issue_ts, instant(known_at, self.time_zone))
+                frame = self.known_at(frame, issue_ts, self.instant(known_at, "issue.known_at"))
             case "known_at" | None:
                 frame = self.known_at(frame, issue_ts, sa.func.now())
         return dataclasses.replace(frame, issue_ts=None)
@@ -276,13 +286,14 @@ class Compiler:
         for position, dimension in enumerate(self.ticker.dimensions, start=1):
             selector = self.query.dimensions[dimension.name].under
             if selector is not None:
-                below = self.below(selector, name=f"under_{position}")
+                below = self.below(selector, name=f"under_{position}", dimension=dimension.name)
                 frame = frame.where(self.entities[dimension.name].c.id.in_(below))
         return frame
 
-    def below(self, selector: Under, name: str) -> sa.Select[tuple[int]]:
-        """The ids of the entities that `selector` selects, as a statement whose common table
-        expressions are named after `name`. The entity's key is looked up inside it."""
+    def below(self, selector: Under, name: str, dimension: str) -> sa.Select[tuple[int]]:
+        """The ids of the entities that `selector`, the `under` selector of `dimension`, selects,
+        as a statement whose common table expressions are named after `name`. The entity's key is
+        looked up inside it."""
         entity = self.registry.tables.entity
         start: int | Column
         if isinstance(selector.entity, int):
@@ -290,7 +301,9 @@ class Compiler:
         else:
             start = sa.select(entity.c.id).where(entity.c.key == selector.entity).scalar_subquery()
         as_of: datetime | Column = (
-            sa.func.now() if selector.as_of is None else instant(selector.as_of, self.time_zone)
+            sa.func.now()
+            if selector.as_of is None
+            else self.instant(selector.as_of, f"dimensions.{dimension}.under.as_of")
         )
         return descendant_ids(self.registry, selector.hierarchy, start, as_of, name=name)
 

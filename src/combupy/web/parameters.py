@@ -187,8 +187,12 @@ class AsOfParameters(TimeZoneParameters):
     @classmethod
     def _in_time_zone(cls, value: datetime, info: ValidationInfo) -> datetime:
         """The as-of instant in the request's time zone, so that a problem that writes it, such
-        as an entity that didn't exist then, writes it as the answers' instants are."""
-        return value.astimezone(ZoneInfo(info.data.get("tz") or current().settings.TIME_ZONE))
+        as an entity that didn't exist then, writes it as the answers' instants are. An instant
+        of year 1 that the time zone would write in year 0 stays in UTC."""
+        try:
+            return value.astimezone(ZoneInfo(info.data.get("tz") or current().settings.TIME_ZONE))
+        except OverflowError:
+            return value
 
     def pinned(self) -> dict[str, str]:
         """`as_of`, when the request left it out: the next page of a list reads the instant its
@@ -208,13 +212,14 @@ def _unreadable(value: str, error: PeriodError) -> str:
     return text
 
 
-def _readable_instant(value: str) -> str:
-    """`value`, if it is a date or an ISO timestamp, which the read then reads in its time zone.
-    Raises ValueError otherwise."""
-    try:
-        instant(value, "UTC")
-    except PeriodError as error:
-        raise ValueError(_unreadable(value, error)) from None
+def _readable_instant(value: str | None, info: ValidationInfo) -> str | None:
+    """`value`, if it is a date or an ISO timestamp that the request's time zone places, which
+    the read then reads in that time zone. Raises a parameter's problem otherwise."""
+    if value is not None:
+        try:
+            instant(value, info.data.get("tz") or current().settings.TIME_ZONE)
+        except PeriodError as error:
+            raise problem(_unreadable(value, error)) from None
     return value
 
 
@@ -233,16 +238,18 @@ class RangeParameters(TimeZoneParameters):
     `from` and `until` are kept as their text, which the query model reads in its time zone, as
     a query built in Python does."""
 
-    from_: Annotated[str | None, read_with(_readable_instant)] = Field(default=None, alias="from")
+    from_: str | None = Field(default=None, alias="from")
     """The first `ref_ts` to read (included): an ISO 8601 timestamp, such as
     `2026-01-01T12:00:00-03:00` (a timestamp without an offset is local time in `tz`), or a plain
     date, such as `2026-01-01`, which means the start of that local day in `tz`. Default: no lower
     bound. In a URL, write a `+` in an offset as `%2B`."""
-    until: Annotated[str | None, read_with(_readable_instant)] = None
+    until: str | None = None
     """The `ref_ts` to read until (excluded, unless `until_inclusive` is true), written as `from`
     is. Default: no upper bound."""
     until_inclusive: Annotated[bool, read_with(_true_or_false)] = False
     """Whether `until` itself is read: `true` or `false`."""
+
+    _readable_range = field_validator("from_", "until")(_readable_instant)
 
 
 ISSUE_PARAMETERS = ("issue", "known_at", "issued_at")
@@ -267,12 +274,14 @@ class IssueParameters(Parameters):
     """`all` reads every point, with `issue_ts` as a column; `known_at` reads, for each `ref_ts`,
     the point with the latest `issue_ts` at or before now, as a read that states no issue mode
     does."""
-    known_at: Annotated[str | None, read_with(_readable_instant)] = None
+    known_at: str | None = None
     """Read, for each `ref_ts`, the point with the latest `issue_ts` at or before this instant:
     an ISO 8601 timestamp, or a plain date, read in `tz` as `from` is."""
-    issued_at: Annotated[str | None, read_with(_readable_instant)] = None
+    issued_at: str | None = None
     """Read only the points issued at this `issue_ts`, such as one run of a forecast: an ISO 8601
     timestamp, or a plain date, read in `tz` as `from` is."""
+
+    _readable_issue = field_validator("known_at", "issued_at")(_readable_instant)
 
     @field_validator("known_at", "issued_at")
     @classmethod

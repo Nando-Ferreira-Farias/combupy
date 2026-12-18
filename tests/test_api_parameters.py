@@ -23,6 +23,9 @@ pytestmark = pytest.mark.usefixtures("project_data")
 
 ENTITY_LIST = "/api/entity-types/admin_area/entities"
 
+OUT_OF_RANGE = "is out of range: an instant is between the years 1 and 9999, in UTC"
+"""What an instant beyond those a timestamp holds is, after its text."""
+
 
 def test_walking_next_gives_every_entity_once_in_id_order(client: TestClient) -> None:
     every = sorted(entities("admin_area").as_of("2020-01-01"), key=lambda area: area.id)
@@ -141,6 +144,18 @@ def test_tz_gives_the_zone_a_plain_date_as_of_is_read_in(client: TestClient) -> 
             "as_of",
             "'2020-01-01T00:00:00 00:00' is not a date or an ISO timestamp (a + in a query string"
             " reads as a space: write it as %2B)",
+        ),
+        (
+            ENTITY_LIST,
+            {"as_of": "0001-01-01T00:00:00+14:00"},
+            "as_of",
+            f"'0001-01-01T00:00:00+14:00' {OUT_OF_RANGE}",
+        ),
+        (
+            ENTITY_LIST,
+            {"as_of": "0001-01-01", "tz": "Asia/Tokyo"},  # Year 0, in UTC.
+            "as_of",
+            f"'0001-01-01' {OUT_OF_RANGE}",
         ),
         (ENTITY_LIST, {"tz": "Mars/Olympus"}, "tz", "'Mars/Olympus' is not a known time zone"),
         (ENTITY_LIST, {"tz": ""}, "tz", "'' is not a known time zone"),

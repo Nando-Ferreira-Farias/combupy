@@ -24,11 +24,10 @@ without them says what to install.
 
 from __future__ import annotations
 
-import importlib
 from typing import TYPE_CHECKING, cast
 
 from combupy.conf import Settings, SettingsError
-from combupy.text import listed
+from combupy.extras import missing_packages, needs
 
 if TYPE_CHECKING:
     from _typeshed.wsgi import WSGIApplication
@@ -69,17 +68,5 @@ def get_wsgi_application(settings: Settings | None = None) -> WSGIApplication:
 
 def _check_api_installed() -> None:
     """Raise SettingsError unless `combupy[api]`'s packages are installed."""
-    missing = [name for module, name in API_PACKAGES.items() if not _importable(module)]
-    if missing:
-        which = "which is" if len(missing) == 1 else "which are"
-        raise SettingsError(
-            f"the web application needs {listed(missing)}, {which} missing: install combupy[api]"
-        )
-
-
-def _importable(module: str) -> bool:
-    try:
-        importlib.import_module(module)
-    except ImportError:
-        return False
-    return True
+    if missing := missing_packages(API_PACKAGES):
+        raise SettingsError(needs("the web application", missing, "combupy[api]"))

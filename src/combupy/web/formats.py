@@ -28,10 +28,10 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from importlib import import_module
 
 from starlette.requests import Request
 
+from combupy.extras import missing_packages, needs
 from combupy.text import listed
 from combupy.web.problems import ProblemError, ProblemItem
 
@@ -58,16 +58,9 @@ class Format:
 
     def missing(self) -> str | None:
         """What is missing for answering in it, or None when nothing is."""
-        if self.package is None:
+        if self.package is None or not missing_packages({self.package: self.package}):
             return None
-        try:
-            import_module(self.package)
-        except ImportError:
-            return (
-                f"the {self.name} format needs {self.package}, which is missing: install"
-                f" {self.extra}"
-            )
-        return None
+        return needs(f"the {self.name} format", [self.package], str(self.extra))
 
 
 def chosen_format(formats: Sequence[Format], request: Request) -> Format:

@@ -28,14 +28,13 @@ serve at, such as an address in use, it exits 2.
 from __future__ import annotations
 
 import argparse
-import importlib
 import os
 import re
 from pathlib import Path
 
 from combupy.cli.base import BaseCommand, CommandError
 from combupy.conf import ENV_PREFIX, SETTINGS_MODULE, Settings
-from combupy.text import listed
+from combupy.extras import missing_packages, needs
 from combupy.web import API_PACKAGES
 
 DEFAULT_ADDRESS = "127.0.0.1:8000"
@@ -110,17 +109,5 @@ def watched_folders(root: Path) -> list[Path]:
 
 def check_server_installed() -> None:
     """Raise CommandError unless the packages the development server needs are installed."""
-    missing = [name for module, name in SERVER_PACKAGES.items() if not importable(module)]
-    if missing:
-        which = "which is" if len(missing) == 1 else "which are"
-        raise CommandError(
-            f"the development server needs {listed(missing)}, {which} missing: install combupy[api]"
-        )
-
-
-def importable(module: str) -> bool:
-    try:
-        importlib.import_module(module)
-    except ImportError:
-        return False
-    return True
+    if missing := missing_packages(SERVER_PACKAGES):
+        raise CommandError(needs("the development server", missing, "combupy[api]"))

@@ -40,8 +40,8 @@ from pydantic.json_schema import JsonSchemaMode, JsonSchemaValue, models_json_sc
 from starlette.routing import BaseRoute, Mount, Route
 
 from combupy.text import listed
-from combupy.web.formats import FORMAT_PARAMETER, Format
-from combupy.web.parameters import Parameters
+from combupy.web.formats import Format
+from combupy.web.parameters import FORMAT_PARAMETER, Parameters
 from combupy.web.problems import PROBLEM_MEDIA_TYPE, Problem
 from combupy.web.responses import JSON_MEDIA_TYPE
 from combupy.web.routing import ApiRoute

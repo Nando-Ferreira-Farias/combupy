@@ -3,7 +3,7 @@ for, such as CSV.
 
 A route declares the formats it answers in with `combupy.web.routing.route(..., formats=...)`,
 the first of them its default, and its view answers in the one `chosen_format` chooses for the
-request:
+request (a route that declares none answers JSON alone, `JSON_ONLY`):
 
 - the one that the `format` query parameter names, such as `format=csv`;
 - else the one the `Accept` header prefers, by its media type: the one of the highest quality
@@ -15,10 +15,12 @@ A format may need a package that an extra of combupy installs, such as pyarrow f
 (`combupy[arrow]`): the `Accept` header then chooses among the formats whose package is
 installed. A format that isn't one of the route's, or whose package is missing when the `format`
 parameter names it or the `Accept` header accepts no other, is not acceptable (406): the problem
-names the supported formats, or the extra to install.
+names the supported formats, or the extra to install. A route of JSON alone checks the request's
+format once its view has answered, so that the request's other problems come first.
 
 The OpenAPI document lists each format's media type among the route's answers (with the response
-model's schema for JSON's), the headers its answers have, and the `format` parameter. A web page
+model's schema for JSON's), the headers its answers have, and the `format` parameter, on the
+routes that declare formats. A web page
 on an allowed origin may read those headers (CORS).
 """
 
@@ -33,10 +35,9 @@ from starlette.requests import Request
 
 from combupy.extras import missing_packages, needs
 from combupy.text import listed
+from combupy.web.parameters import FORMAT_PARAMETER, given_more_than_once, malformed_parameter
 from combupy.web.problems import ProblemError, ProblemItem
-
-FORMAT_PARAMETER = "format"
-"""The query parameter that names the format of the answer."""
+from combupy.web.responses import JSON_MEDIA_TYPE
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,11 @@ class Format:
         return needs(f"the {self.name} format", [self.package], str(self.extra))
 
 
+JSON_ONLY = (Format("json", JSON_MEDIA_TYPE),)
+"""The formats of a route that declares none: JSON alone, which a request may ask for by name or
+media type, and no other."""
+
+
 def chosen_format[F: Format](formats: Sequence[F], request: Request) -> F:
     """The format of `formats` to answer `request` in: the one its `format` parameter names, or
     else the one its `Accept` header prefers among those whose package is installed, or else the
@@ -70,10 +76,13 @@ def chosen_format[F: Format](formats: Sequence[F], request: Request) -> F:
 
     Raises a 406 `ProblemError`, naming the supported formats, if the `format` parameter names
     none of them, or the `Accept` header asks for none of them, and one naming the extra to
-    install if the format asked for needs a package that is missing."""
-    requested = request.query_params.get(FORMAT_PARAMETER)
-    if requested is not None:
-        return _named(formats, requested)
+    install if the format asked for needs a package that is missing. Raises a 400 one if the
+    `format` parameter is given more than once."""
+    requested = request.query_params.getlist(FORMAT_PARAMETER)
+    if len(requested) > 1:
+        raise malformed_parameter(FORMAT_PARAMETER, given_more_than_once(requested))
+    if requested:
+        return _named(formats, requested[0])
     accept = request.headers.get("accept")
     return _accepted(formats, accept) if accept else formats[0]
 

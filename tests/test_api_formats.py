@@ -16,6 +16,7 @@ import json
 import math
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -559,6 +560,89 @@ def test_an_unsupported_format_is_not_acceptable_naming_the_supported_ones(
         "status": 406,
         **problem,
     }
+
+
+JSON_ONLY = ["/api/tickers", "/api/entity-types/site/entities", "/api/datasets"]
+"""Routes that answer only JSON, of the time series' and the registry's."""
+
+
+@pytest.mark.parametrize("path", JSON_ONLY)
+@pytest.mark.parametrize(
+    ("asked_for", "problem"),
+    [
+        (
+            {"params": {"format": "csv"}},
+            {
+                "detail": "the format 'csv' isn't supported: ask for json",
+                "errors": [{"detail": "format: 'csv' is not json", "parameter": "format"}],
+            },
+        ),
+        (
+            {"headers": {"Accept": "text/csv"}},
+            {
+                "detail": "the Accept header asks for no supported media type: ask for"
+                " application/json",
+                "errors": [
+                    {
+                        "detail": "the Accept header asks for no supported media type: ask for"
+                        " application/json"
+                    }
+                ],
+            },
+        ),
+    ],
+)
+def test_a_json_only_route_refuses_another_format_naming_json(
+    api: TestClient, path: str, asked_for: dict[str, Any], problem: dict[str, Any]
+) -> None:
+    response = api.get(path, **asked_for)
+
+    assert response.status_code == 406
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Not Acceptable",
+        "status": 406,
+        **problem,
+    }
+
+
+@pytest.mark.parametrize("path", JSON_ONLY)
+def test_a_json_only_route_answers_json_asked_for_by_name_or_media_type(
+    api: TestClient, path: str
+) -> None:
+    by_name = api.get(path, params={"format": "json"})
+    by_media_type = api.get(path, headers={"Accept": "text/html, application/json;q=0.5"})
+
+    assert by_name.status_code == by_media_type.status_code == 200
+    assert by_name.json() == by_media_type.json() == api.get(path).json()
+
+
+def test_a_request_s_other_problems_come_before_its_format(api: TestClient) -> None:
+    unknown = api.get("/api/entities/999999", params={"format": "csv"})
+    malformed = api.get("/api/tickers", params={"limit": "0", "format": "csv"})
+
+    assert (unknown.status_code, malformed.status_code) == (404, 400)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        lambda api: api.post(f"{FPOWERGEN}?format=csv&format=json", json=DIESEL_OF_SITE_S),
+        lambda api: api.get("/api/tickers?format=csv&format=json"),
+    ],
+)
+def test_a_format_given_twice_is_a_bad_request(
+    api: TestClient, asked: Callable[[TestClient], httpx2.Response]
+) -> None:
+    response = asked(api)
+
+    assert response.status_code == 400
+    assert response.json()["errors"] == [
+        {
+            "detail": "format: 'csv' and 'json' are given, and it takes one value",
+            "parameter": "format",
+        }
+    ]
 
 
 @pytest.fixture

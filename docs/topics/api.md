@@ -228,6 +228,11 @@ formats. A format that can't be answered is 406, with one of these details:
   application/vnd.apache.arrow.stream or application/vnd.apache.parquet`;
 - `the arrow format needs pyarrow, which is missing: install combupy[arrow]`.
 
+Every other route answers JSON alone: `format=json`, or an `Accept` header that accepts
+`application/json`, is answered, and any other format is 406, naming `json` or
+`application/json`, once the request's other problems have been answered. The `format` parameter
+is given once: twice is a 400.
+
 Each format holds the same records:
 
 - **CSV** is `text/csv; charset=utf-8`: a row of the names, then a row for each record. A value

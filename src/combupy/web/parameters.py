@@ -40,7 +40,7 @@ into a `T`, or raises ValueError saying what is wrong with it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
@@ -63,7 +63,6 @@ from combupy.periods import PeriodError, instant
 from combupy.registry import current
 from combupy.text import listed
 from combupy.timeseries.query_model import ISSUE_WORDS
-from combupy.web.formats import FORMAT_PARAMETER
 from combupy.web.problems import ProblemError, ProblemItem
 
 
@@ -98,7 +97,7 @@ class Parameters(BaseModel):
                 name: value for name, value in query.items() if Undeclared.holds(name, declared)
             }
         problems = {
-            name: f"{listed([repr(value) for value in values])} are given, and it takes one value"
+            name: given_more_than_once(values)
             for name in query
             if len(values := query.getlist(name)) > 1
             and (name in declared or (undeclared is not None and Undeclared.holds(name, declared)))
@@ -115,6 +114,16 @@ class Parameters(BaseModel):
         """The query parameters that a link to more of the same answer, such as the next page of a
         list, states beside the request's own, so that it reads what the request read."""
         return {}
+
+
+FORMAT_PARAMETER = "format"
+"""The query parameter that names the format of an answer (see `combupy.web.formats`), which no
+parameters model declares."""
+
+
+def given_more_than_once(values: Sequence[str]) -> str:
+    """The problem of a parameter that takes one value, given the `values`."""
+    return f"{listed([repr(value) for value in values])} are given, and it takes one value"
 
 
 class Undeclared:

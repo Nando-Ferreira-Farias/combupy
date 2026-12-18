@@ -1,5 +1,5 @@
 ---
-description: Where a combupy project's settings live - the settings module, pyproject.toml and environment variables - which one wins, the time zone, time series, and how a project adds its own commands.
+description: Where a combupy project's settings live - the settings module, pyproject.toml and environment variables - which one wins, the time zone, the database and its pool of connections, time series, the HTTP API, and how a project adds its own commands.
 ---
 
 # Settings
@@ -65,6 +65,13 @@ date.
 of it that holds the registry, `registry` by default. Several projects can share a database, each
 in a schema of its own. combupy connects with psycopg, whatever driver the URL names.
 
+combupy keeps a pool of connections to the database in each process, which matters when a server
+answers many requests at once. `DATABASE_POOL_SIZE` connections stay open, 5 by default, and
+`DATABASE_POOL_MAX_OVERFLOW` more may open while they are all in use, 10 by default. A read that
+finds every connection in use waits for one for `DATABASE_POOL_TIMEOUT` seconds, 30 by default,
+then fails: the HTTP API answers it with the status 503. A server of several processes opens up to
+that many connections in each.
+
 ## Time series
 
 `TIMESERIES` turns time series on, `false` by default; its environment variable takes `true` or
@@ -81,6 +88,28 @@ sharing a database each give it a schema of their own, as they do `REGISTRY_SCHE
 default: a `datetime.timedelta`, or a text such as `7 days`, `12 hours` or `1 day 12 hours`, in
 weeks, days, hours and minutes. It applies to the data tables created after it is set; TimescaleDB
 keeps the interval each data table was created with.
+
+## The HTTP API
+
+The HTTP API (see {doc}`api`) reads these settings, and needs `combupy[api]`:
+
+- `ROOT_URLCONF` names the module of the routes that the project serves, its `urls.py`:
+  `"grid.urls"` in a new project. It has no default, and the web application stops, naming it, when
+  it isn't set.
+- `DEBUG`, off by default, shows the exception and its traceback in the answer to an unexpected
+  error. Turn it on only to develop: in production, the traceback tells any caller about the
+  server's code. Its environment variable takes the words that `TIMESERIES`'s does.
+- `CORS_ALLOWED_ORIGINS` lists the origins of the web pages that may call the API from a browser,
+  such as `["https://dashboard.example.com"]`, each a scheme, a host and an optional port, in lower
+  case. It is empty by default, and it never takes `*`. Its environment variable takes them
+  separated by commas.
+- `API_PAGE_LIMIT` is the number of results that a page of a list holds when the request gives no
+  `limit`, 100 by default, and `API_MAX_PAGE_LIMIT` the most that a request may ask for, 1000.
+- `API_MAX_POINTS`, the point cap, is the most rows that an answer of points may hold, a million by
+  default: a query that reads more is refused before any point is sent.
+
+The numbers are whole numbers above zero, written in digits in their environment variables, but
+`DATABASE_POOL_MAX_OVERFLOW` may be zero.
 
 ## The catalog's modules
 

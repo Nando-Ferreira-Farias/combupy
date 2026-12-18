@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'topics/reads';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/topics/reads.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/topics/reads.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Datasets and sync" href="sync.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
 <li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">The HTTP API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
 </ul>
 </div>
@@ -455,6 +456,13 @@ the instant, ordered by key. Each is an instance of its own type’s class, with
 </div>
 <p>An attribute with no version in force is <code class="docutils literal notranslate"><span class="pre">None</span></code>. A <code class="docutils literal notranslate"><span class="pre">Code</span></code> attribute reads as its code, and a
 <code class="docutils literal notranslate"><span class="pre">Reference</span></code> attribute as the key of the entity it names.</p>
+<p>Where only an entity type’s code is at hand, as in a route of the HTTP API,
+<code class="docutils literal notranslate"><span class="pre">combupy.query.entities(code)</span></code> gives the same reads as its class’s <code class="docutils literal notranslate"><span class="pre">objects</span></code>, such as
+<code class="docutils literal notranslate"><span class="pre">entities(&quot;power_plant&quot;).as_of(&quot;2022-01-01&quot;)</span></code>, and raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for a code the catalog
+doesn’t have. <code class="docutils literal notranslate"><span class="pre">combupy.query.entity(id,</span> <span class="pre">instant)</span></code> reads one entity by its numeric id, whatever its
+type, and raises <code class="docutils literal notranslate"><span class="pre">DoesNotExist</span></code> for an id that names no entity, or one that doesn’t exist at the
+instant. A queryset sliced, such as <code class="docutils literal notranslate"><span class="pre">PowerPlant.objects.order_by(&quot;id&quot;)[:100]</span></code>, reads only those
+entities.</p>
 <section id="filtering-and-ordering">
 <h3>Filtering and ordering<a class="headerlink" href="#filtering-and-ordering" title="Link to this heading">#</a></h3>
 <p>Querysets filter, order and fetch as Django’s do, lazily: nothing is read until a queryset is
@@ -496,16 +504,18 @@ it or not, so that disagreements between datasets stay visible:</p>
 datasets: entity type by entity type, the root type first, then by start, then in the order
 datasets win.</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">combupy.entity_facts.entity_facts(key,</span> <span class="pre">instant)</span></code> gives an entity’s claims and every dataset’s
-attribute versions, edges and aliases, each marked with whether readers see it at the instant. It
-is what <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span></code> prints.</p>
+<p><code class="docutils literal notranslate"><span class="pre">combupy.entity_facts.entity_facts(entity,</span> <span class="pre">instant)</span></code> gives an entity, by its key or its numeric
+id, with its claims and every dataset’s attribute versions, edges and aliases, each marked with
+whether readers see it at the instant. It is what <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span></code> prints.</p>
 </section>
 </section>
 <section id="hierarchies">
 <h2>Hierarchies<a class="headerlink" href="#hierarchies" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">&lt;Hierarchy&gt;.objects</span></code> reads a hierarchy, as of the instant its <code class="docutils literal notranslate"><span class="pre">as_of</span></code> gives, or that of
-<code class="docutils literal notranslate"><span class="pre">combupy.as_of</span></code>, or now. Its reads take an entity or a key, and raise <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for a key that
-names no entity:</p>
+<code class="docutils literal notranslate"><span class="pre">combupy.as_of</span></code>, or now. <code class="docutils literal notranslate"><span class="pre">combupy.hierarchies.hierarchy(code)</span></code> gives the same reads from the
+hierarchy’s code, such as <code class="docutils literal notranslate"><span class="pre">hierarchy(&quot;geo_admin&quot;)</span></code>, and raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for a code the catalog
+doesn’t have. The reads take an entity, its key or its numeric id, and raise <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for a
+key or an id that names no entity:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">edges()</span></code> gives each child’s edge in force, as <code class="docutils literal notranslate"><span class="pre">ResolvedEdge(child,</span> <span class="pre">parent,</span> <span class="pre">dataset)</span></code>, with
 <code class="docutils literal notranslate"><span class="pre">parent</span></code> None for a root;</p></li>
@@ -515,8 +525,9 @@ their keys;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">descendants(entity)</span></code> gives the nodes under the entity, each with its depth below it;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ancestors(entity)</span></code> gives the entities above it, nearest first, as <code class="docutils literal notranslate"><span class="pre">Ancestor(entity,</span> <span class="pre">depth)</span></code>:
 the parent at depth 1, the grandparent at depth 2, and so on, up to depth 100;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ancestor(entity,</span> <span class="pre">entity_type)</span></code> gives the nearest ancestor of that type or a subtype of it,
-whatever its depth, or None.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ancestor(entity,</span> <span class="pre">entity_type)</span></code> gives the nearest ancestor of that type (a class or a code) or
+a subtype of it, whatever its depth, or None; <code class="docutils literal notranslate"><span class="pre">nearest_ancestor(entity,</span> <span class="pre">entity_type)</span></code> gives the
+same as an <code class="docutils literal notranslate"><span class="pre">Ancestor</span></code>, with its depth.</p></li>
 </ul>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">combupy</span><span class="o">.</span><span class="n">as_of</span><span class="p">(</span><span class="s2">"2019-01-01"</span><span class="p">):</span>
     <span class="n">GeoAdmin</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">ancestor</span><span class="p">(</span><span class="s2">"cl.plant.chillan_solar"</span><span class="p">,</span> <span class="n">Region</span><span class="p">)</span>  <span class="c1"># the Ñuble region</span>
@@ -537,7 +548,10 @@ instant, and none under it, is not in the hierarchy then.</p>
 <span class="n">Commune</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">by_alias</span><span class="p">(</span><span class="s2">"cl.cut"</span><span class="p">,</span> <span class="s2">"16101"</span><span class="p">)</span>  <span class="c1"># Chillán too, now</span>
 </pre></div>
 </div>
-<p>A code means one entity at a time, across all datasets, so there is no priority to resolve.</p>
+<p>A code means one entity at a time, across all datasets, so there is no priority to resolve. A
+code may pass from one entity to another over time, even to an entity of another type:
+<code class="docutils literal notranslate"><span class="pre">combupy.query.by_alias(scheme,</span> <span class="pre">code,</span> <span class="pre">instant)</span></code> finds the entity whatever its type, and raises
+<code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for a scheme that no alias has, at any time.</p>
 </section>
 <section id="relations">
 <h2>Relations<a class="headerlink" href="#relations" title="Link to this heading">#</a></h2>
@@ -550,6 +564,9 @@ datasets win, and you choose between them.</p>
     <span class="nb">print</span><span class="p">(</span><span class="n">ownership</span><span class="o">.</span><span class="n">owner</span><span class="p">,</span> <span class="n">ownership</span><span class="o">.</span><span class="n">plant</span><span class="p">,</span> <span class="n">ownership</span><span class="o">.</span><span class="n">share</span><span class="p">,</span> <span class="n">ownership</span><span class="o">.</span><span class="n">dataset</span><span class="o">.</span><span class="n">key</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">combupy.relations.relation(code)</span></code> gives the same reads from the relation’s code, and a read’s
+<code class="docutils literal notranslate"><span class="pre">naming(id)</span></code> keeps the versions that name an entity, by its numeric id, in any of their entity
+columns.</p>
 </section>
 </section>
 

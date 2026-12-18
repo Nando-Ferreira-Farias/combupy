@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'topics/timeseries';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/topics/timeseries.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/topics/timeseries.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Querying time series" href="queries.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Time series</a></li>
 <li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">The HTTP API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
 </ul>
 </div>
@@ -486,8 +487,9 @@ declares them in its <a class="reference internal" href="../reference/ticker-fil
 changes and deletes them to match, or makes them from Python, as a loader that makes its own
 tickers does. Keep a project’s tickers all in the files, or all in Python: once <code class="docutils literal notranslate"><span class="pre">data/tickers.tsv</span></code>
 exists, <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span></code> deletes the tickers it doesn’t list.</p>
-<p><code class="docutils literal notranslate"><span class="pre">get_ticker(code)</span></code> reads a ticker’s definition, and <code class="docutils literal notranslate"><span class="pre">tickers()</span></code> every ticker’s, by code. An unknown
-ticker raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>. A refused definition raises <code class="docutils literal notranslate"><span class="pre">TickerError</span></code>, whose <code class="docutils literal notranslate"><span class="pre">problems</span></code> list every
+<p><code class="docutils literal notranslate"><span class="pre">get_ticker(code)</span></code> reads a ticker’s definition, and <code class="docutils literal notranslate"><span class="pre">tickers()</span></code> every ticker’s, by code, or a page
+of them: <code class="docutils literal notranslate"><span class="pre">tickers(after=&quot;FPOWERGEN&quot;,</span> <span class="pre">limit=100)</span></code> reads at most 100, whose codes come after
+<code class="docutils literal notranslate"><span class="pre">FPOWERGEN</span></code>. An unknown ticker raises <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>. A refused definition raises <code class="docutils literal notranslate"><span class="pre">TickerError</span></code>, whose <code class="docutils literal notranslate"><span class="pre">problems</span></code> list every
 reason, having changed nothing:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>combupy.timeseries.definitions.TickerError: the ticker POWERINT is refused:
   the data table generation holds float points, not int points
@@ -499,6 +501,12 @@ reason, having changed nothing:</p>
 <p>A <strong>series</strong> is a ticker with one value chosen for each of its dimensions, such as the
 <code class="docutils literal notranslate"><span class="pre">POWERGEN</span></code> of <code class="docutils literal notranslate"><span class="pre">cl.plant.antuco_hydro</span></code>. A series is registered the first
 time points are written to it, and has no other definition.</p>
+<p><code class="docutils literal notranslate"><span class="pre">series_of(code,</span> <span class="pre">values)</span></code> lists a ticker’s series, each a <code class="docutils literal notranslate"><span class="pre">Series</span></code> with its numeric <code class="docutils literal notranslate"><span class="pre">id</span></code> and its
+value of each dimension, an entity dimension’s as the entity’s id. <code class="docutils literal notranslate"><span class="pre">values</span></code> keeps the series with
+the values it gives, by dimension, an entity given as the entity, its id or its key:
+<code class="docutils literal notranslate"><span class="pre">series_of(&quot;POWERGEN&quot;,</span> <span class="pre">{&quot;power_plant&quot;:</span> <span class="pre">&quot;cl.plant.antuco_hydro&quot;})</span></code>. <code class="docutils literal notranslate"><span class="pre">query_series(id)</span></code> starts a
+query of one series, by its id, which reads its points once it is given a range (see
+<a class="reference internal" href="queries.html"><span class="doc">Querying time series</span></a>).</p>
 <p>A <strong>point</strong> is a series’ value at an instant, its <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>: the energy generated in the hour from
 <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, say. A value may be NULL, a point known to be missing, which is not the same as no point.</p>
 <section id="time-axes">
@@ -634,8 +642,9 @@ of the ticker’s dimensions, by name:</p>
 <p><code class="docutils literal notranslate"><span class="pre">delete_points(code,</span> <span class="pre">series,</span> <span class="pre">from_=None,</span> <span class="pre">until=None)</span></code> deletes a series’ points whose <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> is
 from <code class="docutils literal notranslate"><span class="pre">from_</span></code>, included, until <code class="docutils literal notranslate"><span class="pre">until</span></code>, excluded; None leaves that side open. On a double-axis
 ticker, it deletes every issue of those <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>. The series stays, even with no points left.</p>
-<p>A series named wrongly, by a dimension missing or unknown, raises <code class="docutils literal notranslate"><span class="pre">SeriesError</span></code>, and one that
-doesn’t exist <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>:</p>
+<p>A series named wrongly, by a dimension missing or unknown, or a value its dimension can’t hold,
+raises <code class="docutils literal notranslate"><span class="pre">SeriesError</span></code>, and one that doesn’t exist <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>. Its <code class="docutils literal notranslate"><span class="pre">dimensions</span></code> gives each named
+dimension’s problem, by the name given, as the HTTP API’s series filters name them:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>combupy.timeseries.store.SeriesError: the series of POWERGEN is refused:
   the dimension power_plant is missing
   POWERGEN has no dimension plant

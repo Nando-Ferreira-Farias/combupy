@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tutorial/project';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/tutorial/project.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/tutorial/project.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Part 2: Declaring the catalog" href="catalog.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -355,6 +355,7 @@
 <li class="toctree-l1"><a class="reference internal" href="dataset.html">Part 3: Applying a curated dataset</a></li>
 <li class="toctree-l1"><a class="reference internal" href="reads.html">Part 4: Reading the registry</a></li>
 <li class="toctree-l1"><a class="reference internal" href="timeseries.html">Part 5: Adding time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Part 6: Serving the registry over HTTP</a></li>
 </ul>
 </div>
 </nav></div>
@@ -431,7 +432,8 @@
 <code class="docutils literal notranslate"><span class="pre">grid.settings</span></code>, and marks the folder as the project’s root: combupy finds the project from the
 folder you run it in, or from any folder under it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">grid/</span></code> is the project’s Python package. <code class="docutils literal notranslate"><span class="pre">grid/settings.py</span></code> holds its settings, and the package
-<code class="docutils literal notranslate"><span class="pre">grid/models/</span></code> its catalog.</p></li>
+<code class="docutils literal notranslate"><span class="pre">grid/models/</span></code> its catalog. Its server files, <code class="docutils literal notranslate"><span class="pre">grid/urls.py</span></code>, <code class="docutils literal notranslate"><span class="pre">grid/asgi.py</span></code> and <code class="docutils literal notranslate"><span class="pre">grid/wsgi.py</span></code>,
+serve the project over HTTP, as <a class="reference internal" href="api.html"><span class="doc">the last part</span></a> does.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">migrations/</span></code> holds the migrations that turn the catalog into tables.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">data/</span></code> holds the datasets, a folder each.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">.claude/skills/</span></code> holds combupy’s agent skills, which teach a coding agent, such as Claude Code,
@@ -467,6 +469,12 @@ Chile’s data is written in Chilean days, so open <code class="docutils literal
 <span class="c1"># The PostgreSQL schema that holds the registry.</span>
 <span class="n">REGISTRY_SCHEMA</span> <span class="o">=</span> <span class="s2">"registry"</span>
 
+<span class="c1"># The pool of connections to the database: how many stay open, how many more may open while they</span>
+<span class="c1"># are all in use, and how many seconds a read waits for one when every connection is in use.</span>
+<span class="n">DATABASE_POOL_SIZE</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="n">DATABASE_POOL_MAX_OVERFLOW</span> <span class="o">=</span> <span class="mi">10</span>
+<span class="n">DATABASE_POOL_TIMEOUT</span> <span class="o">=</span> <span class="mi">30</span>
+
 <span class="c1"># The modules of the project's own combupy commands.</span>
 <span class="n">COMMANDS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
 
@@ -475,6 +483,25 @@ Chile’s data is written in Chilean days, so open <code class="docutils literal
 <span class="n">TIMESERIES</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="n">TIMESERIES_SCHEMA</span> <span class="o">=</span> <span class="s2">"timeseries"</span>
 <span class="n">TIMESERIES_CHUNK_INTERVAL</span> <span class="o">=</span> <span class="s2">"7 days"</span>
+
+<span class="c1"># The module of the project's routes, which its web application serves (combupy[api]).</span>
+<span class="n">ROOT_URLCONF</span> <span class="o">=</span> <span class="s2">"grid.urls"</span>
+
+<span class="c1"># Whether the web application's answer to an unexpected error shows the exception and its</span>
+<span class="c1"># traceback. Turn it on only to develop.</span>
+<span class="n">DEBUG</span> <span class="o">=</span> <span class="kc">False</span>
+
+<span class="c1"># The origins whose web pages may call the web application from a browser, such as</span>
+<span class="c1"># "https://dashboard.example.com".</span>
+<span class="n">CORS_ALLOWED_ORIGINS</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+<span class="c1"># The lists of the HTTP API come in pages: the number of results a page holds when a request</span>
+<span class="c1"># gives no limit, and the most a request may ask for.</span>
+<span class="n">API_PAGE_LIMIT</span> <span class="o">=</span> <span class="mi">100</span>
+<span class="n">API_MAX_PAGE_LIMIT</span> <span class="o">=</span> <span class="mi">1000</span>
+
+<span class="c1"># The most rows a response of points of the HTTP API holds: a query that reads more is refused.</span>
+<span class="n">API_MAX_POINTS</span> <span class="o">=</span> <span class="mi">1_000_000</span>
 </pre></div>
 </div>
 </div>

@@ -31,7 +31,7 @@ This page is generated from combupy's docstrings.
 
 ```{eval-rst}
 .. automodule:: combupy.query
-   :members: as_of, current_instant, Manager, QuerySet, LOOKUPS, QueryError
+   :members: as_of, current_instant, entities, entity, by_alias, Manager, QuerySet, LOOKUPS, QueryError
 ```
 
 ## Reading hierarchies: `combupy.hierarchies`
@@ -52,6 +52,13 @@ This page is generated from combupy's docstrings.
 
 ```{eval-rst}
 .. automodule:: combupy.entity_facts
+   :members:
+```
+
+## The datasets: `combupy.datasets`
+
+```{eval-rst}
+.. automodule:: combupy.datasets
    :members:
 ```
 
@@ -136,7 +143,7 @@ The {doc}`query model reference <query-model>` describes its JSON shape.
 
 ```{eval-rst}
 .. automodule:: combupy.timeseries.query_model
-   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, KNOWN_AT_NOW, ISSUE_WORDS, ISSUE_MODES
+   :members: NUMERIC_VALUE_TYPES, OPERATION_FORMS, OPERATIONS, WORDS, ALL_ISSUES, KNOWN_AT_NOW, ISSUE_WORDS, ISSUE_MODES, dimension_problems
 ```
 
 ### Building, compiling and reading queries
@@ -165,6 +172,68 @@ The {doc}`ticker files reference <ticker-files>` describes the files.
 ```{eval-rst}
 .. automodule:: combupy.timeseries.ticker_plan
    :members:
+```
+
+## The HTTP API: `combupy.web`
+
+The HTTP API needs `combupy[api]`.
+
+```{eval-rst}
+.. automodule:: combupy.web
+   :members: get_asgi_application, get_wsgi_application
+```
+
+### Declaring routes: `combupy.web.routing`
+
+```{eval-rst}
+.. automodule:: combupy.web.routing
+   :members: route, include, ApiRoute
+```
+
+### The built-in routes: `combupy.web.api`
+
+```{eval-rst}
+.. automodule:: combupy.web.api
+   :members: api_routes
+```
+
+### Parameters and paging: `combupy.web.parameters` and `combupy.web.paging`
+
+```{eval-rst}
+.. automodule:: combupy.web.parameters
+   :members: Parameters, TimeZoneParameters, AsOfParameters, RangeParameters, IssueParameters,
+      ISSUE_PARAMETERS, read_with, NumericId, Undeclared, FORMAT_PARAMETER, parameter_error,
+      malformed, malformed_parameter, malformed_parameters
+
+.. automodule:: combupy.web.paging
+   :members: PageParameters, KeysetPageParameters, cursor, read_cursor, read_key_cursor,
+      not_a_cursor
+```
+
+### Answers and errors: `combupy.web.responses` and `combupy.web.problems`
+
+```{eval-rst}
+.. automodule:: combupy.web.responses
+   :members: ResponseModel, Page, JsonValue, Described, json_response, json_body
+
+.. automodule:: combupy.web.problems
+   :members: Problem, ProblemItem, ProblemError, not_found_if_missing
+```
+
+### Formats: `combupy.web.formats`
+
+Arrow and Parquet need `combupy[arrow]`.
+
+```{eval-rst}
+.. automodule:: combupy.web.formats
+   :members: Format, chosen_format, JSON_ONLY
+```
+
+### The OpenAPI document: `combupy.web.openapi`
+
+```{eval-rst}
+.. automodule:: combupy.web.openapi
+   :members: openapi_document
 ```
 
 ## Instants and periods: `combupy.periods`

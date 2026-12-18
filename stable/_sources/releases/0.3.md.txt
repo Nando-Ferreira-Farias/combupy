@@ -1,0 +1,172 @@
+---
+description: What combupy 0.3 adds - a read-only HTTP API over a project's registry and time series, with the server files, runserver, ASGI and WSGI applications, an OpenAPI document, points as JSON, CSV, Arrow or Parquet, and a project's own routes.
+---
+
+# combupy 0.3 release notes
+
+*Released 2026-12-18.*
+
+combupy 0.3 adds an HTTP API, the way Django ships its server interface, so that dashboards, other
+services, notebooks on other machines and coding agents read a project's registry as of any
+instant, and its time series, in any language. `startproject` writes the files that serve a
+project, `combupy runserver` serves it for development, and any ASGI or WSGI server serves it in
+production. The API only reads, and each of its routes is a thin view over the Python API, so that
+an answer over HTTP is the answer in Python.
+
+Start with the {doc}`tutorial's last part </tutorial/api>`, then read {doc}`/topics/api` and the
+{doc}`HTTP reference </reference/http>`.
+
+```{warning}
+The HTTP API of combupy 0.3 has no authentication: whoever reaches it reads everything that the
+registry and the time series hold. Serve it only on a private network, or behind a proxy that
+authenticates its callers, as {doc}`/howto/deploy` shows.
+```
+
+## Requirements
+
+- Python 3.12 or later, and PostgreSQL 15 or later, as in 0.2, with TimescaleDB 2.13 or later for
+  time series.
+- For the HTTP API: the `combupy[api]` extra, which brings Starlette, the uvicorn server, a2wsgi,
+  for WSGI servers, and Pydantic. A new project depends on it; a project that doesn't serve its
+  data needs none of them.
+- For points as Arrow or Parquet: the `combupy[arrow]` extra, which brings pyarrow 26 or later.
+
+## What's new
+
+### Serving a project
+
+- `startproject` writes three server files in the project's package: `urls.py`, which lists the
+  routes that the project serves in `urlpatterns`, and `asgi.py` and `wsgi.py`, which hold its web
+  application for an ASGI server, such as uvicorn, and a WSGI server, such as gunicorn. The two
+  applications give the same answers to the same requests. `combupy.web.get_asgi_application` and
+  `get_wsgi_application` build them from the project's settings, which servers find from the
+  folder they run in. The project's `pyproject.toml` depends on `combupy[api]`, so that installing
+  the project installs the server.
+- `combupy runserver [HOST:PORT]` serves the project's `asgi.py` for development, at
+  `127.0.0.1:8000` by default, prints its address and the OpenAPI document's, and starts again
+  when the project's code changes.
+- Every server answers an OpenAPI 3.1 document at `/openapi.json`, generated from the routes and
+  their Pydantic models, which describes every route, parameter and answer, the query model's JSON
+  Schema among them, for client generators and coding agents.
+- New settings: `ROOT_URLCONF`, the module of the project's routes; `DEBUG`, off by default, which
+  shows an unexpected error's exception and traceback in its answer; `CORS_ALLOWED_ORIGINS`, the
+  origins whose web pages may call the API from a browser, none by default; `DATABASE_POOL_SIZE`,
+  `DATABASE_POOL_MAX_OVERFLOW` and `DATABASE_POOL_TIMEOUT`, which size each process's pool of
+  connections to the database, in Python too; `API_PAGE_LIMIT` and `API_MAX_PAGE_LIMIT`, the size
+  of a list's pages; and `API_MAX_POINTS`, the point cap.
+
+### The built-in routes
+
+- Routes that read, under `/api/` or another prefix of the project's choice, all with `GET` but
+  the query of a ticker, with `POST`:
+  - the catalog: the entity types, the hierarchies and the datasets;
+  - the entities of an entity type at an instant, and one entity; every dataset's claims and
+    attribute versions of an entity; its ancestors in a hierarchy, or only its nearest ancestor of
+    an entity type, and its descendants; a hierarchy's tree; the entity that an alias meant; and
+    every dataset's versions of a relation at an instant;
+  - with `TIMESERIES` on: the tickers, one ticker, a ticker's series, filtered by dimension values,
+    one series' points, and `POST /api/tickers/{code}/values`, which reads any query of the query
+    model, sent in its JSON form, with its range and time zone in the query string.
+- Entities and series are named by their numeric ids, and the catalog's objects by their codes.
+- `as_of` reads the registry at an as-of instant, now by default, and `tz` names the time zone of
+  the answer's timestamps and of the request's local times, `TIME_ZONE` by default.
+- Lists answer a page of `results` at a time, with `next`, the URL of the next page, which holds an
+  opaque cursor. `limit` sizes the pages.
+- Points come as JSON, CSV, Arrow or Parquet, as the `format` parameter or the `Accept` header
+  asks, and each format holds every value whole: in Arrow and Parquet, a `numeric` value is text,
+  as JSON writes it. They are streamed as the database reads them, from one snapshot, and a query
+  that reads more rows than the point cap, a million by default, is refused with a 413 before any
+  point is sent.
+- Every error is a problem details object (RFC 9457, `application/problem+json`) whose `errors`
+  list every problem with the request, each naming its parameter, or pointing at its place in the
+  body, when it has one. The statuses are 400, 404, 405, 406, 413, 422 and 500, and 503 when
+  every connection to the database stays in use.
+
+### A project's own routes
+
+- A project adds its own routes beside the built-in ones in `urls.py`. `combupy.web.routing.route`
+  declares a route: its path, its view, its parameters, the Pydantic models of the JSON body it
+  reads and of its answer, which the OpenAPI document describes, and the formats it answers. The
+  models describe the route, and the route checks neither the body nor the answer against them: a
+  view that reads a body is async, and checks it itself. `include` puts a list of routes under a
+  prefix, as `urls.py` does with `combupy.web.api.api_routes()`, the built-in routes.
+- The pieces of the built-in routes serve a project's own: `combupy.web.parameters` reads the
+  query string, `as_of` and `tz` among it, `combupy.web.paging` pages a list,
+  `combupy.web.responses` answers JSON with instants in a time zone, `combupy.web.problems` answers
+  errors as problems, and `combupy.web.formats` chooses a format from the `format` parameter and
+  the `Accept` header.
+
+### The Python API
+
+The routes read through the Python API, which gains the reads that they need:
+
+- `combupy.datasets.datasets()` lists the datasets, by priority.
+- A `Catalog`'s `entity_type_class(code)`, `hierarchy_class(code)` and `relation_class(code)`
+  give the class that declares an entity type, a hierarchy or a relation, raising `LookupError`
+  for a code it doesn't have.
+- `combupy.query.entities(code)` reads an entity type's entities by its code, as its class's
+  `objects` does, `combupy.query.entity(id, instant)` reads one entity by its numeric id, whatever
+  its type, and `combupy.query.by_alias(scheme, code, instant)` the entity that an alias meant,
+  whatever its type, raising `LookupError` for a scheme that no alias has. A sliced queryset, such
+  as `PowerPlant.objects.order_by("id")[:100]`, reads only its slice.
+- `combupy.hierarchies.hierarchy(code)` reads a hierarchy by its code. Its reads take an entity's
+  numeric id, beside the entity and its key, and `ancestor` takes an entity type's code, beside its
+  class. A hierarchy's `nearest_ancestor(entity, entity_type)` reads what `ancestor` does, with its
+  depth, as an `Ancestor`.
+- `combupy.relations.relation(code)` reads a relation by its code, and a read's `naming(id)` keeps
+  the versions that name an entity. A slice reads a page of a relation's versions, and
+  `after(position(version))` the versions after one, by its `Position` in the reads' order.
+- `combupy.entity_facts.entity_facts` takes an entity's numeric id, beside its key. Its first
+  parameter is now named `entity`, not `key`.
+- In `combupy.timeseries`:
+  - `tickers(after=..., limit=...)` reads a page of the tickers, ordered by code;
+  - `series_of(code, values)` lists a ticker's series, each a `Series` with its numeric id,
+    filtered by dimension values, and a `SeriesError` gives each dimension's problem in
+    `dimensions`;
+  - `query_series(id)` starts a query of one series, by its id;
+  - `read_batches(query)` reads a query's points a batch at a time, from one snapshot, as the API
+    streams them, and `count_points(query)` counts the rows that a query reads;
+  - `query_model.dimension_problems(ticker, names)` gives the dimensions that a query naming
+    `names` leaves out or that the ticker lacks, from their names alone, as the values route
+    lists them for a body that the query model can't read.
+
+### Changes
+
+- combupy writes a float's NaN and infinities as the strings `"NaN"`, `"Infinity"` and
+  `"-Infinity"` wherever it writes JSON, `combupy show --json` included, since JSON has no such
+  numbers. Python's `float()` reads them back.
+- An entity's numeric id beyond those the database can hold, as a series' dimension value, names no
+  entity, rather than failing in the database.
+
+### Around the library
+
+- The `combupy-query` agent skill also queries a project's server over HTTP.
+- Documentation: the {doc}`tutorial </tutorial/index>` ends with
+  {doc}`a part on the HTTP API </tutorial/api>`; how-to guides to
+  {doc}`add the server files </howto/add-the-server-files>` to a project made before 0.3 and to
+  {doc}`deploy </howto/deploy>` the HTTP API behind a reverse proxy; the topic guide
+  {doc}`/topics/api`, and the API's settings in {doc}`/topics/settings`; and the
+  {doc}`HTTP reference </reference/http>`, generated from the OpenAPI document.
+
+## Upgrading from 0.2
+
+Nothing changes for a project that doesn't serve its data, except that a call of `entity_facts`
+that names its first argument, `key=`, names it `entity=` now. Run `combupy skills install` to give
+a project's agent skills the HTTP API.
+
+To serve a project that combupy 0.1 or 0.2 made, make its dependency `combupy[api]`, as
+`startproject` writes it in 0.3, then add the server files and the `ROOT_URLCONF` setting, as
+{doc}`/howto/add-the-server-files` does.
+
+## Not in 0.3
+
+- Authentication, authorization, rate limiting and multi-tenancy: serve the API on a private
+  network, or behind a proxy that authenticates its callers.
+- Writes over HTTP: data changes through `combupy apply` and the Python API.
+- A page to browse the API beyond the OpenAPI document; GraphQL, websockets and server-sent
+  updates.
+- A command for queries.
+- `under` reads its hierarchy's tree at one instant, not the tree in force at each `ref_ts`.
+- A CSV answer of a wide pivot carries its `columns` map in the `Combupy-Columns` header, which
+  thousands of columns make too large for some proxies and clients: ask for Arrow or Parquet,
+  which carry it in their metadata, and give nginx room for it (see {doc}`/howto/deploy`).

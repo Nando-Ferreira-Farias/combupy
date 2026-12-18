@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Settings &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'topics/settings';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/topics/settings.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="How-to guides" href="../howto/index.html" />
+    <link rel="prev" title="The HTTP API" href="api.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.3.0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="registry.html">The registry and its catalog</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reads.html">Reading the registry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sync.html">Datasets and sync</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">The HTTP API</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Settings</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Topic guides</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Settings</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="settings">
+<h1>Settings<a class="headerlink" href="#settings" title="Link to this heading">#</a></h1>
+<p>A combupy project configures combupy through settings, as a Django project does. The
+<a class="reference internal" href="../reference/settings.html"><span class="doc">settings reference</span></a> lists every setting; this guide explains where they
+are written and how a project uses them.</p>
+<section id="where-settings-are-written">
+<h2>Where settings are written<a class="headerlink" href="#where-settings-are-written" title="Link to this heading">#</a></h2>
+<p>combupy reads each setting from four places, each overriding the ones before it:</p>
+<ol class="arabic simple">
+<li><p>its default;</p></li>
+<li><p>the <code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code> table of the project’s <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, with names in lower case;</p></li>
+<li><p>the settings module, as upper-case module attributes;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">COMBUPY_&lt;NAME&gt;</span></code> environment variables.</p></li>
+</ol>
+<p>A project made by <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">startproject</span></code> keeps its settings in its settings module,
+<code class="docutils literal notranslate"><span class="pre">&lt;project&gt;/settings.py</span></code>, which <code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code> names:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[tool.combupy]</span>
+<span class="n">settings_module</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"grid.settings"</span>
+</pre></div>
+</div>
+<p>A project needs no settings module: it may write its settings in <code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code> instead, such as
+<code class="docutils literal notranslate"><span class="pre">time_zone</span> <span class="pre">=</span> <span class="pre">&quot;America/Santiago&quot;</span></code>. The settings module may also be named by the
+<code class="docutils literal notranslate"><span class="pre">COMBUPY_SETTINGS_MODULE</span></code> environment variable, or by the <code class="docutils literal notranslate"><span class="pre">--settings</span></code> option that every command
+accepts, which overrides both.</p>
+<p>Environment variables override every file, so that secrets stay out of version control, and a
+deployment changes what it needs without touching the project: give the database’s URL in
+<code class="docutils literal notranslate"><span class="pre">COMBUPY_DATABASE_URL</span></code>. A setting that lists modules, such as <code class="docutils literal notranslate"><span class="pre">MODELS</span></code>, takes them separated by
+commas in its environment variable.</p>
+</section>
+<section id="the-project-s-root">
+<h2>The project’s root<a class="headerlink" href="#the-project-s-root" title="Link to this heading">#</a></h2>
+<p>combupy finds the project from the folder a command runs in: its root is the nearest folder, from
+that one upwards, whose <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> has a <code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code> table, else the current folder.
+Relative folders, such as <code class="docutils literal notranslate"><span class="pre">DATA_DIR</span></code> and <code class="docutils literal notranslate"><span class="pre">MIGRATIONS_DIR</span></code>, start at the root, and the modules that
+settings name are imported from it.</p>
+</section>
+<section id="mistakes-in-settings">
+<h2>Mistakes in settings<a class="headerlink" href="#mistakes-in-settings" title="Link to this heading">#</a></h2>
+<p>combupy checks every setting it reads, and stops with an error naming the setting and where it was
+written: an unknown time zone, a module that can’t be imported, an unknown key in
+<code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>. A command that uses the database stops when <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> is not set; the
+others run without it. Every such error exits with 2.</p>
+</section>
+<section id="time-zones">
+<h2>Time zones<a class="headerlink" href="#time-zones" title="Link to this heading">#</a></h2>
+<p>combupy stores instants, in UTC. Wherever a user writes a plain date, or a timestamp without a time
+zone, it is local to a time zone: <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>, UTC by default. In data files, a dataset’s own
+<code class="docutils literal notranslate"><span class="pre">timezone</span></code> field takes its place, so a Chilean dataset’s dates can mean days in
+<code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code> in a project whose <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code> is another one.</p>
+<p>The commands print instants in <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>, and an instant at the start of a local day as a plain
+date.</p>
+</section>
+<section id="the-registry-s-database">
+<h2>The registry’s database<a class="headerlink" href="#the-registry-s-database" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> names the PostgreSQL database, version 15 or later, and <code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code> the schema
+of it that holds the registry, <code class="docutils literal notranslate"><span class="pre">registry</span></code> by default. Several projects can share a database, each
+in a schema of its own. combupy connects with psycopg, whatever driver the URL names.</p>
+<p>combupy keeps a pool of connections to the database in each process, which matters when a server
+answers many requests at once. <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code> connections stay open, 5 by default, and
+<code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code> more may open while they are all in use, 10 by default. A read that
+finds every connection in use waits for one for <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code> seconds, 30 by default,
+then fails: the HTTP API answers it with the status 503. A server of several processes opens up to
+that many connections in each.</p>
+</section>
+<section id="time-series">
+<h2>Time series<a class="headerlink" href="#time-series" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> turns time series on, <code class="docutils literal notranslate"><span class="pre">false</span></code> by default; its environment variable takes <code class="docutils literal notranslate"><span class="pre">true</span></code> or
+<code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">no</span></code>, or <code class="docutils literal notranslate"><span class="pre">on</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code>. They need the <code class="docutils literal notranslate"><span class="pre">combupy[timeseries]</span></code> extra,
+and with <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> on, combupy stops, naming it, when it is missing. <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">migrate</span></code> then
+creates the <code class="docutils literal notranslate"><span class="pre">timescaledb</span></code> extension and the ticker and series tables (see <a class="reference internal" href="timeseries.html"><span class="doc">Time series</span></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">TIMESERIES_SCHEMA</span></code> names the schema that holds the time series, <code class="docutils literal notranslate"><span class="pre">timeseries</span></code> by default: their
+catalog and their data tables. It can be neither <code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code> nor <code class="docutils literal notranslate"><span class="pre">public</span></code>, since the
+registry’s migrations compare every table on those schemas with the catalog. Several projects
+sharing a database each give it a schema of their own, as they do <code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code> is the length of time that each chunk of a data table covers, 7 days by
+default: a <code class="docutils literal notranslate"><span class="pre">datetime.timedelta</span></code>, or a text such as <code class="docutils literal notranslate"><span class="pre">7</span> <span class="pre">days</span></code>, <code class="docutils literal notranslate"><span class="pre">12</span> <span class="pre">hours</span></code> or <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">day</span> <span class="pre">12</span> <span class="pre">hours</span></code>, in
+weeks, days, hours and minutes. It applies to the data tables created after it is set; TimescaleDB
+keeps the interval each data table was created with.</p>
+</section>
+<section id="the-http-api">
+<h2>The HTTP API<a class="headerlink" href="#the-http-api" title="Link to this heading">#</a></h2>
+<p>The HTTP API (see <a class="reference internal" href="api.html"><span class="doc">The HTTP API</span></a>) reads these settings, and needs <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code> names the module of the routes that the project serves, its <code class="docutils literal notranslate"><span class="pre">urls.py</span></code>:
+<code class="docutils literal notranslate"><span class="pre">&quot;grid.urls&quot;</span></code> in a new project. It has no default, and the web application stops, naming it, when
+it isn’t set.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">DEBUG</span></code>, off by default, shows the exception and its traceback in the answer to an unexpected
+error. Turn it on only to develop: in production, the traceback tells any caller about the
+server’s code. Its environment variable takes the words that <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code>’s does.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code> lists the origins of the web pages that may call the API from a browser,
+such as <code class="docutils literal notranslate"><span class="pre">[&quot;https://dashboard.example.com&quot;]</span></code>, each a scheme, a host and an optional port, in lower
+case. It is empty by default, and it never takes <code class="docutils literal notranslate"><span class="pre">*</span></code>. Its environment variable takes them
+separated by commas.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code> is the number of results that a page of a list holds when the request gives no
+<code class="docutils literal notranslate"><span class="pre">limit</span></code>, 100 by default, and <code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code> the most that a request may ask for, 1000.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code>, the point cap, is the most rows that an answer of points may hold, a million by
+default: a query that reads more is refused before any point is sent.</p></li>
+</ul>
+<p>The numbers are whole numbers above zero, written in digits in their environment variables, but
+<code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code> may be zero.</p>
+</section>
+<section id="the-catalog-s-modules">
+<h2>The catalog’s modules<a class="headerlink" href="#the-catalog-s-modules" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">MODELS</span></code> lists the modules that declare the catalog, <code class="docutils literal notranslate"><span class="pre">[&quot;&lt;project&gt;.models&quot;]</span></code> in a new project. A
+declaration belongs to the catalog when one of them, or a submodule of one that is imported,
+defines it at its top level, so a large catalog can be split across modules.</p>
+</section>
+<section id="the-project-s-own-commands">
+<h2>The project’s own commands<a class="headerlink" href="#the-project-s-own-commands" title="Link to this heading">#</a></h2>
+<p>A project adds commands to <code class="docutils literal notranslate"><span class="pre">combupy</span></code>, as a Django project adds management commands. A command is a
+module that defines a class <code class="docutils literal notranslate"><span class="pre">Command</span></code>, a subclass of <code class="docutils literal notranslate"><span class="pre">combupy.cli.BaseCommand</span></code>, and its name is the
+module’s last component:</p>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">grid/commands/count_plants.py</span></code></span><a class="headerlink" href="#id1" title="Link to this code">#</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">combupy.cli</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseCommand</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">combupy.conf</span><span class="w"> </span><span class="kn">import</span> <span class="n">Settings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">grid.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">PowerPlant</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Command</span><span class="p">(</span><span class="n">BaseCommand</span><span class="p">):</span>
+    <span class="n">help</span> <span class="o">=</span> <span class="s2">"Count the power plants that exist at an instant."</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_arguments</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parser</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"instant"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"a date or an ISO timestamp"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">argparse</span><span class="o">.</span><span class="n">Namespace</span><span class="p">,</span> <span class="n">settings</span><span class="p">:</span> <span class="n">Settings</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">plants</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">PowerPlant</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">as_of</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">instant</span><span class="p">))</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">plants</span><span class="p">)</span><span class="si">}</span><span class="s2"> power plants"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mi">0</span>
+</pre></div>
+</div>
+</div>
+<p>List the command’s module in <code class="docutils literal notranslate"><span class="pre">COMMANDS</span></code>, and <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">--help</span></code> lists it with the built-in commands:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">COMMANDS</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"grid.commands.count_plants"</span><span class="p">]</span>
+</pre></div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>combupy<span class="w"> </span>count_plants<span class="w"> </span><span class="m">2022</span>-01-01
+<span class="go">2 power plants</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">help</span></code> is the line that <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">--help</span></code> shows for the command.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">add_arguments</span></code> adds the command’s arguments to its <code class="docutils literal notranslate"><span class="pre">argparse</span></code> parser. Every command accepts
+<code class="docutils literal notranslate"><span class="pre">--settings</span></code> too.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">handle</span></code> runs the command and returns its exit code, None meaning 0. Raise
+<code class="docutils literal notranslate"><span class="pre">combupy.cli.CommandError(message,</span> <span class="pre">exit_code)</span></code> to stop with an error message: the exit code is 2,
+a usage error, unless you give 1 for errors in the data.</p></li>
+<li><p>Before a command runs, combupy loads the project’s models and checks the catalog, unless the
+command sets <code class="docutils literal notranslate"><span class="pre">requires_models</span> <span class="pre">=</span> <span class="pre">False</span></code>.</p></li>
+</ul>
+<p>A project’s command with the name of a built-in command replaces it, except for the built-in
+commands that run without reading the project’s settings, such as <code class="docutils literal notranslate"><span class="pre">startproject</span></code>.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="api.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">The HTTP API</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../howto/index.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">How-to guides</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-settings-are-written">Where settings are written</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-project-s-root">The project’s root</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mistakes-in-settings">Mistakes in settings</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-zones">Time zones</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-registry-s-database">The registry’s database</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-series">Time series</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-http-api">The HTTP API</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-catalog-s-modules">The catalog’s modules</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-project-s-own-commands">The project’s own commands</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/topics/settings.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

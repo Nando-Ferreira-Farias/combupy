@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>combupy 0.3 release notes &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'releases/0.3';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/releases/0.3.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="combupy 0.2 release notes" href="0.2.html" />
+    <link rel="prev" title="Release notes" href="index.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.3.0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">combupy 0.3 release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="0.2.html">combupy 0.2 release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="0.1.html">combupy 0.1 release notes</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Release notes</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">combupy 0.3 release notes</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="combupy-0-3-release-notes">
+<h1>combupy 0.3 release notes<a class="headerlink" href="#combupy-0-3-release-notes" title="Link to this heading">#</a></h1>
+<p><em>Released 2026-12-18.</em></p>
+<p>combupy 0.3 adds an HTTP API, the way Django ships its server interface, so that dashboards, other
+services, notebooks on other machines and coding agents read a project’s registry as of any
+instant, and its time series, in any language. <code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes the files that serve a
+project, <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span></code> serves it for development, and any ASGI or WSGI server serves it in
+production. The API only reads, and each of its routes is a thin view over the Python API, so that
+an answer over HTTP is the answer in Python.</p>
+<p>Start with the <a class="reference internal" href="../tutorial/api.html"><span class="doc">tutorial’s last part</span></a>, then read <a class="reference internal" href="../topics/api.html"><span class="doc">The HTTP API</span></a> and the
+<a class="reference internal" href="../reference/http.html"><span class="doc">HTTP reference</span></a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The HTTP API of combupy 0.3 has no authentication: whoever reaches it reads everything that the
+registry and the time series hold. Serve it only on a private network, or behind a proxy that
+authenticates its callers, as <a class="reference internal" href="../howto/deploy.html"><span class="doc">Deploying the HTTP API</span></a> shows.</p>
+</div>
+<section id="requirements">
+<h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Python 3.12 or later, and PostgreSQL 15 or later, as in 0.2, with TimescaleDB 2.13 or later for
+time series.</p></li>
+<li><p>For the HTTP API: the <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code> extra, which brings Starlette, the uvicorn server, a2wsgi,
+for WSGI servers, and Pydantic. A new project depends on it; a project that doesn’t serve its
+data needs none of them.</p></li>
+<li><p>For points as Arrow or Parquet: the <code class="docutils literal notranslate"><span class="pre">combupy[arrow]</span></code> extra, which brings pyarrow 26 or later.</p></li>
+</ul>
+</section>
+<section id="what-s-new">
+<h2>What’s new<a class="headerlink" href="#what-s-new" title="Link to this heading">#</a></h2>
+<section id="serving-a-project">
+<h3>Serving a project<a class="headerlink" href="#serving-a-project" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes three server files in the project’s package: <code class="docutils literal notranslate"><span class="pre">urls.py</span></code>, which lists the
+routes that the project serves in <code class="docutils literal notranslate"><span class="pre">urlpatterns</span></code>, and <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> and <code class="docutils literal notranslate"><span class="pre">wsgi.py</span></code>, which hold its web
+application for an ASGI server, such as uvicorn, and a WSGI server, such as gunicorn. The two
+applications give the same answers to the same requests. <code class="docutils literal notranslate"><span class="pre">combupy.web.get_asgi_application</span></code> and
+<code class="docutils literal notranslate"><span class="pre">get_wsgi_application</span></code> build them from the project’s settings, which servers find from the
+folder they run in. The project’s <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> depends on <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>, so that installing
+the project installs the server.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span> <span class="pre">[HOST:PORT]</span></code> serves the project’s <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> for development, at
+<code class="docutils literal notranslate"><span class="pre">127.0.0.1:8000</span></code> by default, prints its address and the OpenAPI document’s, and starts again
+when the project’s code changes.</p></li>
+<li><p>Every server answers an OpenAPI 3.1 document at <code class="docutils literal notranslate"><span class="pre">/openapi.json</span></code>, generated from the routes and
+their Pydantic models, which describes every route, parameter and answer, the query model’s JSON
+Schema among them, for client generators and coding agents.</p></li>
+<li><p>New settings: <code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code>, the module of the project’s routes; <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code>, off by default, which
+shows an unexpected error’s exception and traceback in its answer; <code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code>, the
+origins whose web pages may call the API from a browser, none by default; <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code>,
+<code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code> and <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code>, which size each process’s pool of
+connections to the database, in Python too; <code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code> and <code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code>, the size
+of a list’s pages; and <code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code>, the point cap.</p></li>
+</ul>
+</section>
+<section id="the-built-in-routes">
+<h3>The built-in routes<a class="headerlink" href="#the-built-in-routes" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Routes that read, under <code class="docutils literal notranslate"><span class="pre">/api/</span></code> or another prefix of the project’s choice, all with <code class="docutils literal notranslate"><span class="pre">GET</span></code> but
+the query of a ticker, with <code class="docutils literal notranslate"><span class="pre">POST</span></code>:</p>
+<ul>
+<li><p>the catalog: the entity types, the hierarchies and the datasets;</p></li>
+<li><p>the entities of an entity type at an instant, and one entity; every dataset’s claims and
+attribute versions of an entity; its ancestors in a hierarchy, or only its nearest ancestor of
+an entity type, and its descendants; a hierarchy’s tree; the entity that an alias meant; and
+every dataset’s versions of a relation at an instant;</p></li>
+<li><p>with <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> on: the tickers, one ticker, a ticker’s series, filtered by dimension values,
+one series’ points, and <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/tickers/{code}/values</span></code>, which reads any query of the query
+model, sent in its JSON form, with its range and time zone in the query string.</p></li>
+</ul>
+</li>
+<li><p>Entities and series are named by their numeric ids, and the catalog’s objects by their codes.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">as_of</span></code> reads the registry at an as-of instant, now by default, and <code class="docutils literal notranslate"><span class="pre">tz</span></code> names the time zone of
+the answer’s timestamps and of the request’s local times, <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code> by default.</p></li>
+<li><p>Lists answer a page of <code class="docutils literal notranslate"><span class="pre">results</span></code> at a time, with <code class="docutils literal notranslate"><span class="pre">next</span></code>, the URL of the next page, which holds an
+opaque cursor. <code class="docutils literal notranslate"><span class="pre">limit</span></code> sizes the pages.</p></li>
+<li><p>Points come as JSON, CSV, Arrow or Parquet, as the <code class="docutils literal notranslate"><span class="pre">format</span></code> parameter or the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header
+asks, and each format holds every value whole: in Arrow and Parquet, a <code class="docutils literal notranslate"><span class="pre">numeric</span></code> value is text,
+as JSON writes it. They are streamed as the database reads them, from one snapshot, and a query
+that reads more rows than the point cap, a million by default, is refused with a 413 before any
+point is sent.</p></li>
+<li><p>Every error is a problem details object (RFC 9457, <code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>) whose <code class="docutils literal notranslate"><span class="pre">errors</span></code>
+list every problem with the request, each naming its parameter, or pointing at its place in the
+body, when it has one. The statuses are 400, 404, 405, 406, 413, 422 and 500, and 503 when
+every connection to the database stays in use.</p></li>
+</ul>
+</section>
+<section id="a-project-s-own-routes">
+<h3>A project’s own routes<a class="headerlink" href="#a-project-s-own-routes" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>A project adds its own routes beside the built-in ones in <code class="docutils literal notranslate"><span class="pre">urls.py</span></code>. <code class="docutils literal notranslate"><span class="pre">combupy.web.routing.route</span></code>
+declares a route: its path, its view, its parameters, the Pydantic models of the JSON body it
+reads and of its answer, which the OpenAPI document describes, and the formats it answers. The
+models describe the route, and the route checks neither the body nor the answer against them: a
+view that reads a body is async, and checks it itself. <code class="docutils literal notranslate"><span class="pre">include</span></code> puts a list of routes under a
+prefix, as <code class="docutils literal notranslate"><span class="pre">urls.py</span></code> does with <code class="docutils literal notranslate"><span class="pre">combupy.web.api.api_routes()</span></code>, the built-in routes.</p></li>
+<li><p>The pieces of the built-in routes serve a project’s own: <code class="docutils literal notranslate"><span class="pre">combupy.web.parameters</span></code> reads the
+query string, <code class="docutils literal notranslate"><span class="pre">as_of</span></code> and <code class="docutils literal notranslate"><span class="pre">tz</span></code> among it, <code class="docutils literal notranslate"><span class="pre">combupy.web.paging</span></code> pages a list,
+<code class="docutils literal notranslate"><span class="pre">combupy.web.responses</span></code> answers JSON with instants in a time zone, <code class="docutils literal notranslate"><span class="pre">combupy.web.problems</span></code> answers
+errors as problems, and <code class="docutils literal notranslate"><span class="pre">combupy.web.formats</span></code> chooses a format from the <code class="docutils literal notranslate"><span class="pre">format</span></code> parameter and
+the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header.</p></li>
+</ul>
+</section>
+<section id="the-python-api">
+<h3>The Python API<a class="headerlink" href="#the-python-api" title="Link to this heading">#</a></h3>
+<p>The routes read through the Python API, which gains the reads that they need:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">combupy.datasets.datasets()</span></code> lists the datasets, by priority.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">Catalog</span></code>’s <code class="docutils literal notranslate"><span class="pre">entity_type_class(code)</span></code>, <code class="docutils literal notranslate"><span class="pre">hierarchy_class(code)</span></code> and <code class="docutils literal notranslate"><span class="pre">relation_class(code)</span></code>
+give the class that declares an entity type, a hierarchy or a relation, raising <code class="docutils literal notranslate"><span class="pre">LookupError</span></code>
+for a code it doesn’t have.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">combupy.query.entities(code)</span></code> reads an entity type’s entities by its code, as its class’s
+<code class="docutils literal notranslate"><span class="pre">objects</span></code> does, <code class="docutils literal notranslate"><span class="pre">combupy.query.entity(id,</span> <span class="pre">instant)</span></code> reads one entity by its numeric id, whatever
+its type, and <code class="docutils literal notranslate"><span class="pre">combupy.query.by_alias(scheme,</span> <span class="pre">code,</span> <span class="pre">instant)</span></code> the entity that an alias meant,
+whatever its type, raising <code class="docutils literal notranslate"><span class="pre">LookupError</span></code> for a scheme that no alias has. A sliced queryset, such
+as <code class="docutils literal notranslate"><span class="pre">PowerPlant.objects.order_by(&quot;id&quot;)[:100]</span></code>, reads only its slice.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">combupy.hierarchies.hierarchy(code)</span></code> reads a hierarchy by its code. Its reads take an entity’s
+numeric id, beside the entity and its key, and <code class="docutils literal notranslate"><span class="pre">ancestor</span></code> takes an entity type’s code, beside its
+class. A hierarchy’s <code class="docutils literal notranslate"><span class="pre">nearest_ancestor(entity,</span> <span class="pre">entity_type)</span></code> reads what <code class="docutils literal notranslate"><span class="pre">ancestor</span></code> does, with its
+depth, as an <code class="docutils literal notranslate"><span class="pre">Ancestor</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">combupy.relations.relation(code)</span></code> reads a relation by its code, and a read’s <code class="docutils literal notranslate"><span class="pre">naming(id)</span></code> keeps
+the versions that name an entity. A slice reads a page of a relation’s versions, and
+<code class="docutils literal notranslate"><span class="pre">after(position(version))</span></code> the versions after one, by its <code class="docutils literal notranslate"><span class="pre">Position</span></code> in the reads’ order.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">combupy.entity_facts.entity_facts</span></code> takes an entity’s numeric id, beside its key. Its first
+parameter is now named <code class="docutils literal notranslate"><span class="pre">entity</span></code>, not <code class="docutils literal notranslate"><span class="pre">key</span></code>.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">combupy.timeseries</span></code>:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">tickers(after=...,</span> <span class="pre">limit=...)</span></code> reads a page of the tickers, ordered by code;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">series_of(code,</span> <span class="pre">values)</span></code> lists a ticker’s series, each a <code class="docutils literal notranslate"><span class="pre">Series</span></code> with its numeric id,
+filtered by dimension values, and a <code class="docutils literal notranslate"><span class="pre">SeriesError</span></code> gives each dimension’s problem in
+<code class="docutils literal notranslate"><span class="pre">dimensions</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">query_series(id)</span></code> starts a query of one series, by its id;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">read_batches(query)</span></code> reads a query’s points a batch at a time, from one snapshot, as the API
+streams them, and <code class="docutils literal notranslate"><span class="pre">count_points(query)</span></code> counts the rows that a query reads;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">query_model.dimension_problems(ticker,</span> <span class="pre">names)</span></code> gives the dimensions that a query naming
+<code class="docutils literal notranslate"><span class="pre">names</span></code> leaves out or that the ticker lacks, from their names alone, as the values route
+lists them for a body that the query model can’t read.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="changes">
+<h3>Changes<a class="headerlink" href="#changes" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>combupy writes a float’s NaN and infinities as the strings <code class="docutils literal notranslate"><span class="pre">&quot;NaN&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Infinity&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&quot;-Infinity&quot;</span></code> wherever it writes JSON, <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span> <span class="pre">--json</span></code> included, since JSON has no such
+numbers. Python’s <code class="docutils literal notranslate"><span class="pre">float()</span></code> reads them back.</p></li>
+<li><p>An entity’s numeric id beyond those the database can hold, as a series’ dimension value, names no
+entity, rather than failing in the database.</p></li>
+</ul>
+</section>
+<section id="around-the-library">
+<h3>Around the library<a class="headerlink" href="#around-the-library" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">combupy-query</span></code> agent skill also queries a project’s server over HTTP.</p></li>
+<li><p>Documentation: the <a class="reference internal" href="../tutorial/index.html"><span class="doc">tutorial</span></a> ends with
+<a class="reference internal" href="../tutorial/api.html"><span class="doc">a part on the HTTP API</span></a>; how-to guides to
+<a class="reference internal" href="../howto/add-the-server-files.html"><span class="doc">add the server files</span></a> to a project made before 0.3 and to
+<a class="reference internal" href="../howto/deploy.html"><span class="doc">deploy</span></a> the HTTP API behind a reverse proxy; the topic guide
+<a class="reference internal" href="../topics/api.html"><span class="doc">The HTTP API</span></a>, and the API’s settings in <a class="reference internal" href="../topics/settings.html"><span class="doc">Settings</span></a>; and the
+<a class="reference internal" href="../reference/http.html"><span class="doc">HTTP reference</span></a>, generated from the OpenAPI document.</p></li>
+</ul>
+</section>
+</section>
+<section id="upgrading-from-0-2">
+<h2>Upgrading from 0.2<a class="headerlink" href="#upgrading-from-0-2" title="Link to this heading">#</a></h2>
+<p>Nothing changes for a project that doesn’t serve its data, except that a call of <code class="docutils literal notranslate"><span class="pre">entity_facts</span></code>
+that names its first argument, <code class="docutils literal notranslate"><span class="pre">key=</span></code>, names it <code class="docutils literal notranslate"><span class="pre">entity=</span></code> now. Run <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">skills</span> <span class="pre">install</span></code> to give
+a project’s agent skills the HTTP API.</p>
+<p>To serve a project that combupy 0.1 or 0.2 made, make its dependency <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>, as
+<code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes it in 0.3, then add the server files and the <code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code> setting, as
+<a class="reference internal" href="../howto/add-the-server-files.html"><span class="doc">Adding the server files to a project</span></a> does.</p>
+</section>
+<section id="not-in-0-3">
+<h2>Not in 0.3<a class="headerlink" href="#not-in-0-3" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Authentication, authorization, rate limiting and multi-tenancy: serve the API on a private
+network, or behind a proxy that authenticates its callers.</p></li>
+<li><p>Writes over HTTP: data changes through <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span></code> and the Python API.</p></li>
+<li><p>A page to browse the API beyond the OpenAPI document; GraphQL, websockets and server-sent
+updates.</p></li>
+<li><p>A command for queries.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">under</span></code> reads its hierarchy’s tree at one instant, not the tree in force at each <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>.</p></li>
+<li><p>A CSV answer of a wide pivot carries its <code class="docutils literal notranslate"><span class="pre">columns</span></code> map in the <code class="docutils literal notranslate"><span class="pre">Combupy-Columns</span></code> header, which
+thousands of columns make too large for some proxies and clients: ask for Arrow or Parquet,
+which carry it in their metadata, and give nginx room for it (see <a class="reference internal" href="../howto/deploy.html"><span class="doc">Deploying the HTTP API</span></a>).</p></li>
+</ul>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="index.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Release notes</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="0.2.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">combupy 0.2 release notes</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#requirements">Requirements</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-s-new">What’s new</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#serving-a-project">Serving a project</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-built-in-routes">The built-in routes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#a-project-s-own-routes">A project’s own routes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-python-api">The Python API</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#changes">Changes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#around-the-library">Around the library</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#upgrading-from-0-2">Upgrading from 0.2</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#not-in-0-3">Not in 0.3</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/releases/0.3.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

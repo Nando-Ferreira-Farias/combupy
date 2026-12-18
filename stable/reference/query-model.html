@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference/query-model';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/reference/query-model.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/reference/query-model.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Ticker files" href="ticker-files.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -354,6 +354,7 @@
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">The query model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="http.html">HTTP API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
 </ul>
 </div>
@@ -479,13 +480,10 @@ and before pivot, or None to keep each <code class="docutils literal notranslate
 </section>
 <section id="query-model-writtenoperation">
 <h3><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code><a class="headerlink" href="#query-model-writtenoperation" title="Link to this heading">#</a></h3>
-<p>A dimension operation as a query may write it: a value or a list of values to filter by, the
-word <code class="docutils literal notranslate"><span class="pre">keep</span></code> or <code class="docutils literal notranslate"><span class="pre">pivot</span></code> for the operation over every value, or an operation’s object.</p>
 <p><strong>Type: </strong><a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#query-model-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a>, one of <code class="docutils literal notranslate"><span class="pre">&quot;keep&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;pivot&quot;</span></code> or <a class="reference internal" href="#query-model-operation"><code class="docutils literal notranslate"><span class="pre">Operation</span></code></a></p>
 </section>
 <section id="query-model-operation">
 <h3><code class="docutils literal notranslate"><span class="pre">Operation</span></code><a class="headerlink" href="#query-model-operation" title="Link to this heading">#</a></h3>
-<p>A dimension operation, in its object form.</p>
 <p><strong>Type: </strong><a class="reference internal" href="#query-model-filter"><code class="docutils literal notranslate"><span class="pre">Filter</span></code></a>, <a class="reference internal" href="#query-model-keep"><code class="docutils literal notranslate"><span class="pre">Keep</span></code></a>, <a class="reference internal" href="#query-model-reduce"><code class="docutils literal notranslate"><span class="pre">Reduce</span></code></a> or <a class="reference internal" href="#query-model-pivot"><code class="docutils literal notranslate"><span class="pre">Pivot</span></code></a></p>
 </section>
 <section id="query-model-filter">
@@ -568,8 +566,6 @@ nothing under it.</p>
 </section>
 <section id="query-model-issuemode">
 <h3><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code><a class="headerlink" href="#query-model-issuemode" title="Link to this heading">#</a></h3>
-<p>How a query reads a double-axis ticker’s issues: <code class="docutils literal notranslate"><span class="pre">{&quot;known_at&quot;:</span> <span class="pre">&lt;instant&gt;}</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code>
-(known at now), <code class="docutils literal notranslate"><span class="pre">{&quot;at&quot;:</span> <span class="pre">&lt;instant&gt;}</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code>.</p>
 <p><strong>Type: </strong><a class="reference internal" href="#query-model-knownat"><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code></a>, <a class="reference internal" href="#query-model-issuedat"><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code></a>, <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code></p>
 </section>
 <section id="query-model-knownat">
@@ -608,19 +604,14 @@ units. Weeks start on Mondays.</p>
 </section>
 <section id="query-model-dimensionvalue">
 <h3><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code><a class="headerlink" href="#query-model-dimensionvalue" title="Link to this heading">#</a></h3>
-<p>A dimension’s value in a query: text for a value dimension; for an entity dimension, an
-entity’s id (an integer) or its key (a string).</p>
 <p><strong>Type: </strong>integer or string</p>
 </section>
 <section id="query-model-dimensionvaluelist">
 <h3><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code><a class="headerlink" href="#query-model-dimensionvaluelist" title="Link to this heading">#</a></h3>
-<p>A list of at least one dimension value.</p>
 <p><strong>Type: </strong>array of <a class="reference internal" href="#query-model-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a></p>
 </section>
 <section id="query-model-instant">
 <h3><code class="docutils literal notranslate"><span class="pre">Instant</span></code><a class="headerlink" href="#query-model-instant" title="Link to this heading">#</a></h3>
-<p>An instant in a query: an ISO timestamp, or a plain date. Plain dates and naive timestamps are
-read in the query’s time zone.</p>
 <p><strong>Type: </strong>string</p>
 </section>
 <section id="query-model-aggregation">
@@ -692,6 +683,7 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
 <span class="w">  </span><span class="nt">"$defs"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"Aggregation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"How points' values are aggregated: their `sum`, `mean`, `min`, `max` or `count`. Each ignores null values, and gives null for only null ones."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"enum"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">        </span><span class="s2">"sum"</span><span class="p">,</span>
 <span class="w">        </span><span class="s2">"mean"</span><span class="p">,</span>
@@ -709,9 +701,11 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">        </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
 <span class="w">        </span><span class="p">}</span>
-<span class="w">      </span><span class="p">]</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A dimension's value: text for a value dimension; for an entity dimension, an entity's id (an integer) or its key (a string)."</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"DimensionValueList"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A list of at least one dimension value."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"items"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
 <span class="w">      </span><span class="p">},</span>
@@ -731,6 +725,7 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">              </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValueList"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The values to keep: one value, or a list of them."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Filter"</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -742,7 +737,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
-<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The entities the operation applies to, on an entity dimension, or None for all."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -752,9 +748,11 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"Instant"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"An instant: an ISO 8601 timestamp, such as `2026-01-01T12:00:00-03:00`, or a plain date, such as `2026-01-01`. A plain date is the start of that local day, and a timestamp without an offset local time, in the query's time zone."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"IssueMode"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"How a query reads a double-axis ticker's issues: `{\"known_at\": &lt;instant&gt;}` reads, for each series and `ref_ts`, the point with the latest `issue_ts` at or before the instant, and `\"known_at\"` the same at now; `{\"at\": &lt;instant&gt;}` reads the points issued at one `issue_ts`; `\"all\"` reads every point, with `issue_ts` as a column."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"oneOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <span class="w">        </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/KnownAt"</span>
@@ -777,7 +775,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The at issue mode: only the points issued at `at`, one run of a forecast."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"at"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The `issue_ts` of the points to read."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -791,7 +790,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The keep operation: each of the dimension's values stays as its own rows."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"keep"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Values"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Values"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The values to keep: all of them, unless it includes or excludes some."</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -802,7 +802,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
-<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The entities the operation applies to, on an entity dimension, or None for all."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -816,7 +817,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The known-at issue mode at an instant: for each series and `ref_ts`, the point with the\nlatest `issue_ts` at or before `known_at`. `KNOWN_AT_NOW` is the same at now, as a query of a\ndouble-axis ticker without an issue mode reads it."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"known_at"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Instant"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The instant the points were known at."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -839,14 +841,16 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">        </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Pivot"</span>
 <span class="w">        </span><span class="p">}</span>
-<span class="w">      </span><span class="p">]</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A dimension operation, in its object form, named by its key: `filter`, `keep`, `reduce` or `pivot`."</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"Pivot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The pivot operation: each of the dimension's values becomes a column of the result, which\nis then in the wide format."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"pivot"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Values"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Values"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The values that become columns: all of them, unless it includes or excludes some."</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -857,7 +861,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
-<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The entities the operation applies to, on an entity dimension, or None for all."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -883,6 +888,7 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
 <span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The only values to apply the operation to: one value, or a list of them."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Include"</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"exclude"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -901,10 +907,12 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
 <span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The values not to apply the operation to: one value, or a list of them."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Exclude"</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"reduce"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Aggregation"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Aggregation"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"How the points' values are aggregated."</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"under"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -915,7 +923,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
-<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The entities the operation applies to, on an entity dimension, or None for all."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -929,12 +938,14 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Resampling: the points in buckets of `ref_ts`, each `every` long. Points that differ\nonly by their `ref_ts` within a bucket become one point, at the bucket's start, whose value\naggregates theirs with `agg`.\n\nBuckets follow the local calendar of the query's time zone: a day's bucket starts at local\nmidnight and lasts 23 or 25 hours across a DST change."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"every"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"How long each bucket is: a number of minutes, hours, days, weeks, months or years, such\nas `1 day`, `15 minutes` or `1 hour 30 minutes`. Months and years don't mix with the other\nunits. Weeks start on Mondays."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"pattern"</span><span class="p">:</span><span class="w"> </span><span class="s2">"^\\s*(\\d+)\\s*(minute|hour|day|week|month|year)s?(?:\\s+(\\d+)\\s*(minute|hour|day|week|month|year)s?)*\\s*$"</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Every"</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"agg"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Aggregation"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Aggregation"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"How the points' values in a bucket are aggregated."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -949,9 +960,11 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The under selector of an entity dimension: the entities below `entity` in the tree of\n`hierarchy` at `as_of`, to which the dimension's operation then applies. `entity` itself is\nnot one of them.\n\nThe tree is the one the hierarchy's reads give at that instant, with each child's edge from\nthe dataset that ranks first. An entity that nothing places in the hierarchy then has\nnothing under it."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"entity"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span>
+<span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/DimensionValue"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The entity whose descendants are selected: its id, or its key."</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"hierarchy"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The code of the hierarchy."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"minLength"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hierarchy"</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
@@ -965,7 +978,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">              </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
-<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The instant whose tree is read, or None for now."</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
 <span class="w">      </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -992,6 +1006,7 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
 <span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The only values to apply the operation to: one value, or a list of them."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Include"</span>
 <span class="w">        </span><span class="p">},</span>
 <span class="w">        </span><span class="nt">"exclude"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -1010,6 +1025,7 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">            </span><span class="p">}</span>
 <span class="w">          </span><span class="p">],</span>
 <span class="w">          </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The values not to apply the operation to: one value, or a list of them."</span><span class="p">,</span>
 <span class="w">          </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Exclude"</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">},</span>
@@ -1034,13 +1050,15 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">        </span><span class="p">{</span>
 <span class="w">          </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/Operation"</span>
 <span class="w">        </span><span class="p">}</span>
-<span class="w">      </span><span class="p">]</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A dimension operation, as a query may write it: its object form, or a shorter one. Short forms: a value or a list of values is a filter by them, and the word `keep` or `pivot` is that operation over every value of the dimension. The words are reserved: a filter by the value `keep` is written `[\"keep\"]`."</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A query of a ticker's points: the ticker, a `ref_ts` range, a time zone, and one\noperation for each of the ticker's dimensions."</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"ticker"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The code of the ticker to read."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"minLength"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Ticker"</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"string"</span>
@@ -1055,6 +1073,7 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">],</span>
 <span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The first `ref_ts` to read (included), or None for no lower bound. Written `from` in\nJSON."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"From"</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"until"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -1067,10 +1086,12 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">],</span>
 <span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The `ref_ts` to read until (excluded), or None for no upper bound."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Until"</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"until_inclusive"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Whether `until` itself is read."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Until Inclusive"</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"boolean"</span>
 <span class="w">    </span><span class="p">},</span>
@@ -1084,12 +1105,14 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">],</span>
 <span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The IANA time zone of plain dates and naive timestamps, and of the result's timestamps,\nor None for TIME_ZONE."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Time Zone"</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"dimensions"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"additionalProperties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nt">"$ref"</span><span class="p">:</span><span class="w"> </span><span class="s2">"#/$defs/WrittenOperation"</span>
 <span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The operation of each dimension, by the dimension's name."</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Dimensions"</span><span class="p">,</span>
 <span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
 <span class="w">    </span><span class="p">},</span>
@@ -1102,7 +1125,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">],</span>
-<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"How a double-axis ticker's issues are read, or None for known at now, as `\"known_at\"`\nreads them. A single-axis ticker takes none."</span>
 <span class="w">    </span><span class="p">},</span>
 <span class="w">    </span><span class="nt">"resample"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="nt">"anyOf"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
@@ -1113,7 +1137,8 @@ dimension’s values are strings: filtering one by a number is refused.</p>
 <span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"null"</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">],</span>
-<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="w">      </span><span class="nt">"default"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The buckets of `ref_ts` the points are resampled into, after the dimension operations\nand before pivot, or None to keep each `ref_ts`."</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">},</span>
 <span class="w">  </span><span class="nt">"required"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>

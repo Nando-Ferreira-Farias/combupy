@@ -37,19 +37,19 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference/commands';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             true;
         </script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
-    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.2/reference/commands.html" />
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/reference/commands.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Settings" href="settings.html" />
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -354,6 +354,7 @@
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
 <li class="toctree-l1"><a class="reference internal" href="query-model.html">The query model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="http.html">HTTP API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
 </ul>
 </div>
@@ -566,6 +567,43 @@ options:
 </pre></div>
 </div>
 </section>
+<section id="command-runserver">
+<h2><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span></code><a class="headerlink" href="#command-runserver" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span> <span class="pre">[HOST:PORT]</span></code>: serve the project for development, reloading when its code
+changes.</p>
+<p>The command serves the project’s ASGI application, the <code class="docutils literal notranslate"><span class="pre">application</span></code> of its <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> (the module
+<code class="docutils literal notranslate"><span class="pre">asgi</span></code> beside the ROOT_URLCONF module, as <code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes them), with uvicorn at HOST:PORT
+(default <code class="docutils literal notranslate"><span class="pre">127.0.0.1:8000</span></code>, which only this machine reaches; <code class="docutils literal notranslate"><span class="pre">0.0.0.0:8000</span></code> serves every network
+interface), so that it serves what a production server of <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> does, edits included. It
+first prints the address it serves and the URL of the OpenAPI document:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Serving the project at http://127.0.0.1:8000/
+OpenAPI document: http://127.0.0.1:8000/openapi.json
+</pre></div>
+</div>
+<p>uvicorn then logs to the standard error, and each request to the standard output. When a Python
+file changes in one of the project’s packages (the folders at its root with an <code class="docutils literal notranslate"><span class="pre">__init__.py</span></code>, such
+as the one <code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes), the server starts again on the changed code, reading the
+settings anew. An error in the code is logged, and the server starts again once a change fixes it.
+Ctrl+C stops it.</p>
+<p>The server is for development: it reloads, and serves from one process. In production, serve the
+project’s <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> with uvicorn or another ASGI server, or its <code class="docutils literal notranslate"><span class="pre">wsgi.py</span></code> with gunicorn or another
+WSGI server.</p>
+<p>It needs <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>. Without it, without an <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code>, with an address that isn’t HOST:PORT,
+or with one it can’t serve at, such as an address in use, it exits 2.</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>usage: combupy runserver [-h] [--settings MODULE] [HOST:PORT]
+
+Serve the project's web application for development, reloading when its code changes.
+
+positional arguments:
+  HOST:PORT          the address to serve at (default: 127.0.0.1:8000)
+
+options:
+  -h, --help         show this help message and exit
+  --settings MODULE  the settings module, e.g. myproject.settings (default:
+                     COMBUPY_SETTINGS_MODULE, else settings_module in [tool.combupy])
+</pre></div>
+</div>
+</section>
 <section id="command-show">
 <h2><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span></code><a class="headerlink" href="#command-show" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span> <span class="pre">&lt;KEY&gt;</span> <span class="pre">[--as-of</span> <span class="pre">T]</span> <span class="pre">[--json]</span></code>: an entity’s facts from every dataset, with the ones
@@ -643,7 +681,8 @@ options:
 <p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">startproject</span> <span class="pre">NAME</span> <span class="pre">[DIRECTORY]</span></code>: create a combupy project.</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>usage: combupy startproject [-h] [--settings MODULE] name [directory]
 
-Create a project: a settings module, a models package, and migrations and data folders.
+Create a project: a settings module, a models package, the server files (urls.py,
+asgi.py and wsgi.py), migrations and data folders, and combupy's agent skills.
 
 positional arguments:
   name               the project's name, which is also its package's name
@@ -737,6 +776,7 @@ options:
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-help"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">help</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-makemigrations"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">makemigrations</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-migrate"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">migrate</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-runserver"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-show"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#command-skills"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">skills</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#command-skills-install"><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">skills</span> <span class="pre">install</span></code></a></li>

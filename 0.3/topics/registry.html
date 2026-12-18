@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>The registry and its catalog &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'topics/registry';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/topics/registry.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Reading the registry" href="reads.html" />
+    <link rel="prev" title="Topic guides" href="index.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.3.0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">The registry and its catalog</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reads.html">Reading the registry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sync.html">Datasets and sync</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">The HTTP API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Topic guides</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">The registry and its catalog</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="the-registry-and-its-catalog">
+<h1>The registry and its catalog<a class="headerlink" href="#the-registry-and-its-catalog" title="Link to this heading">#</a></h1>
+<p>combupy keeps a registry of real-world entities, such as regions, communes and power plants, and of
+the facts datasets state about them over time. This guide describes what the registry holds and how
+a project declares it. <a class="reference internal" href="sync.html"><span class="doc">Datasets and sync</span></a> describes how datasets change it, and <a class="reference internal" href="reads.html"><span class="doc">Reading the registry</span></a> how to read it.</p>
+<section id="entities-and-keys">
+<h2>Entities and keys<a class="headerlink" href="#entities-and-keys" title="Link to this heading">#</a></h2>
+<p>An <strong>entity</strong> is a real-world thing tracked over time. Its <strong>key</strong>, such as <code class="docutils literal notranslate"><span class="pre">cl.commune.chillan</span></code>,
+is permanent and unique in the registry: datasets name entities by their keys, and two datasets
+that name the same key describe the same entity. An entity also has an id, which never changes
+either, and is what the database’s tables point to.</p>
+<p>Each entity has an <strong>entity type</strong>, a <strong>name</strong> and a <strong>lifetime</strong>: the period during which it
+exists. Its name and lifetime come from the datasets that claim it (see <a class="reference internal" href="sync.html"><span class="doc">Datasets and sync</span></a>).</p>
+</section>
+<section id="the-catalog">
+<h2>The catalog<a class="headerlink" href="#the-catalog" title="Link to this heading">#</a></h2>
+<p>The <strong>catalog</strong> is a project’s declared structure: its entity types, attributes, relations, code
+tables, hierarchies and hierarchy rules. A project declares it as Python classes in the modules its
+<code class="docutils literal notranslate"><span class="pre">MODELS</span></code> setting lists, as a Django project declares its models. A class belongs to the catalog
+when one of those modules, or a submodule of one that is imported, defines it at its top level.</p>
+<p>combupy reads the catalog when the models load, before any command that needs them runs, and checks
+it as a whole: a missing or duplicate code, an attribute name combupy uses itself, a rule naming an
+entity type that isn’t in the catalog. It reports every mistake at once, as a
+<code class="docutils literal notranslate"><span class="pre">combupy.catalog.CatalogError</span></code>, and the command exits with 2.</p>
+<section id="entity-types">
+<h3>Entity types<a class="headerlink" href="#entity-types" title="Link to this heading">#</a></h3>
+<p>An entity type is a subclass of <code class="docutils literal notranslate"><span class="pre">models.EntityType</span></code>, whose <code class="docutils literal notranslate"><span class="pre">Meta</span></code> gives its <code class="docutils literal notranslate"><span class="pre">code</span></code>, which names it
+in data files, in the database and in messages, and its <code class="docutils literal notranslate"><span class="pre">name</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">combupy</span><span class="w"> </span><span class="kn">import</span> <span class="n">models</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Facility</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">EntityType</span><span class="p">):</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="s2">"facility"</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Facility"</span>
+        <span class="n">abstract</span> <span class="o">=</span> <span class="kc">True</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PowerPlant</span><span class="p">(</span><span class="n">Facility</span><span class="p">):</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="s2">"power_plant"</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Power plant"</span>
+</pre></div>
+</div>
+<p>Subclassing an entity type makes it the <strong>parent type</strong>: entity types form a tree, and an entity
+of a subtype counts as an entity of its parent type everywhere, in hierarchy rules, references
+and reads. An <strong>abstract type</strong> (<code class="docutils literal notranslate"><span class="pre">abstract</span> <span class="pre">=</span> <span class="pre">True</span></code>) only groups subtypes: no entity has it as its
+own type.</p>
+<p>An entity’s type is the most specific type its claims give it, and a key never means two kinds of
+thing: a claim may narrow an entity to a subtype of its type, but not give it a type off its
+lineage. <a class="reference internal" href="../howto/split-an-entity-type.html"><span class="doc">How to split an entity type into subtypes</span></a> shows how to move entities to new subtypes.</p>
+</section>
+<section id="attributes">
+<h3>Attributes<a class="headerlink" href="#attributes" title="Link to this heading">#</a></h3>
+<p>An <strong>attribute</strong> is a typed fact about the entities of one entity type, declared in its class
+body. Each dataset states <strong>versions</strong> of an entity’s attributes, each holding for a validity
+period, so the registry keeps their history. Attributes suit values that rarely change, such as a
+plant’s capacity.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PowerPlant</span><span class="p">(</span><span class="n">Facility</span><span class="p">):</span>
+    <span class="n">capacity_mw</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Numeric</span><span class="p">()</span>
+    <span class="n">commissioned</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Date</span><span class="p">(</span><span class="n">null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">technology</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Code</span><span class="p">(</span><span class="n">Technology</span><span class="p">)</span>
+    <span class="n">backs_up</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Reference</span><span class="p">(</span><span class="n">Facility</span><span class="p">,</span> <span class="n">null</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Python value</p></th>
+<th class="head"><p>A data file’s cell</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Text</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
+<td><p>the text</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Integer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
+<td><p>a whole number</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Numeric</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">decimal.Decimal</span></code></p></td>
+<td><p>a number</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Float</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">float</span></code></p></td>
+<td><p>a number</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Boolean</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bool</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>, in any case</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Date</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">datetime.date</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Timestamp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">datetime.datetime</span></code>, in UTC</p></td>
+<td><p>an ISO timestamp, or a date: the start of that day in the dataset’s time zone</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Code(table)</span></code></p></td>
+<td><p>the code, a <code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
+<td><p>the code</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Reference(entity_type)</span></code></p></td>
+<td><p>the entity’s key, a <code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
+<td><p>the entity’s key</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A version must give every attribute unless it is declared with <code class="docutils literal notranslate"><span class="pre">null=True</span></code>. A <code class="docutils literal notranslate"><span class="pre">Code</span></code> attribute
+takes its values from a code table, and a <code class="docutils literal notranslate"><span class="pre">Reference</span></code> attribute names another entity, of the given
+entity type or a subtype of it: a reference to an entity of another type is refused. Code tables
+and entity types may be given as their classes or their codes.</p>
+<p>A subtype’s attributes add to those of its parent type: a power plant has a facility’s attributes
+and its own. Each entity type that declares attributes gets a table of its own, named after its
+code, which holds only the attributes it declares. A version holds the attributes of one entity
+type, so an entity has a version for each type of its lineage that declares attributes, and readers
+resolve each of them on its own (see <a class="reference internal" href="reads.html"><span class="doc">Reading the registry</span></a>).</p>
+</section>
+<section id="code-tables">
+<h3>Code tables<a class="headerlink" href="#code-tables" title="Link to this heading">#</a></h3>
+<p>A <strong>code table</strong> is a fixed reference list of codes, each with a name, such as generation
+technologies. It is a subclass of <code class="docutils literal notranslate"><span class="pre">models.CodeTable</span></code>, whose <code class="docutils literal notranslate"><span class="pre">Meta</span></code> lists its codes as (code, name)
+pairs, or as a mapping of names by code:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Technology</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">CodeTable</span><span class="p">):</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="s2">"technology"</span>
+        <span class="n">codes</span> <span class="o">=</span> <span class="p">[(</span><span class="s2">"solar"</span><span class="p">,</span> <span class="s2">"Solar PV"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"wind"</span><span class="p">,</span> <span class="s2">"Wind"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"hydro"</span><span class="p">,</span> <span class="s2">"Hydro"</span><span class="p">)]</span>
+</pre></div>
+</div>
+<p>The codes are part of the catalog: migrations insert, rename and remove them.</p>
+</section>
+<section id="relations">
+<h3>Relations<a class="headerlink" href="#relations" title="Link to this heading">#</a></h3>
+<p>A <strong>relation</strong> is a typed, time-bound link between several entities that a hierarchy can’t hold,
+such as a line’s two ends or an ownership share. It is a subclass of <code class="docutils literal notranslate"><span class="pre">models.Relation</span></code>. Its
+<code class="docutils literal notranslate"><span class="pre">Reference</span></code> columns are its entity columns, each with a required entity type, and its other columns
+are typed like attributes:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">Ownership</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">Relation</span><span class="p">):</span>
+    <span class="n">owner</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Reference</span><span class="p">(</span><span class="n">Company</span><span class="p">)</span>
+    <span class="n">plant</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Reference</span><span class="p">(</span><span class="n">PowerPlant</span><span class="p">)</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">Numeric</span><span class="p">()</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="s2">"ownership"</span>
+</pre></div>
+</div>
+<p>The entity columns identify a version: one dataset’s versions of a relation between the same
+entities never overlap. Relations have no priority: readers get every dataset’s versions, each with
+its dataset, and choose between them.</p>
+</section>
+<section id="hierarchies-and-hierarchy-rules">
+<h3>Hierarchies and hierarchy rules<a class="headerlink" href="#hierarchies-and-hierarchy-rules" title="Link to this heading">#</a></h3>
+<p>A <strong>hierarchy</strong> is a named tree of entities that changes over time, such as a country’s
+administrative divisions. It is a subclass of <code class="docutils literal notranslate"><span class="pre">models.Hierarchy</span></code>, whose <code class="docutils literal notranslate"><span class="pre">Meta</span></code> gives its <code class="docutils literal notranslate"><span class="pre">code</span></code>,
+<code class="docutils literal notranslate"><span class="pre">name</span></code>, an optional <code class="docutils literal notranslate"><span class="pre">description</span></code>, and its <strong>hierarchy rules</strong>: the (parent type, child type) pairs
+it allows, with <code class="docutils literal notranslate"><span class="pre">None</span></code> as the parent type of a root type:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">GeoAdmin</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">Hierarchy</span><span class="p">):</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+        <span class="n">code</span> <span class="o">=</span> <span class="s2">"geo_admin"</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="s2">"Administrative divisions"</span>
+        <span class="n">rules</span> <span class="o">=</span> <span class="p">[(</span><span class="kc">None</span><span class="p">,</span> <span class="n">Region</span><span class="p">),</span> <span class="p">(</span><span class="n">Region</span><span class="p">,</span> <span class="n">Commune</span><span class="p">)]</span>
+</pre></div>
+</div>
+<p>A rule matches subtypes on both sides, so adding a subtype doesn’t mean repeating every rule. A
+subclass of <code class="docutils literal notranslate"><span class="pre">models.HierarchyRules</span></code> adds rules to a hierarchy that another module declares, so that
+a later part of a catalog can hang its types under an existing tree:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PlantsInCommunes</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">HierarchyRules</span><span class="p">):</span>
+    <span class="k">class</span><span class="w"> </span><span class="nc">Meta</span><span class="p">:</span>
+        <span class="n">hierarchy</span> <span class="o">=</span> <span class="n">GeoAdmin</span>
+        <span class="n">rules</span> <span class="o">=</span> <span class="p">[(</span><span class="n">Commune</span><span class="p">,</span> <span class="n">PowerPlant</span><span class="p">)]</span>
+</pre></div>
+</div>
+<p>Datasets state <strong>edges</strong>: during its validity period, a child sits under a parent, or is a root.
+Every edge must follow the hierarchy’s rules, a child has one parent at a time in each dataset, and
+no combination of datasets’ edges may form a cycle.</p>
+</section>
+<section id="aliases">
+<h3>Aliases<a class="headerlink" href="#aliases" title="Link to this heading">#</a></h3>
+<p>An <strong>alias</strong> is another system’s code for an entity, such as <code class="docutils literal notranslate"><span class="pre">16101</span></code>, Chillán’s code in the
+<code class="docutils literal notranslate"><span class="pre">cl.cut</span></code> scheme of Chile’s territorial codes. Aliases need no declaration: a dataset states them
+in any scheme it names. A code means one entity at a time, across all datasets, so readers can
+find the entity a code meant at any instant.</p>
+</section>
+</section>
+<section id="migrations">
+<h2>Migrations<a class="headerlink" href="#migrations" title="Link to this heading">#</a></h2>
+<p>A project’s database follows its catalog through migrations, as a Django project’s does.
+<code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">makemigrations</span></code> compares the catalog with what the migrations make of a database, and
+writes a migration into the <code class="docutils literal notranslate"><span class="pre">migrations/</span></code> folder for every change: the tables, their constraints,
+and the catalog’s rows (entity types, hierarchies, hierarchy rules and codes). <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">migrate</span></code>
+applies combupy’s own core migrations, then the project’s, in one transaction.</p>
+<p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">migrate</span> <span class="pre">TARGET</span></code> moves the project’s migrations to the migration <code class="docutils literal notranslate"><span class="pre">TARGET</span></code> instead, as
+Django’s <code class="docutils literal notranslate"><span class="pre">migrate</span></code> does: it applies the migrations up to it and unapplies those after it, running
+their <code class="docutils literal notranslate"><span class="pre">downgrade()</span></code>. <code class="docutils literal notranslate"><span class="pre">TARGET</span></code> is the migration’s revision, or the start of it, as the migration’s
+file name begins with it; <code class="docutils literal notranslate"><span class="pre">zero</span></code> unapplies every project migration. combupy’s own core migrations
+stay applied.</p>
+<p>A migration is an <a class="reference external" href="https://alembic.sqlalchemy.org/">Alembic</a> script. Review it before applying it,
+and edit it when a change needs more than the catalog says. Migration files never name the
+registry’s schema: combupy
+puts the schema first on PostgreSQL’s search path while it migrates, so that the same files
+migrate whichever schema <code class="docutils literal notranslate"><span class="pre">REGISTRY_SCHEMA</span></code> names.</p>
+<p>Run <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">makemigrations</span> <span class="pre">--check</span></code> in continuous integration: it exits with 1 when the catalog
+has changes that no migration holds.</p>
+</section>
+<section id="in-the-database">
+<h2>In the database<a class="headerlink" href="#in-the-database" title="Link to this heading">#</a></h2>
+<p>The registry lives in one PostgreSQL schema, <code class="docutils literal notranslate"><span class="pre">registry</span></code> by default:</p>
+<ul class="simple">
+<li><p>the core tables, which combupy’s own migrations create: <code class="docutils literal notranslate"><span class="pre">dataset</span></code>, <code class="docutils literal notranslate"><span class="pre">entity_type</span></code>, <code class="docutils literal notranslate"><span class="pre">entity</span></code>,
+<code class="docutils literal notranslate"><span class="pre">entity_claim</span></code>, <code class="docutils literal notranslate"><span class="pre">hierarchy</span></code>, <code class="docutils literal notranslate"><span class="pre">hierarchy_rule</span></code>, <code class="docutils literal notranslate"><span class="pre">hierarchy_edge</span></code> and <code class="docutils literal notranslate"><span class="pre">entity_alias</span></code>;</p></li>
+<li><p>a table for each entity type that declares attributes, named after its code;</p></li>
+<li><p>a table for each relation and each code table, named after its code.</p></li>
+</ul>
+<p>Every validity period is a <code class="docutils literal notranslate"><span class="pre">tstzrange</span></code>, and never empty. Exclusion constraints keep one dataset’s
+versions of a fact from overlapping, even with writers running at once; every other rule is
+checked in Python, on every write (see <a class="reference internal" href="sync.html"><span class="doc">Datasets and sync</span></a>). combupy needs the <code class="docutils literal notranslate"><span class="pre">btree_gist</span></code> extension for
+those constraints, and <code class="docutils literal notranslate"><span class="pre">migrate</span></code> creates it when it is missing.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="index.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Topic guides</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="reads.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Reading the registry</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#entities-and-keys">Entities and keys</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-catalog">The catalog</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#entity-types">Entity types</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#attributes">Attributes</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#code-tables">Code tables</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#relations">Relations</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#hierarchies-and-hierarchy-rules">Hierarchies and hierarchy rules</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#aliases">Aliases</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#migrations">Migrations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#in-the-database">In the database</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/topics/registry.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Deploying the HTTP API &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=e259d695"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'howto/deploy';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '0.3';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/0.3/howto/deploy.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Reference" href="../reference/index.html" />
+    <link rel="prev" title="Adding the server files to a project" href="add-the-server-files.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.3.0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="correct-a-source.html">How to correct a source with a curated dataset</a></li>
+<li class="toctree-l1"><a class="reference internal" href="split-an-entity-type.html">How to split an entity type into subtypes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="insert-a-level.html">How to insert a level in a hierarchy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="load-forecasts.html">How to load forecasts</a></li>
+<li class="toctree-l1"><a class="reference internal" href="record-revisions.html">How to record revisions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="add-a-dimension.html">How to add a dimension to a ticker</a></li>
+<li class="toctree-l1"><a class="reference internal" href="share-a-data-table.html">How to share a data table between tickers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="add-the-server-files.html">Adding the server files to a project</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Deploying the HTTP API</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">How-to guides</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Deploying the HTTP API</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="deploying-the-http-api">
+<h1>Deploying the HTTP API<a class="headerlink" href="#deploying-the-http-api" title="Link to this heading">#</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span></code> is for development: it reloads when the code changes, and serves from one
+process. In production, serve the project’s web application with uvicorn, an ASGI server, or
+gunicorn, a WSGI server, behind a reverse proxy, such as nginx, that faces the network. Both give
+the same answers. This guide deploys the tutorial’s project, <code class="docutils literal notranslate"><span class="pre">grid</span></code>, on a Linux machine. Its steps
+need servers of your own, so combupy’s continuous integration doesn’t run them, as it runs the
+other guides.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>The HTTP API of combupy 0.3 has no authentication: whoever reaches it reads everything that the
+registry and the time series hold. Serve it only on a private network, or behind a proxy that
+authenticates its callers, as the proxy below does.</p>
+</div>
+<section id="before-you-start">
+<h2>Before you start<a class="headerlink" href="#before-you-start" title="Link to this heading">#</a></h2>
+<p>On the machine that serves the project, you need:</p>
+<ul class="simple">
+<li><p>the project, in a folder such as <code class="docutils literal notranslate"><span class="pre">/srv/grid</span></code>, with its dependencies installed in a virtual
+environment, <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code> among them. A project that combupy 0.1 or 0.2 made needs the server
+files first: see <a class="reference internal" href="add-the-server-files.html"><span class="doc">Adding the server files to a project</span></a>.</p></li>
+<li><p>its database migrated and its data applied, as in the <a class="reference internal" href="../tutorial/index.html"><span class="doc">tutorial</span></a>;</p></li>
+<li><p>the database’s URL in <code class="docutils literal notranslate"><span class="pre">COMBUPY_DATABASE_URL</span></code>, in the server’s environment.</p></li>
+</ul>
+<p>The servers find the project’s settings from the folder they run in, as every <code class="docutils literal notranslate"><span class="pre">combupy</span></code> command
+does: run them from the project’s root.</p>
+</section>
+<section id="settings-for-production">
+<h2>Settings for production<a class="headerlink" href="#settings-for-production" title="Link to this heading">#</a></h2>
+<p>Check these settings before you serve the project. Environment variables override the settings
+module, so a deployment can change them without changing the project: <code class="docutils literal notranslate"><span class="pre">COMBUPY_DEBUG=false</span></code>, for
+example.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> stays off, as it is by default. With it on, the answer to an unexpected error shows the
+exception and its traceback, which tell any caller about the server’s code. With it off, the
+answer says only that an internal error happened, with the status 500, and the traceback goes
+to the <code class="docutils literal notranslate"><span class="pre">combupy.web</span></code> logger, which writes to the standard error unless you configure logging.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code> lists the origins of the web pages that may call the API from a browser,
+such as a dashboard’s <code class="docutils literal notranslate"><span class="pre">https://dashboard.example.com</span></code>. It is empty by default, so that no other
+origin’s page may. It never takes <code class="docutils literal notranslate"><span class="pre">*</span></code>: name each origin, in its environment variable separated
+by commas.</p></li>
+<li><p>Each server process has a pool of connections to the database, of <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code>
+connections, 5 by default, and <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code> more while they are all in use, 10
+by default. A server of 4 processes may then open 60 connections: keep the total under the
+database’s <code class="docutils literal notranslate"><span class="pre">max_connections</span></code>. A request that waits <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code> seconds, 30 by
+default, for a connection is answered with the status 503, to try again later.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code>, the point cap, is the most rows that an answer of points may hold, a million
+by default, and <code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code> and <code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code> the size of the pages of lists. Size
+them for your server and your callers.</p></li>
+</ul>
+</section>
+<section id="serving-with-uvicorn">
+<h2>Serving with uvicorn<a class="headerlink" href="#serving-with-uvicorn" title="Link to this heading">#</a></h2>
+<p>uvicorn comes with <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>. Run it from the project’s root, on the machine’s loopback
+address, where only the proxy reaches it:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="nb">cd</span><span class="w"> </span>/srv/grid
+<span class="gp">$ </span>.venv/bin/uvicorn<span class="w"> </span>grid.asgi:application<span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span><span class="w"> </span>--workers<span class="w"> </span><span class="m">4</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">grid.asgi:application</span></code> is the application in the project’s <code class="docutils literal notranslate"><span class="pre">grid/asgi.py</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--workers</span></code> runs that many processes, each with its own application and its own pool of
+connections.</p></li>
+<li><p>uvicorn reads the scheme and the client’s address from the proxy’s <code class="docutils literal notranslate"><span class="pre">X-Forwarded-Proto</span></code> and
+<code class="docutils literal notranslate"><span class="pre">X-Forwarded-For</span></code> headers when the proxy is on the same machine. When it runs elsewhere, give
+its address with <code class="docutils literal notranslate"><span class="pre">--forwarded-allow-ips</span></code>. The links that the API answers, such as the <code class="docutils literal notranslate"><span class="pre">next</span></code>
+page of a list, then use the public scheme and host name.</p></li>
+</ul>
+</section>
+<section id="serving-with-gunicorn">
+<h2>Serving with gunicorn<a class="headerlink" href="#serving-with-gunicorn" title="Link to this heading">#</a></h2>
+<p>gunicorn isn’t part of <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>: install it in the project’s environment with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">gunicorn</span></code>. It serves the WSGI application, which runs the same application through a2wsgi:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>.venv/bin/gunicorn<span class="w"> </span>grid.wsgi:application<span class="w"> </span>--chdir<span class="w"> </span>/srv/grid<span class="w"> </span>--workers<span class="w"> </span><span class="m">4</span><span class="w"> </span>--threads<span class="w"> </span><span class="m">8</span><span class="w"> </span>--bind<span class="w"> </span><span class="m">127</span>.0.0.1:8000
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--chdir</span></code> runs it from the project’s root.</p></li>
+<li><p>Each process answers as many requests at once as it has threads. A list answers quickly, but
+an answer of points holds its thread until the caller has received it all, since it is streamed.</p></li>
+<li><p>gunicorn trusts the <code class="docutils literal notranslate"><span class="pre">X-Forwarded-*</span></code> headers of a proxy on the same machine; give
+<code class="docutils literal notranslate"><span class="pre">--forwarded-allow-ips</span></code> the proxy’s address when it runs elsewhere.</p></li>
+</ul>
+<p>gunicorn may also run the ASGI application, with uvicorn’s workers from the <code class="docutils literal notranslate"><span class="pre">uvicorn-worker</span></code>
+package: <code class="docutils literal notranslate"><span class="pre">gunicorn</span> <span class="pre">grid.asgi:application</span> <span class="pre">-k</span> <span class="pre">uvicorn_worker.UvicornWorker</span></code>.</p>
+</section>
+<section id="behind-a-reverse-proxy">
+<h2>Behind a reverse proxy<a class="headerlink" href="#behind-a-reverse-proxy" title="Link to this heading">#</a></h2>
+<p>The proxy faces the network: it terminates TLS, authenticates the callers, and passes their
+requests on to the server. With nginx:</p>
+<div class="highlight-nginx notranslate"><div class="highlight"><pre><span></span><span class="k">server</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kn">listen</span><span class="w"> </span><span class="mi">443</span><span class="w"> </span><span class="s">ssl</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">server_name</span><span class="w"> </span><span class="s">registry.example.com</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_certificate</span><span class="w"> </span><span class="s">/etc/ssl/certs/registry.example.com.pem</span><span class="p">;</span>
+<span class="w">    </span><span class="kn">ssl_certificate_key</span><span class="w"> </span><span class="s">/etc/ssl/private/registry.example.com.key</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kn">location</span><span class="w"> </span><span class="s">/</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1"># The API has no authentication of its own.</span>
+<span class="w">        </span><span class="kn">auth_basic</span><span class="w"> </span><span class="s">"grid"</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">auth_basic_user_file</span><span class="w"> </span><span class="s">/etc/nginx/grid.htpasswd</span><span class="p">;</span>
+
+<span class="w">        </span><span class="kn">proxy_pass</span><span class="w"> </span><span class="s">http://127.0.0.1:8000</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">Host</span><span class="w"> </span><span class="nv">$host</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-For</span><span class="w"> </span><span class="nv">$proxy_add_x_forwarded_for</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">proxy_set_header</span><span class="w"> </span><span class="s">X-Forwarded-Proto</span><span class="w"> </span><span class="nv">$scheme</span><span class="p">;</span>
+<span class="w">        </span><span class="c1"># Pass points on as the server streams them, rather than once they have all arrived.</span>
+<span class="w">        </span><span class="kn">proxy_buffering</span><span class="w"> </span><span class="no">off</span><span class="p">;</span>
+<span class="w">        </span><span class="c1"># Room for a large header: Combupy-Columns, in an answer of a wide pivot in CSV.</span>
+<span class="w">        </span><span class="kn">proxy_buffer_size</span><span class="w"> </span><span class="mi">64k</span><span class="p">;</span>
+<span class="w">        </span><span class="kn">proxy_buffers</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="mi">64k</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Give the API a host name of its own, as here, and pass the paths on unchanged: the links it
+answers, and its OpenAPI document at <code class="docutils literal notranslate"><span class="pre">/openapi.json</span></code>, name the paths it serves.</p></li>
+<li><p>Basic authentication is the simplest. An <code class="docutils literal notranslate"><span class="pre">auth_request</span></code> to a single sign-on service, or a
+proxy that checks a token, such as oauth2-proxy, serves the same purpose.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">proxy_buffering</span> <span class="pre">off</span></code>, a large answer of points reaches the caller as the database reads
+it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">proxy_buffer_size</span></code> is the room for the server’s headers, 4 or 8 KB by default. An answer of
+points in CSV holds its <code class="docutils literal notranslate"><span class="pre">columns</span></code> map in the <code class="docutils literal notranslate"><span class="pre">Combupy-Columns</span></code> header, which a pivot of many
+columns makes tens of kilobytes long: with too little room, nginx answers 502 instead.
+<code class="docutils literal notranslate"><span class="pre">proxy_buffers</span></code> grows with it, as nginx needs its buffers at least as large. The caller’s HTTP
+client may need room too: ask for Arrow or Parquet, which carry the map in their metadata, for a
+pivot of thousands of columns.</p></li>
+</ul>
+</section>
+<section id="running-as-a-service">
+<h2>Running as a service<a class="headerlink" href="#running-as-a-service" title="Link to this heading">#</a></h2>
+<p>With systemd, a unit starts the server with the machine, and again if it stops:</p>
+<div class="highlight-ini notranslate"><div class="highlight"><pre><span></span><span class="k">[Unit]</span>
+<span class="na">Description</span><span class="o">=</span><span class="s">The HTTP API of the grid registry</span>
+<span class="na">After</span><span class="o">=</span><span class="s">network.target</span>
+
+<span class="k">[Service]</span>
+<span class="na">User</span><span class="o">=</span><span class="s">grid</span>
+<span class="na">WorkingDirectory</span><span class="o">=</span><span class="s">/srv/grid</span>
+<span class="c1"># COMBUPY_DATABASE_URL, and any other setting the deployment changes, one per line.</span>
+<span class="na">EnvironmentFile</span><span class="o">=</span><span class="s">/etc/grid/environment</span>
+<span class="na">ExecStart</span><span class="o">=</span><span class="s">/srv/grid/.venv/bin/uvicorn grid.asgi:application --host 127.0.0.1 --port 8000 --workers 4</span>
+<span class="na">Restart</span><span class="o">=</span><span class="s">on-failure</span>
+
+<span class="k">[Install]</span>
+<span class="na">WantedBy</span><span class="o">=</span><span class="s">multi-user.target</span>
+</pre></div>
+</div>
+<p>The environment file keeps the database’s password out of the unit: let only root read it.
+systemd stops the server with <code class="docutils literal notranslate"><span class="pre">SIGTERM</span></code>, which uvicorn and gunicorn take as a request to shut
+down gracefully.</p>
+</section>
+<section id="checking-the-deployment">
+<h2>Checking the deployment<a class="headerlink" href="#checking-the-deployment" title="Link to this heading">#</a></h2>
+<p>From another machine, ask for the OpenAPI document through the proxy, with the credentials it
+asks for:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>curl<span class="w"> </span>-s<span class="w"> </span>-u<span class="w"> </span>ana<span class="w"> </span>https://registry.example.com/openapi.json
+</pre></div>
+</div>
+<p>A JSON document that starts <code class="docutils literal notranslate"><span class="pre">{&quot;openapi&quot;:&quot;3.1.0&quot;</span></code> means that the proxy, the server and the
+project’s settings work together. Without credentials, the proxy answers 401.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="add-the-server-files.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Adding the server files to a project</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="../reference/index.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Reference</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#before-you-start">Before you start</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#settings-for-production">Settings for production</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#serving-with-uvicorn">Serving with uvicorn</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#serving-with-gunicorn">Serving with gunicorn</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#behind-a-reverse-proxy">Behind a reverse proxy</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-as-a-service">Running as a service</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#checking-the-deployment">Checking the deployment</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/howto/deploy.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -4,7 +4,7 @@ description: What combupy 0.3 adds - a read-only HTTP API over a project's regis
 
 # combupy 0.3 release notes
 
-*Under development.*
+*Released 2026-12-18.*
 
 combupy 0.3 adds an HTTP API, the way Django ships its server interface, so that dashboards, other
 services, notebooks on other machines and coding agents read a project's registry as of any

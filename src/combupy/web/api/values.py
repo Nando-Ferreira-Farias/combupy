@@ -64,7 +64,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
-from combupy.cli.output import json_value
+from combupy.json_values import json_value
 from combupy.registry import current
 from combupy.timeseries import (
     BatchedResult,

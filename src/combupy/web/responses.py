@@ -11,7 +11,7 @@ writes a model, or any value JSON can hold once converted, as a JSON body:
   are, since JSON has no such numbers;
 - a `combupy.periods.Period` as `{"from": ..., "to": ...}`, null for an open end.
 
-Those are the conversions of `combupy show --json` (`combupy.cli.output.json_value`), so that
+Those are the conversions of `combupy show --json` (`combupy.json_values.json_value`), so that
 the API and the command line write values alike.
 """
 
@@ -24,7 +24,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import Response
 
-from combupy.cli.output import json_value
+from combupy.json_values import json_value
 
 JSON_MEDIA_TYPE = "application/json"
 

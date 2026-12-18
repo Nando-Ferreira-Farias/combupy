@@ -53,7 +53,7 @@ Reading a query raises `QueryError` with those problems.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -147,6 +147,22 @@ type Instant = Annotated[
 ]
 """An instant in a query: an ISO timestamp, or a plain date. Plain dates and naive timestamps are
 read in the query's time zone."""
+
+
+def dimension_problems(ticker: Ticker, named: Collection[str]) -> list[str]:
+    """What makes a query that gives an operation to each dimension `named` unfit for `ticker`:
+    the dimensions it leaves out, and those the ticker lacks. It needs only the names, so that
+    a query the query model can't read is checked too, as the HTTP API's values route does."""
+    found = []
+    names = [dimension.name for dimension in ticker.dimensions]
+    if missing := [name for name in names if name not in named]:
+        verb = "has" if len(missing) == 1 else "have"
+        found.append(
+            f"every dimension needs an operation, and the {dimensions_named(missing)} {verb} none"
+        )
+    if unknown := [name for name in named if name not in names]:
+        found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
+    return found
 
 
 class QueryError(RefusedError):
@@ -569,16 +585,7 @@ class Query(_Strict):
         """What makes the query unfit for `ticker`'s definition, if anything, with the `under`
         selectors that name a hierarchy the entity `catalog` lacks. An entity an `under` selector
         names is only looked for in the database: see `read_points`."""
-        found = []
-        names = [dimension.name for dimension in ticker.dimensions]
-        missing = [name for name in names if name not in self.dimensions]
-        unknown = [name for name in self.dimensions if name not in names]
-        if missing:
-            verb = "has" if len(missing) == 1 else "have"
-            named = dimensions_named(missing)
-            found.append(f"every dimension needs an operation, and the {named} {verb} none")
-        if unknown:
-            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
+        found = dimension_problems(ticker, self.dimensions)
         for dimension in ticker.dimensions:
             if (operation := self.dimensions.get(dimension.name)) is not None:
                 found.extend(operation.problems(dimension, ticker))

@@ -193,9 +193,12 @@ in `errors`:
 
 1. first, each field that the body can't state, pointing at it, such as `/ticker`;
 2. then, either the query model's errors, when it can't read the query, each pointing where it is
-   in the body, or else the query's problems against the ticker's definition, as `QueryError`
-   gives them in Python: a dimension left out or unknown, a reduction of values that aren't
-   numbers, an issue mode on a single-axis ticker, an unknown entity or hierarchy in `under`.
+   in the body, with the dimensions that the body leaves out or that the ticker lacks, which their
+   names alone show; or else the query's problems against the ticker's definition, as
+   `QueryError` gives them in Python: a dimension left out or unknown, a reduction of values that
+   aren't numbers, an issue mode on a single-axis ticker, an unknown entity or hierarchy in
+   `under`. A body that the query model can't read gets its other problems against the ticker
+   once its own are fixed.
 
 ```json
 {

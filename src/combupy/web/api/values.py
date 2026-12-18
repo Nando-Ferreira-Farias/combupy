@@ -9,9 +9,11 @@ of the query model's JSON form: the dimension operations, the issue mode and res
 
 An invalid query is one 422 problem that lists every problem: the fields the body can't state,
 then either the query model's validation errors, each pointing where it is in the body
-(`ProblemItem.pointer`), or the problems of the query against the ticker's definition
-(`Query.problems`, and the `QueryError` of `read_points`). The query model can only check a query
-against the ticker once it has read it, so a body it can't read gets those problems first.
+(`ProblemItem.pointer`), with the dimensions that the body leaves out or that the ticker lacks
+(`dimension_problems`, which needs only their names), or the problems of the query against the
+ticker's definition (`Query.problems`, and the `QueryError` of `read_points`). The query model
+checks the rest of a query against the ticker only once it has read it, so a body it can't read
+gets those problems once its own are fixed.
 
 `points_response` answers the points of a query, here and for one series' points
 (`combupy.web.api.tickers`): streamed, a batch of records at a time, as `read_batches` reads them
@@ -42,6 +44,7 @@ from starlette.responses import Response
 
 from combupy.registry import current
 from combupy.timeseries import Query, QueryError, get_ticker, read_batches
+from combupy.timeseries.query_model import dimension_problems
 from combupy.web.encoders import BATCH_SIZE, FORMATS
 from combupy.web.formats import chosen_format
 from combupy.web.parameters import RangeParameters
@@ -103,11 +106,13 @@ async def query_values(request: Request) -> Response:
     request (400). An invalid query is refused (422) with each problem in `errors`: a body that
     states `ticker`, `from`, `until`, `until_inclusive` or `time_zone`, which the path and the
     query string give; then a body the query model can't read, each problem pointing where it is
-    in the body; or else a query unfit for the ticker's definition, such as one that leaves a
-    dimension out, names an unknown one, reduces a ticker that doesn't hold numbers, gives a
-    single-axis ticker an issue mode, selects the entities under an unknown hierarchy or entity,
-    or pivots values into columns named alike. A format that isn't supported, or whose package
-    isn't installed, is not acceptable (406). A query that reads more rows than the point cap,
+    in the body, with the dimensions that it leaves out or that the ticker lacks, which their
+    names alone show (its other problems come once the query model reads it); or else a query
+    unfit for the ticker's definition, such as one that leaves a dimension out, names an unknown
+    one, reduces a ticker that doesn't hold numbers, gives a single-axis ticker an issue mode,
+    selects the entities under an unknown hierarchy or entity, or pivots values into columns
+    named alike. A format that isn't supported, or whose package isn't installed, is not
+    acceptable (406). A query that reads more rows than the point cap,
     the project's API_MAX_POINTS, is refused as too large (413), with its row count and the cap:
     narrow its range, or resample it."""
     parameters = ValuesParameters.from_request(request)
@@ -135,7 +140,12 @@ def _answer(parameters: ValuesParameters, body: object, request: Request) -> Res
         raise ProblemError(404, str(error)) from None
     query, problems = _query(parameters, body)
     if query is not None:
-        problems += [ProblemItem(detail=text) for text in query.problems(ticker, current().catalog)]
+        found = query.problems(ticker, current().catalog)
+    elif isinstance(body, dict) and isinstance(dimensions := body.get("dimensions", {}), dict):
+        found = dimension_problems(ticker, list(dimensions))  # Those found from the names alone.
+    else:
+        found = []
+    problems += [ProblemItem(detail=text) for text in found]
     if query is None or problems:
         raise _refused(ticker.code, problems)
     return points_response(query, request, too_large="narrow its range, or resample it")

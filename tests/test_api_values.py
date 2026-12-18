@@ -659,6 +659,27 @@ def test_an_entity_id_beyond_a_bigint_is_refused_where_it_is(api: TestClient) ->
     ]
 
 
+def test_a_body_the_query_model_can_t_read_still_lists_its_dimensions_problems(
+    api: TestClient,
+) -> None:
+    body = {"dimensions": {"power_plant": {"reduce": "median"}, "colour": "red"}}
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "dimensions.power_plant.reduce: Input should be 'sum', 'mean', 'min', 'max'"
+            " or 'count'",
+            "pointer": "/dimensions/power_plant/reduce",
+        },
+        {
+            "detail": "every dimension needs an operation, and the dimensions fuel and scenario"
+            " have none"
+        },
+        {"detail": "FPOWERGEN has no dimension colour"},
+    ]
+
+
 def test_a_missing_field_is_pointed_at_where_it_belongs(api: TestClient) -> None:
     under = {"entity": "cl.region.nuble"}
     body = {

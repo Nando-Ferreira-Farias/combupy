@@ -9,7 +9,7 @@ and a tree's node with its path. An answer is one page: its `next` is always nul
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -17,26 +17,10 @@ from starlette.responses import Response
 from combupy.hierarchies import Ancestor as AncestorRead
 from combupy.hierarchies import TreeNode as TreeNodeRead
 from combupy.hierarchies import hierarchy
-from combupy.models import EntityType
-from combupy.web.api.entities import EntityParameters
+from combupy.web.api.entities import EntityParameters, EntitySummary
 from combupy.web.parameters import AsOfParameters, NumericId
 from combupy.web.problems import not_found_if_missing
-from combupy.web.responses import Page, ResponseModel, json_response
-
-
-class EntitySummary(ResponseModel):
-    """An entity in a hierarchy: its id, key, entity type and name, without its lifetime and
-    attributes, which the read of one entity by its id gives."""
-
-    id: int
-    """The entity's numeric id, which never changes."""
-    key: str
-    """The entity's key: its permanent, human-readable identifier, unique in the registry, such
-    as `cl.commune.chillan`."""
-    type: str
-    """The code of the entity's own entity type, such as `commune`."""
-    name: str
-    """The entity's name, as the claim of the dataset with the lowest priority number gives it."""
+from combupy.web.responses import Page, json_response
 
 
 class Ancestor(EntitySummary):
@@ -50,7 +34,7 @@ class Ancestor(EntitySummary):
     @classmethod
     def of(cls, ancestor: AncestorRead) -> Ancestor:
         """The ancestor, as the Python API read it."""
-        return cls(**_summary(ancestor.entity), depth=ancestor.depth)
+        return cls.of_entity(ancestor.entity, depth=ancestor.depth)
 
 
 class TreeNode(EntitySummary):
@@ -68,7 +52,7 @@ class TreeNode(EntitySummary):
     def of(cls, node: TreeNodeRead) -> TreeNode:
         """The node, as the Python API read it."""
         path = [entity.id for entity in node.path]
-        return cls(**_summary(node.entity), depth=node.depth, path=path)
+        return cls.of_entity(node.entity, depth=node.depth, path=path)
 
 
 class Ancestors(Page[Ancestor]):
@@ -155,13 +139,3 @@ def get_tree(request: Request) -> Response:
         found = hierarchy(parameters.code).as_of(parameters.as_of).tree(parameters.entity)
     page = Tree(results=[TreeNode.of(node) for node in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
-
-
-def _summary(entity: EntityType) -> dict[str, Any]:
-    """The fields of `EntitySummary` for `entity`, as the Python API read it."""
-    return {
-        "id": entity.id,
-        "key": entity.key,
-        "type": type(entity)._meta.code,
-        "name": entity.name,
-    }

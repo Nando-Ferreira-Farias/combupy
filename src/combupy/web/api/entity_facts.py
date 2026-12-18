@@ -9,6 +9,8 @@ facts. The lists fit one page: their `next` is always null.
 
 from __future__ import annotations
 
+from typing import Any, Self
+
 from starlette.requests import Request
 from starlette.responses import Response
 
@@ -26,40 +28,56 @@ def _read(parameters: EntityParameters) -> EntityFacts:
         return entity_facts(parameters.id, parameters.as_of)
 
 
-class Claim(ResponseModel):
-    """A dataset's claim of the entity: its statement that the entity exists, with the name and
-    lifetime that dataset gives it, and whether readers see it at the as-of instant."""
+class EntityFact(ResponseModel):
+    """A fact about an entity, as one dataset states it, marked with whether readers see it at
+    the as-of instant."""
 
     dataset: str
-    """The key of the dataset that states the claim, such as `cl.curated`."""
+    """The key of the dataset that states it, such as `cl.curated`."""
     priority: int
     """The dataset's priority: when datasets disagree, readers see the dataset with the lowest
     priority number, and ties go to the dataset key that sorts first."""
     seen: bool
-    """Whether readers see this claim at the as-of instant: the claim of the dataset that ranks
-    first names the entity, whatever the instant, unless the entity doesn't exist then."""
+    """Whether readers see it at the as-of instant. They see the claim of the dataset that ranks
+    first, whatever the instant, unless the entity doesn't exist then; and an attribute version
+    when the entity exists then, the version is in force then, and its dataset ranks first among
+    the datasets with a version of the same entity type's attributes in force then."""
     key: str
     """The entity's key, such as `cl.site.s`."""
     type: str
-    """The code of the entity type the dataset gives the entity, such as `site`."""
-    name: str
-    """The name the dataset gives the entity."""
+    """The code of an entity type, such as `site`: the one the dataset gives the entity, for a
+    claim; the one that declares the attributes, the entity's own type or a type above it, for
+    an attribute version. An entity has versions for each type of its lineage that declares
+    attributes."""
     valid: Period
-    """The claim's validity period: the lifetime the dataset gives the entity."""
+    """Its validity period: for a claim, the lifetime the dataset gives the entity."""
 
     @classmethod
-    def of(cls, stated: DatasetVersion[facts.Claim]) -> Claim:
-        """The claim, as the Python API read it."""
-        claim = stated.version
+    def of_stated(cls, stated: DatasetVersion[Any], **fields: Any) -> Self:
+        """The model of the fact `stated`, as the Python API read it, with the `fields` that its
+        kind of fact adds."""
         return cls(
             dataset=stated.dataset.key,
             priority=stated.dataset.priority,
             seen=stated.seen,
-            key=claim.key,
-            type=claim.type_code,
-            name=claim.name,
-            valid=Period.model_validate(claim.period),
+            key=stated.version.key,
+            type=stated.version.type_code,
+            valid=Period.model_validate(stated.version.period),
+            **fields,
         )
+
+
+class Claim(EntityFact):
+    """A dataset's claim of the entity: its statement that the entity exists, with the name and
+    lifetime that dataset gives it, and whether readers see it at the as-of instant."""
+
+    name: str
+    """The name the dataset gives the entity."""
+
+    @classmethod
+    def of(cls, stated: DatasetVersion[facts.Claim]) -> Claim:
+        """The claim, as the Python API read it."""
+        return cls.of_stated(stated, name=stated.version.name)
 
 
 class Claims(Page[Claim]):
@@ -76,44 +94,18 @@ def list_claims(request: Request) -> Response:
     return json_response(page, time_zone=parameters.time_zone)
 
 
-class AttributeVersion(ResponseModel):
+class AttributeVersion(EntityFact):
     """A dataset's version of the entity's attributes of one entity type: their values over one
     validity period, and whether readers see it at the as-of instant."""
 
-    dataset: str
-    """The key of the dataset that states the version, such as `cl.curated`."""
-    priority: int
-    """The dataset's priority: when datasets disagree, readers see the dataset with the lowest
-    priority number, and ties go to the dataset key that sorts first."""
-    seen: bool
-    """Whether readers see this version at the as-of instant: the entity exists then, the
-    version is in force then, and its dataset ranks first among the datasets with a version of
-    the same entity type's attributes in force then."""
-    key: str
-    """The entity's key, such as `cl.site.s`."""
-    type: str
-    """The code of the entity type that declares the attributes: the entity's own type or a type
-    above it, such as `site`. An entity has versions for each type of its lineage that declares
-    attributes."""
     attributes: dict[str, JsonValue]
     """The values the version gives the attributes the entity type declares, by name. An
     attribute the version gives no value is left out."""
-    valid: Period
-    """The version's validity period."""
 
     @classmethod
     def of(cls, stated: DatasetVersion[facts.AttributeVersion]) -> AttributeVersion:
         """The version, as the Python API read it."""
-        version = stated.version
-        return cls(
-            dataset=stated.dataset.key,
-            priority=stated.dataset.priority,
-            seen=stated.seen,
-            key=version.key,
-            type=version.type_code,
-            attributes=dict(version.attributes),
-            valid=Period.model_validate(version.period),
-        )
+        return cls.of_stated(stated, attributes=dict(stated.version.attributes))
 
 
 class AttributeVersions(Page[AttributeVersion]):

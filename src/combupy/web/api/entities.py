@@ -8,7 +8,7 @@ order (`combupy.web.paging`).
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any, Self
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -22,8 +22,9 @@ from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
-class Entity(ResponseModel):
-    """An entity: a real-world thing tracked over time, as it stands at the as-of instant."""
+class EntitySummary(ResponseModel):
+    """An entity in short: its id, key, entity type and name, without its lifetime and
+    attributes, which the read of one entity by its id gives."""
 
     id: int
     """The entity's numeric id, which never changes."""
@@ -33,7 +34,20 @@ class Entity(ResponseModel):
     type: str
     """The code of the entity's own entity type, such as `solar_park`."""
     name: str
-    """The name the claim of the dataset with the lowest priority number gives it."""
+    """The entity's name, as the claim of the dataset with the lowest priority number gives it."""
+
+    @classmethod
+    def of_entity(cls, entity: EntityType, **fields: Any) -> Self:
+        """The model of `entity`, as the Python API read it, with the `fields` that a model
+        extending the summary adds."""
+        return cls(
+            id=entity.id, key=entity.key, type=_type_code(entity), name=entity.name, **fields
+        )
+
+
+class Entity(EntitySummary):
+    """An entity: a real-world thing tracked over time, as it stands at the as-of instant."""
+
     lifetime: Period
     """The entity's lifetime: the period during which it exists."""
     attributes: dict[str, JsonValue]
@@ -44,16 +58,19 @@ class Entity(ResponseModel):
     @classmethod
     def of(cls, entity: EntityType) -> Entity:
         """The entity, as the Python API read it."""
-        code = type(entity)._meta.code
-        assert code is not None
-        return cls(
-            id=entity.id,
-            key=entity.key,
-            type=code,
-            name=entity.name,
+        names = current().catalog.attributes(_type_code(entity))
+        return cls.of_entity(
+            entity,
             lifetime=Period.model_validate(entity.lifetime),
-            attributes={name: getattr(entity, name) for name in current().catalog.attributes(code)},
+            attributes={name: getattr(entity, name) for name in names},
         )
+
+
+def _type_code(entity: EntityType) -> str:
+    """The code of `entity`'s own entity type."""
+    code = type(entity)._meta.code
+    assert code is not None
+    return code
 
 
 EntityId = Annotated[int, NumericId("entity")]

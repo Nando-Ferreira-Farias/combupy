@@ -112,6 +112,11 @@ the bucket's start, with the aggregations reduce takes.
   when it has no values.
 - In Python, a local `ref_ts` in the hour repeated when the clocks go back compares unequal to the
   same instant in another zone: compare such values in UTC.
+- A result too large to hold whole reads a batch at a time: `read_batches(query)` reads the same
+  records in the same order, a list of them per batch, as a context manager, whose end ends the
+  read. Its `names`, `columns` and `rows` (the row count) are known before the first batch.
+  `count_points(query)` gives only the `rows` and the `columns`, from one statement that reads no
+  points: check it against a budget before reading, as a server does with its point cap.
 
 ## Refusals
 

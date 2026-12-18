@@ -14,7 +14,7 @@ from starlette.responses import Response
 from combupy.query import by_alias
 from combupy.web.api.entities import Entity
 from combupy.web.parameters import AsOfParameters
-from combupy.web.problems import ProblemError
+from combupy.web.problems import ProblemError, not_found_if_missing
 from combupy.web.responses import json_response
 
 
@@ -34,10 +34,8 @@ def resolve_alias(request: Request) -> Response:
     at a time, and may pass from one entity to another over time. A code that meant no entity
     then, or a scheme that no alias has, is not found (404)."""
     parameters = AliasParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         found = by_alias(parameters.scheme, parameters.code, parameters.as_of)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     if found is None:
         raise ProblemError(
             404,

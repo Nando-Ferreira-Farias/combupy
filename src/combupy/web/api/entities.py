@@ -18,7 +18,7 @@ from combupy.query import entities, entity
 from combupy.registry import current
 from combupy.web.paging import PageParameters
 from combupy.web.parameters import AsOfParameters, NumericId
-from combupy.web.problems import ProblemError
+from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
@@ -73,10 +73,8 @@ def get_entity(request: Request) -> Response:
     attributes in force then. An unknown id, or an entity that doesn't exist at the as-of
     instant, is not found (404)."""
     parameters = EntityParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         found = entity(parameters.id, parameters.as_of)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     return json_response(Entity.of(found), time_zone=parameters.time_zone)
 
 
@@ -98,10 +96,8 @@ def list_entities(request: Request) -> Response:
     each with the attributes in force then, in id order. An unknown entity type is not found
     (404)."""
     parameters = EntityListParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         read = entities(parameters.code).as_of(parameters.as_of).order_by("id")
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     if parameters.key is not None:
         read = read.filter(key=parameters.key)
     if parameters.after is not None:

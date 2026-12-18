@@ -20,7 +20,7 @@ from combupy.relations import position, relation
 from combupy.web.api.catalog import Dataset
 from combupy.web.paging import KeysetPageParameters, not_a_cursor
 from combupy.web.parameters import AsOfParameters, NumericId, malformed_parameter
-from combupy.web.problems import ProblemError
+from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
@@ -74,10 +74,8 @@ def list_relation_versions(request: Request) -> Response:
     number first). `entity` keeps the versions that name an entity. An unknown relation is not
     found (404)."""
     parameters = RelationVersionsParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         read = relation(parameters.code).as_of(parameters.as_of)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     if parameters.entity is not None:
         read = read.naming(parameters.entity)
     if parameters.after is not None:

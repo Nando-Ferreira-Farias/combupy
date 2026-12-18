@@ -16,7 +16,9 @@ it as a 500 problem that says only that an internal error happened, or, with the
 on, a `DebugProblem` that also shows the exception and its traceback. Either way, it logs the
 error with its traceback on the `combupy.web` logger, for the operator.
 
-To add a kind of problem: raise `ProblemError` with its status and each problem. To give the
+A view wraps a read of what the request names in `not_found_if_missing()`, which answers 404 when
+the read raises LookupError. To add a kind of problem: raise `ProblemError` with its status and
+each problem. To give the
 items of `errors` more to say, add a field to `ProblemItem` that is left out when it is None.
 """
 
@@ -24,7 +26,8 @@ from __future__ import annotations
 
 import logging
 import traceback
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from http import HTTPStatus
 
 import sqlalchemy as sa
@@ -103,6 +106,18 @@ class ProblemError(Exception):
             ],
         )
         self.headers = headers
+
+
+@contextmanager
+def not_found_if_missing() -> Iterator[None]:
+    """Answer 404 when the read within raises LookupError, as a read of something that isn't
+    there does, such as an unknown code or id, with the error's message as the detail. Wrap the
+    read alone: a KeyError, which is a LookupError, raised anywhere else is a bug, not a request
+    for something missing."""
+    try:
+        yield
+    except LookupError as error:
+        raise ProblemError(404, str(error)) from None
 
 
 def problem_response(problem: Problem, headers: Mapping[str, str] | None = None) -> Response:

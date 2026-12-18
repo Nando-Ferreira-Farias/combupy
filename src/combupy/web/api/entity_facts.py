@@ -15,17 +15,15 @@ from starlette.responses import Response
 from combupy import facts
 from combupy.entity_facts import DatasetVersion, EntityFacts, entity_facts
 from combupy.web.api.entities import EntityParameters
-from combupy.web.problems import ProblemError
+from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import JsonValue, Page, Period, ResponseModel, json_response
 
 
 def _read(parameters: EntityParameters) -> EntityFacts:
     """The facts of the entity `parameters` names, at their as-of instant. An unknown id is not
     found (404)."""
-    try:
+    with not_found_if_missing():
         return entity_facts(parameters.id, parameters.as_of)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
 
 
 class Claim(ResponseModel):

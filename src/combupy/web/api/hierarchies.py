@@ -20,7 +20,7 @@ from combupy.hierarchies import hierarchy
 from combupy.models import EntityType
 from combupy.web.api.entities import EntityParameters
 from combupy.web.parameters import AsOfParameters, NumericId
-from combupy.web.problems import ProblemError
+from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import Page, ResponseModel, json_response
 
 
@@ -100,15 +100,13 @@ def list_ancestors(request: Request) -> Response:
     hierarchy changes depths, but not the answer. An unknown entity id, hierarchy or entity type
     is not found (404)."""
     parameters = AncestorParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         read = hierarchy(parameters.hierarchy).as_of(parameters.as_of)
         if parameters.entity_type is None:
             found = read.ancestors(parameters.id)
         else:
             nearest = read.nearest_ancestor(parameters.id, parameters.entity_type)
             found = [] if nearest is None else [nearest]
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     page = Ancestors(results=[Ancestor.of(ancestor) for ancestor in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
 
@@ -125,10 +123,8 @@ def list_descendants(request: Request) -> Response:
     then.
     An unknown entity id or hierarchy is not found (404)."""
     parameters = EntityInHierarchyParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         found = hierarchy(parameters.hierarchy).as_of(parameters.as_of).descendants(parameters.id)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     page = Descendants(results=[TreeNode.of(node) for node in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
 
@@ -155,10 +151,8 @@ def get_tree(request: Request) -> Response:
     and is empty when nothing places the entity in the hierarchy then. An unknown hierarchy or
     entity id is not found (404)."""
     parameters = TreeParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         found = hierarchy(parameters.code).as_of(parameters.as_of).tree(parameters.entity)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     page = Tree(results=[TreeNode.of(node) for node in found], next=None)
     return json_response(page, time_zone=parameters.time_zone)
 

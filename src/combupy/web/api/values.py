@@ -48,7 +48,7 @@ from combupy.timeseries.query_model import dimension_problems
 from combupy.web.encoders import BATCH_SIZE, FORMATS
 from combupy.web.formats import chosen_format
 from combupy.web.parameters import RangeParameters
-from combupy.web.problems import ProblemError, ProblemItem
+from combupy.web.problems import ProblemError, ProblemItem, not_found_if_missing
 
 MOVED = {
     "ticker": "the path gives the ticker",
@@ -134,10 +134,8 @@ NOT_JSON = "the body isn't JSON"
 def _answer(parameters: ValuesParameters, body: object, request: Request) -> Response:
     """The answer to `request`, the query of the ticker `parameters.code` that `parameters` and
     `body` state: its points, or a problem."""
-    try:
+    with not_found_if_missing():
         ticker = get_ticker(parameters.code)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     query, problems = _query(parameters, body)
     if query is not None:
         found = query.problems(ticker, current().catalog)
@@ -165,9 +163,8 @@ def points_response(query: Query, request: Request, *, too_large: str) -> Respon
     range`."""
     chosen = chosen_format(FORMATS, request)
     try:
-        result = read_batches(query, size=BATCH_SIZE)
-    except LookupError as error:  # The ticker was deleted since.
-        raise ProblemError(404, str(error)) from None
+        with not_found_if_missing():  # The ticker was deleted since.
+            result = read_batches(query, size=BATCH_SIZE)
     except QueryError as error:
         raise _refused(
             error.ticker, [ProblemItem(detail=text) for text in error.problems]

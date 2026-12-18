@@ -35,7 +35,7 @@ from combupy.web.parameters import (
     malformed_parameter,
     malformed_parameters,
 )
-from combupy.web.problems import ProblemError
+from combupy.web.problems import not_found_if_missing
 from combupy.web.responses import Page, ResponseModel
 
 type TimeAxisMode = Annotated[
@@ -155,10 +155,8 @@ def get_ticker(request: Request) -> Ticker:
     """One ticker's definition: its dimensions, unit, value type and time axis mode. An unknown
     ticker is not found (404)."""
     parameters = TickerParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         return Ticker.of(timeseries.get_ticker(parameters.code))
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
 
 
 class Series(ResponseModel):
@@ -201,7 +199,7 @@ def list_series(request: Request) -> SeriesPage:
     have, or gives a dimension a value it can't hold, is a bad request (400)."""
     parameters = SeriesListParameters.from_request(request)
     given = parameters.dimensions
-    try:
+    with not_found_if_missing():
         ticker = timeseries.get_ticker(parameters.code)
         values, problems = _filters(ticker, given)
         try:
@@ -210,8 +208,6 @@ def list_series(request: Request) -> SeriesPage:
             )
         except timeseries.SeriesError as error:
             problems |= error.dimensions
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     if problems:
         raise malformed_parameters({name: problems[name] for name in given if name in problems})
     results, next = parameters.paged(request, found, lambda series: series.id)
@@ -269,10 +265,8 @@ def read_series_points(request: Request) -> Response:
     rows than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with
     its row count and the cap: narrow its range."""
     parameters = SeriesPointsParameters.from_request(request)
-    try:
+    with not_found_if_missing():
         read = timeseries.query_series(parameters.id, time_zone=parameters.tz)
-    except LookupError as error:
-        raise ProblemError(404, str(error)) from None
     read = read.range(
         parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
     )

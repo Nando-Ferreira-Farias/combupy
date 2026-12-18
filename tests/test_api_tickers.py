@@ -273,6 +273,17 @@ def test_filters_on_unknown_dimensions_or_with_values_a_dimension_can_t_hold_are
     }
 
 
+def test_a_dimension_filtered_twice_is_a_bad_request_naming_it(api: TestClient) -> None:
+    response = api.get(f"{FPOWERGEN_SERIES}?fuel=diesel&fuel=coal&scenario=avg")
+
+    assert problem(response, 400)["errors"] == [
+        {
+            "detail": "fuel: 'diesel' and 'coal' are given, and it takes one value",
+            "parameter": "fuel",
+        }
+    ]
+
+
 @pytest.mark.parametrize(
     ("parameters", "name", "text"),
     [

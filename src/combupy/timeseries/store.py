@@ -216,9 +216,18 @@ def transaction(*, snapshot: bool = False) -> Iterator[TickerStore]:
 
 
 class SeriesError(RefusedError):
-    """A series is named wrongly. `problems` lists every reason."""
+    """A series is named wrongly. `problems` lists every reason, and `dimensions` each
+    dimension's, by the name given."""
 
     refused = "the series of {ticker} is"
+
+    def __init__(
+        self, ticker: str, problems: Sequence[str], dimensions: Mapping[str, str] | None = None
+    ) -> None:
+        super().__init__(ticker, problems)
+        self.dimensions = dict(dimensions or {})
+        """The problem of each dimension named wrongly, by the name the caller gave: one the
+        ticker lacks, or one given a value it can't hold."""
 
 
 @dataclass(frozen=True)
@@ -417,16 +426,7 @@ class TickerStore:
         """The id of the series of `ticker` that `values` names, by dimension name. Raises
         `SeriesError` if it names one wrongly, and `LookupError` if there is none."""
         names = [dimension.name for dimension in ticker.dimensions]
-        found = []
-        if missing := [name for name in names if name not in values]:
-            verb = "is" if len(missing) == 1 else "are"
-            found.append(f"the {dimensions_named(missing)} {verb} missing")
-        if unknown := [str(name) for name in values if name not in names]:
-            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
-        elements, wrong = self._stored_values(ticker, values)
-        found.extend(wrong)
-        if found:
-            raise SeriesError(ticker.code, found)
+        elements = self._stored_values(ticker, values, every=True)
         series = self.tables.series
         series_id = self.connection.execute(
             sa.select(series.c.id).where(
@@ -453,13 +453,7 @@ class TickerStore:
         """See `series_of`."""
         definition = self.get(code)
         names = [dimension.name for dimension in definition.dimensions]
-        found = []
-        if unknown := [str(name) for name in values if name not in names]:
-            found.append(f"{code} has no {dimensions_named(unknown)}")
-        elements, wrong = self._stored_values(definition, values)
-        found.extend(wrong)
-        if found:
-            raise SeriesError(code, found)
+        elements = self._stored_values(definition, values)
         series = self.tables.series
         selected = [series.c.ticker_id == self.tables.ticker_id(code)]
         selected += [
@@ -489,15 +483,24 @@ class TickerStore:
         return _series(self.get(row.code), series_id, row.dimension_values)
 
     def _stored_values(
-        self, ticker: Ticker, values: Mapping[str, object]
-    ) -> tuple[dict[str, sa.ColumnElement[str]], list[str]]:
+        self, ticker: Ticker, values: Mapping[str, object], *, every: bool = False
+    ) -> dict[str, sa.ColumnElement[str]]:
         """The values that `values` gives the dimensions of `ticker` it names, by name, as
         `series.dimension_values` holds them (an entity's id as text, which is NULL for an entity
-        the registry lacks), in the ticker's order, and the problems of those that can't be the
-        dimension's."""
+        the registry lacks), in the ticker's order. Raises `SeriesError` if `values` names a
+        dimension the ticker lacks, or gives one a value it can't hold, or, with `every`, leaves
+        one out."""
+        names = [dimension.name for dimension in ticker.dimensions]
+        found = []
+        by_dimension: dict[str, str] = {}
+        if every and (missing := [name for name in names if name not in values]):
+            verb = "is" if len(missing) == 1 else "are"
+            found.append(f"the {dimensions_named(missing)} {verb} missing")
+        if unknown := [str(name) for name in values if name not in names]:
+            found.append(f"{ticker.code} has no {dimensions_named(unknown)}")
+            by_dimension |= {name: f"{ticker.code} has no dimension {name}" for name in unknown}
         entity = self.registry.tables.entity
         elements: dict[str, sa.ColumnElement[str]] = {}
-        found = []
         for dimension in ticker.dimensions:
             if dimension.name not in values:
                 continue
@@ -512,7 +515,10 @@ class TickerStore:
                     elements[dimension.name] = sa.literal(text_value(value), sa.Text)
             except ValueError as error:
                 found.append(f"{dimension.name}: {error}")
-        return elements, found
+                by_dimension[dimension.name] = str(error)
+        if found:
+            raise SeriesError(ticker.code, found, by_dimension)
+        return elements
 
     def _delete_series(self, ticker: Ticker, selected: sa.ColumnElement[bool]) -> None:
         """Delete the series of `ticker` that meet `selected`, and their points.

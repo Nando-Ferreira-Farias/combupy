@@ -138,7 +138,7 @@ an unknown ticker or a dimension without an operation.
 
 | Status | Means | Then |
 | --- | --- | --- |
-| 400 | a malformed or missing parameter, named in `parameter`; a body that isn't JSON; more than one issue mode for a series' points; or a series filter of a dimension the ticker lacks, or of an entity by anything but its id | fix each parameter, or the body's JSON |
+| 400 | a malformed or missing parameter, or one given twice, named in `parameter`; a body that isn't JSON; more than one issue mode for a series' points; or a series filter of a dimension the ticker lacks, or of an entity by anything but its id | fix each parameter, or the body's JSON |
 | 404 | an unknown ticker, series or entity type, or a path that no route matches (an unknown entity key gives an empty page instead) | check the code or the id, and the route |
 | 406 | a `format` or `Accept` that asks for no format of the route, or for Arrow or Parquet from a server without `combupy[arrow]` | ask for `json`, `csv`, `arrow` or `parquet`: JSON or CSV from a server without `combupy[arrow]` |
 | 413 | a query that reads more rows than the point cap | narrow the range, resample, or reduce |

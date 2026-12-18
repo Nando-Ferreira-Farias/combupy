@@ -124,6 +124,12 @@ def test_a_filter_naming_unknown_dimensions_or_giving_values_a_dimension_can_t_h
         "power_plant: an entity is given as an entity, an id or a key, not 2.5",
         "fuel: the value must be text, not 1",
     ]
+    assert error.value.dimensions == {  # Each dimension's problem, as a caller names it.
+        "colour": "FPOWERGEN has no dimension colour",
+        "fuel": "the value must be text, not 1",
+        "power_plant": "an entity is given as an entity, an id or a key, not 2.5",
+        "size": "FPOWERGEN has no dimension size",
+    }
 
 
 def test_one_series_points_are_read_by_its_id_over_a_range(generation: dict[str, int]) -> None:

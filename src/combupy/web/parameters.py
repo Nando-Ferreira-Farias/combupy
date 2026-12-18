@@ -40,7 +40,7 @@ into a `T`, or raises ValueError saying what is wrong with it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo
@@ -63,6 +63,7 @@ from combupy.periods import PeriodError, instant
 from combupy.registry import current
 from combupy.text import listed
 from combupy.timeseries.query_model import ISSUE_WORDS
+from combupy.web.formats import FORMAT_PARAMETER
 from combupy.web.problems import ProblemError, ProblemItem
 
 
@@ -76,17 +77,56 @@ class Parameters(BaseModel):
     def from_request(cls, request: Request) -> Self:
         """The parameters of `request`, read.
 
-        Raises `combupy.web.problems.ProblemError`, which answers 400, when any is malformed.
+        Raises `combupy.web.problems.ProblemError`, which answers 400, when any is malformed or
+        missing, or given more than once.
         """
+        query = request.query_params
+        undeclared = next(
+            (
+                name
+                for name, field in cls.model_fields.items()
+                if any(isinstance(marker, Undeclared) for marker in field.metadata)
+            ),
+            None,
+        )
+        declared = {
+            field.alias or name for name, field in cls.model_fields.items() if name != undeclared
+        }
+        given: dict[str, object] = dict(query)
+        if undeclared is not None:
+            given[undeclared] = {
+                name: value for name, value in query.items() if Undeclared.holds(name, declared)
+            }
+        problems = {
+            name: f"{listed([repr(value) for value in values])} are given, and it takes one value"
+            for name in query
+            if len(values := query.getlist(name)) > 1
+            and (name in declared or (undeclared is not None and Undeclared.holds(name, declared)))
+        }
         try:
-            return cls.model_validate({**request.query_params, **request.path_params})
+            parameters = cls.model_validate({**given, **request.path_params})
         except ValidationError as error:
-            raise malformed(error) from None
+            raise malformed_parameters({**_problems(error), **problems}) from None
+        if problems:
+            raise malformed_parameters(problems)
+        return parameters
 
     def pinned(self) -> dict[str, str]:
         """The query parameters that a link to more of the same answer, such as the next page of a
         list, states beside the request's own, so that it reads what the request read."""
         return {}
+
+
+class Undeclared:
+    """The marker of the field of a parameters model that holds the query parameters the model
+    doesn't declare, by name, such as the series list's dimension filters:
+    `Annotated[dict[str, str], Undeclared()]`. A model without one ignores them. `format`, which
+    chooses an answer's format, is never one of them."""
+
+    @staticmethod
+    def holds(name: str, declared: Collection[str]) -> bool:
+        """Whether the field holds the query parameter `name`, beside those `declared`."""
+        return name not in declared and name != FORMAT_PARAMETER
 
 
 def read_with[T](read: Callable[[str], T]) -> BeforeValidator:
@@ -116,11 +156,17 @@ MISSING = "no value is given, and the route needs one"
 def malformed(error: ValidationError) -> ProblemError:
     """The 400 problem of the parameters that failed to read, or that the request leaves out:
     one item for each parameter."""
+    return malformed_parameters(_problems(error))
+
+
+def _problems(error: ValidationError) -> dict[str, str]:
+    """What is wrong with each parameter that failed to read, or that the request leaves out,
+    by name."""
     problems: dict[str, str] = {}
     for failure in error.errors(include_url=False):
         name = ".".join(str(part) for part in failure["loc"])
         problems.setdefault(name, MISSING if failure["type"] == "missing" else failure["msg"])
-    return malformed_parameters(problems)
+    return problems
 
 
 def malformed_parameter(name: str, text: str) -> ProblemError:

@@ -199,6 +199,20 @@ def test_a_malformed_parameter_is_a_bad_request_naming_it(
     }
 
 
+def test_a_parameter_given_more_than_once_is_a_bad_request_naming_it(client: TestClient) -> None:
+    response = client.get(f"{ENTITY_LIST}?key=cl&key=cl.region.nuble&limit=1&limit=2&tz=UTC")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "the parameters key and limit are malformed"
+    assert response.json()["errors"] == [
+        {
+            "detail": "key: 'cl' and 'cl.region.nuble' are given, and it takes one value",
+            "parameter": "key",
+        },
+        {"detail": "limit: '1' and '2' are given, and it takes one value", "parameter": "limit"},
+    ]
+
+
 def test_every_malformed_parameter_is_listed(client: TestClient) -> None:
     response = client.get(
         ENTITY_LIST,

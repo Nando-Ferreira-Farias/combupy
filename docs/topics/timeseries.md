@@ -248,8 +248,9 @@ delete_points("POWERGEN", {"power_plant": "cl.plant.antuco_hydro"}, "2026-01-15"
 from `from_`, included, until `until`, excluded; None leaves that side open. On a double-axis
 ticker, it deletes every issue of those `ref_ts`. The series stays, even with no points left.
 
-A series named wrongly, by a dimension missing or unknown, raises `SeriesError`, and one that
-doesn't exist `LookupError`:
+A series named wrongly, by a dimension missing or unknown, or a value its dimension can't hold,
+raises `SeriesError`, and one that doesn't exist `LookupError`. Its `dimensions` gives each named
+dimension's problem, by the name given, as the HTTP API's series filters name them:
 
 ```text
 combupy.timeseries.store.SeriesError: the series of POWERGEN is refused:

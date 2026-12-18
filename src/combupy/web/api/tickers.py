@@ -16,14 +16,13 @@ the range, `tz` and the issue mode from the query string
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 
-from pydantic import Field, ValidationError, WithJsonSchema
+from pydantic import Field, WithJsonSchema
 from starlette.requests import Request
 from starlette.responses import Response
 
 from combupy import timeseries
-from combupy.timeseries.definitions import text_value
 from combupy.web.api.entities import entity_id
 from combupy.web.api.values import points_response
 from combupy.web.encoders import ValueType
@@ -32,7 +31,7 @@ from combupy.web.parameters import (
     IssueParameters,
     Parameters,
     RangeParameters,
-    malformed,
+    Undeclared,
     malformed_parameter,
     malformed_parameters,
     read_with,
@@ -186,27 +185,11 @@ class SeriesListParameters(PageParameters):
 
     code: str
     """The ticker's code, such as `FPOWERGEN`."""
-    dimensions: dict[str, str] = Field(default_factory=dict)
+    dimensions: Annotated[dict[str, str], Undeclared()] = Field(default_factory=dict)
     """The values that filter the series, written as one query parameter for each dimension,
     named after it, such as `fuel=diesel&power_plant=12`: only the series with each value are
     listed. An entity dimension's value is an entity's numeric id. Every query parameter but
-    `cursor` and `limit` filters a dimension."""
-
-    @classmethod
-    def from_request(cls, request: Request) -> Self:
-        """The parameters of `request`, read: each query parameter but those of a page is a
-        dimension's value. Raises `combupy.web.problems.ProblemError`, which answers 400, when
-        any is malformed."""
-        paging = {"cursor", "limit"}
-        dimensions = {
-            name: value for name, value in request.query_params.items() if name not in paging
-        }
-        try:
-            return cls.model_validate(
-                {**request.query_params, **request.path_params, "dimensions": dimensions}
-            )
-        except ValidationError as error:
-            raise malformed(error) from None
+    `cursor`, `limit` and `format` filters a dimension."""
 
 
 def list_series(request: Request) -> SeriesPage:
@@ -218,42 +201,43 @@ def list_series(request: Request) -> SeriesPage:
     An unknown ticker is not found (404). A filter that names a dimension the ticker doesn't
     have, or gives a dimension a value it can't hold, is a bad request (400)."""
     parameters = SeriesListParameters.from_request(request)
+    given = parameters.dimensions
     try:
         ticker = timeseries.get_ticker(parameters.code)
-        found = timeseries.series_of(
-            ticker.code,
-            _filters(ticker, parameters.dimensions),
-            after=parameters.after,
-            limit=parameters.limit + 1,
-        )
+        values, problems = _filters(ticker, given)
+        try:
+            found = timeseries.series_of(
+                ticker.code, values, after=parameters.after, limit=parameters.limit + 1
+            )
+        except timeseries.SeriesError as error:
+            problems |= error.dimensions
     except LookupError as error:
         raise ProblemError(404, str(error)) from None
+    if problems:
+        raise malformed_parameters({name: problems[name] for name in given if name in problems})
     results, next = parameters.paged(request, found, lambda series: series.id)
     return SeriesPage(results=[Series.model_validate(series) for series in results], next=next)
 
 
-def _filters(ticker: timeseries.Ticker, given: dict[str, str]) -> dict[str, object]:
+def _filters(
+    ticker: timeseries.Ticker, given: dict[str, str]
+) -> tuple[dict[str, object], dict[str, str]]:
     """The dimension values that the query parameters `given` filter the series of `ticker` by,
-    by dimension name: an entity dimension's as an entity id. Raises the 400 problem of the
-    parameters that name no dimension of the ticker, or give a value the dimension can't
-    hold."""
-    dimensions = {dimension.name: dimension for dimension in ticker.dimensions}
+    by name, an entity dimension's read as an entity's id, and the problems of the entity ids
+    that don't read, by name. `series_of` checks the rest."""
+    entity_dimensions = {
+        dimension.name
+        for dimension in ticker.dimensions
+        if isinstance(dimension, timeseries.EntityDimension)
+    }
     values: dict[str, object] = {}
     problems: dict[str, str] = {}
     for name, text in given.items():
-        dimension = dimensions.get(name)
         try:
-            if dimension is None:
-                problems[name] = f"{ticker.code} has no dimension {name}"
-            elif isinstance(dimension, timeseries.EntityDimension):
-                values[name] = entity_id(text)
-            else:
-                values[name] = text_value(text)
+            values[name] = entity_id(text) if name in entity_dimensions else text
         except ValueError as error:
             problems[name] = str(error)
-    if problems:
-        raise malformed_parameters(problems)
-    return values
+    return values, problems
 
 
 def series_id(text: str) -> int:

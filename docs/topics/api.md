@@ -332,7 +332,8 @@ where it is in `pointer`, a JSON Pointer:
 The status says what went wrong:
 
 - 400 Bad Request: a malformed parameter, a missing one that the route needs (`hierarchy: no value
-  is given, and the route needs one`), or a body that isn't JSON;
+  is given, and the route needs one`), one given more than once, a series filter given twice
+  included, or a body that isn't JSON;
 - 404 Not Found: an unknown id or code, or a path that no route matches;
 - 405 Method Not Allowed: a method that the route doesn't answer, with the `Allow` header;
 - 406 Not Acceptable: a format that can't be answered;

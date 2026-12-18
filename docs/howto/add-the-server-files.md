@@ -49,7 +49,8 @@ names this module.
 The project's own routes go after them, each declared with `route` (see `combupy.web.routing`):
 its path, its view, and the Pydantic models of the JSON body it reads and of what it answers,
 which the OpenAPI document at `/openapi.json` describes. A view, sync or async, takes the request
-and reads through combupy's Python API: the registry's reads, and `combupy.timeseries`.
+and reads through combupy's Python API: the registry's reads, and `combupy.timeseries`. The models
+only describe the route: a view that reads a body is async, and checks the body itself.
 """
 
 from combupy.web.api import api_routes

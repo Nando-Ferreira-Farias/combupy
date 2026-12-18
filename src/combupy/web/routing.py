@@ -118,10 +118,12 @@ def route(
     answers (a `GET` route answers `HEAD` too), and any other method gets 405. `name` names the
     route for `request.url_for` (default: the view's name). `request_model` is the model of the
     JSON body the view reads, and `response_model` the model of what it answers, for the OpenAPI
-    document. `parameters` is the model of the path and query parameters the route takes, which
-    the view reads with `parameters.from_request(request)`. `formats` are the formats it answers
-    in, when it answers in more than JSON, which the view chooses among with
-    `combupy.web.formats.chosen_format` (the `format` parameter isn't in `parameters`).
+    document: the route checks neither the body nor the answer against them, so a view that
+    reads a body is async, and checks it itself. `parameters` is the model of the path and query
+    parameters the route takes, which the view reads with `parameters.from_request(request)`.
+    `formats` are the formats it answers in, when it answers in more than JSON, which the view
+    chooses among with `combupy.web.formats.chosen_format` (the `format` parameter isn't in
+    `parameters`).
     """
     return ApiRoute(
         path,

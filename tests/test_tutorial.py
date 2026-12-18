@@ -114,7 +114,9 @@ combupy 0.3."""
 
 def made_by_combupy_0_2(reader: Reader) -> None:
     """Make the reader's project, the tutorial's, as combupy 0.2's `startproject` made it: without
-    the server files, and without the settings that 0.3 adds."""
+    the server files, without the settings that 0.3 adds, and depending on plain combupy."""
+    pyproject = reader.cwd / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace('"combupy[api]>=', '"combupy>='))
     package = reader.cwd / "grid"
     for name in SERVER_FILES:
         (package / name).unlink()

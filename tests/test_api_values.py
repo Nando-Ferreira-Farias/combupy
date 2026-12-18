@@ -608,6 +608,20 @@ def test_a_body_the_query_model_can_t_read_is_refused_with_each_problem_where_it
     ]
 
 
+def test_an_entity_id_beyond_a_bigint_is_refused_where_it_is(api: TestClient) -> None:
+    body = {"dimensions": {"power_plant": 2**70, "fuel": "diesel", "scenario": "avg"}}
+
+    response = api.post(FPOWERGEN, json=body)
+
+    assert problem(response, 422)["errors"] == [
+        {
+            "detail": "dimensions.power_plant: an entity's id is a 64-bit integer, and"
+            " 1180591620717411303424 is beyond its range",
+            "pointer": "/dimensions/power_plant",
+        }
+    ]
+
+
 def test_a_missing_field_is_pointed_at_where_it_belongs(api: TestClient) -> None:
     under = {"entity": "cl.region.nuble"}
     body = {

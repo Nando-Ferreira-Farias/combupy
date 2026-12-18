@@ -40,6 +40,7 @@ from sqlalchemy.dialects import postgresql
 from combupy.periods import InstantLike, Period
 from combupy.query import current_instant
 from combupy.registry import Registry, current
+from combupy.schema.tables import is_id
 
 if TYPE_CHECKING:
     from combupy.models import EntityType, Hierarchy
@@ -336,8 +337,8 @@ def _entity_id(
     if not isinstance(entity, str | int):
         return entity.id
     t = registry.tables
-    named_by = t.entity.c.key if isinstance(entity, str) else t.entity.c.id
-    found = connection.execute(sa.select(t.entity.c.id).where(named_by == entity)).scalar()
+    named = t.entity.c.key == entity if isinstance(entity, str) else is_id(t.entity.c.id, entity)
+    found = connection.execute(sa.select(t.entity.c.id).where(named)).scalar()
     if found is None:
         raise LookupError(f"there is no entity {entity}")
     return int(found)

@@ -74,6 +74,7 @@ from pydantic_core import PydanticCustomError
 
 from combupy.conf import time_zone as known_time_zone
 from combupy.periods import PeriodError, instant, length_parts, length_pattern
+from combupy.schema.tables import BIGINT
 from combupy.text import listed
 from combupy.timeseries.definitions import (
     Dimension,
@@ -94,6 +95,12 @@ def _dimension_value(value: Any) -> Any:
             "dimension_value",
             "a dimension's value is text, or an entity's id or key, not {value}",
             {"value": repr(value)},
+        )
+    if isinstance(value, int) and value not in BIGINT:
+        raise PydanticCustomError(
+            "entity_id",
+            "an entity's id is a 64-bit integer, and {value} is beyond its range",
+            {"value": value},
         )
     return value
 

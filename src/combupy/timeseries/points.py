@@ -36,6 +36,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from combupy.periods import PeriodError, instant
+from combupy.schema.tables import BIGINT
 from combupy.text import listed
 from combupy.timeseries import frames
 from combupy.timeseries.definitions import (
@@ -421,9 +422,6 @@ def _instant(time_zone: str) -> Callable[[object], tuple[datetime]]:
     return stage
 
 
-_INT8 = range(-(2**63), 2**63)
-
-
 def _kind(value: object) -> str:
     """What kind of Python value `value` is, in words: `a float`, `text`."""
     if isinstance(value, str):
@@ -449,7 +447,7 @@ def _value(code: str, value_type: ValueType) -> Callable[[object], tuple[object]
             case "float":
                 raise wrong(value, "a number")
             case "int" if isinstance(value, int) and not isinstance(value, bool):
-                if value not in _INT8:
+                if value not in BIGINT:  # An int value's column is a bigint.
                     raise RefusedValue(f"{value} is too large for an int value")
                 return (value,)
             case "int":

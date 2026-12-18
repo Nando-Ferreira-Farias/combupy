@@ -392,7 +392,12 @@ def test_a_read_goes_on_after_a_version_s_position_so_that_pages_give_every_vers
 
 @pytest.mark.parametrize(
     "malformed",
-    [("cl.machine.m1", "cl.site.s", 0), ("cl.machine.m1", "cl.site.s", "0", "test.sample"), ()],
+    [
+        ("cl.machine.m1", "cl.site.s", 0),
+        ("cl.machine.m1", "cl.site.s", "0", "test.sample"),
+        ("cl.machine.m1", "cl.site.s", 2**70, "test.sample"),  # A priority no dataset has.
+        (),
+    ],
 )
 @pytest.mark.usefixtures("registry")
 def test_a_position_that_isn_t_one_of_the_relation_s_versions_is_refused(

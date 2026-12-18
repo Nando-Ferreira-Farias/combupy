@@ -489,6 +489,27 @@ def test_an_operations_short_json_form_reads_as_its_object_form(
     assert parsed.dimensions == {"fuel": model}
 
 
+def test_an_entity_id_beyond_a_bigint_is_refused_where_it_is() -> None:
+    with pytest.raises(ValidationError) as refused:
+        Query.model_validate(
+            {
+                "ticker": "FPOWERGEN",
+                "dimensions": {"power_plant": 2**63, "fuel": {"keep": {"exclude": [-(2**63) - 1]}}},
+            }
+        )
+
+    assert [(error["loc"], error["msg"]) for error in refused.value.errors()] == [
+        (
+            ("dimensions", "power_plant", "filter", 0),
+            "an entity's id is a 64-bit integer, and 9223372036854775808 is beyond its range",
+        ),
+        (
+            ("dimensions", "fuel", "keep", "exclude", 0),
+            "an entity's id is a 64-bit integer, and -9223372036854775809 is beyond its range",
+        ),
+    ]
+
+
 def test_operations_of_the_wrong_shape_are_refused_with_every_mistake() -> None:
     with pytest.raises(ValidationError) as refused:
         Query.model_validate(

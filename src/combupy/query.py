@@ -50,6 +50,7 @@ from combupy.facts import AttributeVersion, Claim, Dataset
 from combupy.models import Attribute, DoesNotExist
 from combupy.periods import InstantLike, Period
 from combupy.registry import Registry, current
+from combupy.schema.tables import is_id
 
 if TYPE_CHECKING:
     from combupy.models import EntityType
@@ -367,7 +368,7 @@ def entity(id: int, instant: InstantLike | None = None) -> EntityType:
     t = registry.tables
     query = sa.select(t.entity_type.c.code).join_from(t.entity, t.entity_type)
     with registry.engine.connect() as connection:
-        code = connection.execute(query.where(t.entity.c.id == id)).scalar_one_or_none()
+        code = connection.execute(query.where(is_id(t.entity.c.id, id))).scalar_one_or_none()
     if code is None:
         raise DoesNotExist(f"there is no entity {id}")
     declaration = cast(type["EntityType"], registry.catalog.entity_types[code].declaration)

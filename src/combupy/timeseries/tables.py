@@ -28,15 +28,16 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
-from combupy.schema.tables import NAMING_CONVENTION, RegistryTables
+from combupy.schema.tables import BIGINT, NAMING_CONVENTION, RegistryTables
 from combupy.timeseries.definitions import Storage, ValueType
 
 
 def named_entity(entity: sa.FromClause, values: Iterable[int | str]) -> sa.ColumnElement[bool]:
     """Whether a row of `entity`, the registry's entity table or an alias of it, is an entity
-    that `values` names, by its id (an integer) or its key (a string)."""
+    that `values` names, by its id (an integer) or its key (a string). An id beyond `BIGINT`
+    names none."""
     values = list(values)
-    ids = [value for value in values if isinstance(value, int)]
+    ids = [value for value in values if isinstance(value, int) and value in BIGINT]
     keys = [value for value in values if isinstance(value, str)]
     return sa.or_(entity.c.id.in_(ids), entity.c.key.in_(keys))
 

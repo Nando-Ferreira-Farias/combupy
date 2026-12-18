@@ -11,6 +11,7 @@ dates are local days in America/Santiago, the demo project's TIME_ZONE.
 
 from __future__ import annotations
 
+import base64
 import dataclasses
 from decimal import Decimal
 from typing import Any
@@ -137,6 +138,8 @@ def test_an_entity_keeps_the_versions_that_name_it_in_any_entity_column(
     assert supplies(naming_m1) == m1_supplies
     assert supplies(naming_m2) == [("cl.machine.m2", "cl.site.t", "test.grid")]
     assert naming_chillan == {"results": [], "next": None}
+    for unknown in ["999999", str(2**63)]:  # The second, beyond a bigint.
+        assert page(client, as_of="2020-01-01", entity=unknown) == {"results": [], "next": None}
     site_s = entities("site").get(key="cl.site.s")
     read = relation("supply").as_of("2020-01-01").naming(site_s.id)
     assert naming_site_s["results"] == [as_json(version) for version in read]
@@ -186,6 +189,15 @@ def test_an_unknown_relation_is_not_found(client: TestClient) -> None:
     assert problem_of(response)["errors"] == [{"detail": "there is no relation ownership"}]
 
 
+PRIORITY_BEYOND = (
+    base64.urlsafe_b64encode(b'["cl.machine.m1","cl.site.s",1180591620717411303424,"test.grid"]')
+    .decode()
+    .rstrip("=")
+)
+"""A cursor made by hand, as a page's is, of a position whose priority is 2**70."""
+NOT_A_CURSOR = "is not a cursor: use the next URL of the page before"
+
+
 @pytest.mark.parametrize(
     ("parameters", "name", "problem"),
     [
@@ -202,6 +214,8 @@ def test_an_unknown_relation_is_not_found(client: TestClient) -> None:
             "'WzVd' is not a cursor: use the next URL of the page before",
         ),
         ({"limit": "0"}, "limit", "0 is not a whole number from 1 to 1000"),
+        # A cursor made by hand, whose priority is beyond a dataset's.
+        ({"cursor": PRIORITY_BEYOND}, "cursor", f"{PRIORITY_BEYOND!r} {NOT_A_CURSOR}"),
     ],
 )
 def test_a_malformed_parameter_is_a_bad_request_naming_it(

@@ -40,6 +40,7 @@ from combupy.facts import Dataset
 from combupy.periods import InstantLike, Period
 from combupy.query import current_instant, slice_bounds
 from combupy.registry import Registry, current
+from combupy.schema.tables import SMALLINT, is_id
 from combupy.text import listed
 
 if TYPE_CHECKING:
@@ -76,8 +77,10 @@ class RelationQuerySet[R: Relation]:
         """
         info = _info(self.relation)
         kinds = [*[str] * len(info.entities), int, str]
-        if len(position) != len(kinds) or any(
-            type(value) is not kind for value, kind in zip(position, kinds, strict=False)
+        if (
+            len(position) != len(kinds)
+            or any(type(value) is not kind for value, kind in zip(position, kinds, strict=False))
+            or position[-2] not in SMALLINT  # A dataset's priority.
         ):
             raise ValueError(
                 f"{tuple(position)!r} is not a position of a {info.code} version: give the keys"
@@ -113,7 +116,7 @@ class RelationQuerySet[R: Relation]:
         )
         if self.entity is not None:
             ids = [table.c[column.column] for column in info.entities.values()]
-            query = query.where(sa.or_(*[id == self.entity for id in ids]))
+            query = query.where(sa.or_(*[is_id(id, self.entity) for id in ids]))
         if self.following is not None:
             query = query.where(sa.tuple_(*order) > sa.tuple_(*map(sa.literal, self.following)))
         with registry.engine.connect() as connection:

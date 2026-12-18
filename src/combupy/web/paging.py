@@ -35,6 +35,7 @@ from starlette.requests import Request
 
 from combupy.conf import digits
 from combupy.registry import current
+from combupy.schema.tables import BIGINT
 from combupy.web.parameters import Parameters, problem, read_with
 
 type Key = tuple[int | str, ...]
@@ -51,9 +52,10 @@ def cursor(position: Position) -> str:
 
 
 def read_cursor(cursor: str) -> int:
-    """The numeric id that `cursor` holds. Raises ValueError when it isn't a cursor."""
+    """The numeric id that `cursor` holds, which the database can hold. Raises ValueError when it
+    isn't a cursor."""
     match _decoded(cursor):
-        case [int() as after] if not isinstance(after, bool):
+        case [int() as after] if not isinstance(after, bool) and after in BIGINT:
             return after
     raise not_a_cursor(cursor)
 

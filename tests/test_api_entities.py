@@ -176,11 +176,12 @@ def test_an_entity_that_does_not_exist_at_the_instant_is_not_found(client: TestC
     )
 
 
-def test_an_unknown_entity_id_is_not_found(client: TestClient) -> None:
-    response = client.get("/api/entities/999999")
+@pytest.mark.parametrize("id", ["999999", str(2**63)])  # The second, beyond a bigint.
+def test_an_unknown_entity_id_is_not_found(client: TestClient, id: str) -> None:
+    response = client.get(f"/api/entities/{id}")
 
     assert response.status_code == 404
-    assert problem_of(response)["detail"] == "there is no entity 999999"
+    assert problem_of(response)["detail"] == f"there is no entity {id}"
 
 
 def test_an_unknown_entity_type_is_not_found(client: TestClient) -> None:

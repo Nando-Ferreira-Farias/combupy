@@ -153,6 +153,12 @@ def test_tz_gives_the_zone_a_plain_date_as_of_is_read_in(client: TestClient) -> 
             "cursor",
             "'abc' is not a cursor: use the next URL of the page before",
         ),
+        (  # A cursor made by hand, of an id beyond a bigint: [9223372036854775808].
+            ENTITY_LIST,
+            {"cursor": "WzkyMjMzNzIwMzY4NTQ3NzU4MDhd"},
+            "cursor",
+            "'WzkyMjMzNzIwMzY4NTQ3NzU4MDhd' is not a cursor: use the next URL of the page before",
+        ),
         (
             "/api/entities/cl.site.s",
             {},

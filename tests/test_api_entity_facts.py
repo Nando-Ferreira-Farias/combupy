@@ -141,9 +141,10 @@ def test_before_an_entity_exists_readers_see_none_of_its_claims_and_versions(
     assert [version["seen"] for version in results] == [False] * len(results)
 
 
+@pytest.mark.parametrize("id", ["999999", str(2**63)])  # The second, beyond a bigint.
 @pytest.mark.parametrize("facts", ["claims", "attribute-versions"])
-def test_an_unknown_entity_id_is_not_found(client: TestClient, facts: str) -> None:
-    response = client.get(f"/api/entities/999999/{facts}")
+def test_an_unknown_entity_id_is_not_found(client: TestClient, facts: str, id: str) -> None:
+    response = client.get(f"/api/entities/{id}/{facts}")
 
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/problem+json"
@@ -151,8 +152,8 @@ def test_an_unknown_entity_id_is_not_found(client: TestClient, facts: str) -> No
         "type": "about:blank",
         "title": "Not Found",
         "status": 404,
-        "detail": "there is no entity 999999",
-        "errors": [{"detail": "there is no entity 999999"}],
+        "detail": f"there is no entity {id}",
+        "errors": [{"detail": f"there is no entity {id}"}],
     }
 
 

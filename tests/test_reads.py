@@ -92,6 +92,8 @@ def test_an_entity_read_by_id_must_exist_at_the_instant() -> None:
         entity(nuble.id, "2018-01-01")
     with pytest.raises(LookupError, match=r"^there is no entity 0$"):
         entity(0)
+    with pytest.raises(LookupError, match=r"^there is no entity 9223372036854775808$"):
+        entity(2**63)  # Beyond the ids the database holds.
 
 
 def test_a_sliced_read_reads_only_the_entities_in_the_slice() -> None:

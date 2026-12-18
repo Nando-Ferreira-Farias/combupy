@@ -26,6 +26,9 @@ pytestmark = pytest.mark.usefixtures("project_data")
 BEFORE_THE_SPLIT = "2017-06-01"
 AFTER_THE_SPLIT = "2019-01-01"
 
+BEYOND = str(2**63)
+"""An entity id beyond those a bigint, and so the database, holds."""
+
 
 def id_of(code: str, key: str) -> int:
     """The numeric id of the entity `key`, of the entity type `code`, which exists now."""
@@ -266,6 +269,23 @@ def problem_of(response: Any) -> dict[str, Any]:
             "there is no entity 999999",
         ),
         ("/api/hierarchies/geo_admin/tree", {"entity": "999999"}, "there is no entity 999999"),
+        # An id beyond a bigint names no entity either.
+        (
+            f"/api/entities/{BEYOND}/ancestors",
+            {"hierarchy": "geo_admin"},
+            f"there is no entity {BEYOND}",
+        ),
+        (
+            f"/api/entities/{BEYOND}/ancestors",
+            {"hierarchy": "geo_admin", "entity_type": "region"},
+            f"there is no entity {BEYOND}",
+        ),
+        (
+            f"/api/entities/{BEYOND}/descendants",
+            {"hierarchy": "geo_admin"},
+            f"there is no entity {BEYOND}",
+        ),
+        ("/api/hierarchies/geo_admin/tree", {"entity": BEYOND}, f"there is no entity {BEYOND}"),
         (
             "/api/entities/{site_s}/ancestors",
             {"hierarchy": "planets"},

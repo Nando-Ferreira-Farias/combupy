@@ -16,7 +16,7 @@ import json
 import math
 import subprocess
 import sys
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -27,13 +27,13 @@ import pyarrow.parquet as pq
 import pytest
 from starlette.testclient import TestClient
 
+from combupy.registry import Registry
 from combupy.timeseries import EntityDimension, Ticker, ValueType, create_ticker, write_points
 from combupy.web import get_asgi_application
-from combupy.web.api import values
-from combupy.web.api.values import BATCH_SIZE
 from tests.support import Project
 from tests.test_api_cors import DASHBOARD, allowed, cors_headers
 from tests.test_api_streaming import (
+    BATCH,
     DIESEL_OF_SITE_S,
     FPOWERGEN,
     QUERIES,
@@ -44,7 +44,7 @@ from tests.test_api_streaming import (
 )
 from tests.test_api_tickers import series_id
 from tests.test_api_values import SCENARIOS, api, generation, python
-from tests.test_points import at
+from tests.test_points import GENERATION, SANTIAGO, at, point
 from tests.testproject.models import Site
 
 # The fixtures, imported for pytest to find here.
@@ -232,7 +232,7 @@ def test_a_range_larger_than_a_batch_arrives_in_parts_in_csv_and_arrow(
     assert "content-length" not in response.headers  # Its length isn't known when it starts.
     assert len(parts) > 2
     found = decoded(httpx2.Response(200, headers=response.headers, content=b"".join(parts)))
-    assert len(found["records"]) > BATCH_SIZE
+    assert len(found["records"]) > BATCH
     assert found == EXPECTED[format](python("FPOWERGEN", body))
 
 
@@ -242,24 +242,38 @@ def row_groups(response: httpx2.Response) -> list[int]:
     return [metadata.row_group(group).num_rows for group in range(metadata.num_row_groups)]
 
 
-@pytest.mark.parametrize(
-    ("body", "groups"),
-    [(QUERIES["long"], [1000, 1000, 400]), (QUERIES["wide"], [1000, 200])],
-    ids=QUERIES.keys(),
-)
-def test_a_parquet_answer_arrives_a_row_group_of_many_batches_at_a_time(
-    hours: TestClient, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any], groups: list[int]
-) -> None:
-    whole = hours.post(FPOWERGEN, params={"format": "parquet"}, json=body)
-    monkeypatch.setattr(values, "ROW_GROUP_SIZE", BATCH_SIZE)
-    with hours.stream("POST", FPOWERGEN, params={"format": "parquet"}, json=body) as response:
-        parts = list(response.iter_raw())
-    grouped = httpx2.Response(200, headers=response.headers, content=b"".join(parts))
+ROW_GROUP = 100_000
+"""How many records a row group of an answer in Parquet holds, the last one aside, as the HTTP
+API's topic guide says."""
 
-    assert row_groups(whole) == [sum(groups)]  # Fewer records than ROW_GROUP_SIZE.
-    assert row_groups(grouped) == groups
-    assert len(parts) == len(groups)  # The last row group comes with the file's footer.
-    assert from_parquet(grouped) == from_parquet(whole) == as_arrow(python("FPOWERGEN", body))
+
+@pytest.fixture
+def more_hours_than_a_row_group(timeseries: str, project_data: Registry) -> None:
+    """Site S's hourly generation from coal over 100,500 hours, from January 1, 2026: more
+    records than a row group of Parquet holds."""
+    create_ticker(GENERATION)
+    start = datetime(2026, 1, 1, tzinfo=SANTIAGO).astimezone(UTC)  # An hour is 3600 s in UTC.
+    write_points(
+        "FPOWERGEN",
+        [
+            point("cl.site.s", "coal", start + timedelta(hours=hour), float(hour))
+            for hour in range(ROW_GROUP + 500)
+        ],
+    )
+
+
+@pytest.mark.usefixtures("more_hours_than_a_row_group")
+def test_a_parquet_answer_arrives_a_row_group_of_many_batches_at_a_time(
+    client: TestClient,
+) -> None:
+    body = QUERIES["long"]
+    with client.stream("POST", FPOWERGEN, params={"format": "parquet"}, json=body) as response:
+        parts = list(response.iter_raw())
+    answer = httpx2.Response(200, headers=response.headers, content=b"".join(parts))
+
+    assert row_groups(answer) == [ROW_GROUP, 500]
+    assert len(parts) == 2  # The last row group comes with the file's footer.
+    assert from_parquet(answer) == as_arrow(python("FPOWERGEN", body))
 
 
 @pytest.mark.usefixtures("hourly")

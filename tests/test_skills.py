@@ -48,7 +48,6 @@ from combupy.timeseries import (
 from combupy.timeseries.definitions import POINT_COLUMNS
 from combupy.timeseries.ticker_files import read_ticker_files
 from combupy.web import get_asgi_application
-from combupy.web.api.values import MOVED
 from combupy.web.application import OPENAPI_PATH
 from tests.support import Project
 from tests.test_api_formats import (
@@ -915,6 +914,11 @@ def codes_by_page(client: TestClient, response: httpx2.Response) -> list[str]:
         assert response.status_code == 200, response.text
 
 
+OUTSIDE_THE_BODY = {"ticker", "from", "until", "until_inclusive", "time_zone"}
+"""The fields of the query model that the values route takes from its path and query string, and
+its body can't state."""
+
+
 def query_of(request: Request) -> Query:
     """The query a request to the values route states: its body, with the path's ticker, and the
     query string's range and time zone, as the route merges them."""
@@ -924,7 +928,7 @@ def query_of(request: Request) -> Query:
     assert request.body is not None
     body = json.loads(request.body)
     assert isinstance(body, dict), request.body
-    assert not body.keys() & MOVED, f"the body states {body.keys() & MOVED}"
+    assert not body.keys() & OUTSIDE_THE_BODY, f"the body states {body.keys() & OUTSIDE_THE_BODY}"
     fields = {**body, "ticker": found[1]}
     for name, value in parse_qsl(parts.query):
         if name in {"from", "until"}:

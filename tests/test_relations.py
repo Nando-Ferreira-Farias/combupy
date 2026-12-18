@@ -19,7 +19,7 @@ import combupy
 from combupy.models import Relation
 from combupy.periods import Period
 from combupy.registry import Registry
-from combupy.relations import position, relation
+from combupy.relations import Position, position, relation
 from combupy.sync import (
     Claim,
     Close,
@@ -386,8 +386,10 @@ def test_a_read_goes_on_after_a_version_s_position_so_that_pages_give_every_vers
     ]
     assert [len(page) for page in pages] == [2, 1]
     assert [row for page in pages for row in page] == rows(every)
-    assert position(every[0]) == ("cl.machine.m1", "cl.site.s", 0, "test.sample")
+    assert position(every[0]) == Position(("cl.machine.m1", "cl.site.s"), 0, "test.sample")
+    assert position(every[0]).values() == ("cl.machine.m1", "cl.site.s", 0, "test.sample")
     assert rows(read.naming(entity_id(SITE_S.key)).after(position(every[0]))) == rows(every[1:2])
+    assert rows(read.after(position(every[0]).values())) == rows(every[1:])
 
 
 @pytest.mark.parametrize(

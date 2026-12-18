@@ -76,6 +76,8 @@ def list_relation_versions(request: Request) -> Response:
         read = read.naming(parameters.entity)
     if parameters.after is not None:
         read = parameters.from_cursor(request, read.after)
-    found, next = parameters.paged(request, read[: parameters.limit + 1], position)
+    found, next = parameters.paged(
+        request, read[: parameters.limit + 1], lambda version: position(version).values()
+    )
     page = RelationVersions(results=[RelationVersion.of(version) for version in found], next=next)
     return json_response(page, time_zone=parameters.time_zone)

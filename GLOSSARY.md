@@ -57,6 +57,10 @@ An entity above another in a hierarchy at an instant, asked for by entity type, 
 Another system's code for an entity. An alias means one entity at a time.
 _Avoid_: external id, mapping
 
+**Alias scheme**:
+The other system whose code an alias is, such as `cl.cut`, Chile's territorial codes.
+_Avoid_: namespace, code system
+
 **Catalog**:
 A project's declared structure: its entity types, attributes, relations, code tables, hierarchies
 and hierarchy rules.
@@ -204,3 +208,23 @@ every issue.
 For a double-axis ticker, reading for each `ref_ts` the point with the latest `issue_ts` at or
 before a given instant.
 _Avoid_: latest vintage
+
+## Serving over HTTP
+
+**Built-in route**:
+A route of combupy's HTTP API, which reads the registry or the time series as the Python API does.
+A project serves them under a prefix of its choice.
+_Avoid_: endpoint
+
+**Project route**:
+A route that a project declares itself, served beside the built-in routes.
+_Avoid_: custom endpoint
+
+**Server files**:
+The files of a project's package that serve it over HTTP: the list of its routes, and its web
+application for each kind of server.
+
+**Point cap**:
+The most rows that one answer of points over HTTP may hold. A query that would read more is
+refused.
+_Avoid_: point limit, max points

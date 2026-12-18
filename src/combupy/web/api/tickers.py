@@ -1,30 +1,41 @@
-"""Tickers and their series over HTTP: the list of tickers, one ticker's definition, and a ticker's
-series, filtered by dimension values.
+"""Tickers and their series over HTTP: the list of tickers, one ticker's definition, a ticker's
+series, filtered by dimension values, and one series' points.
 
 They answer as the Python API reads them (`combupy.timeseries`): a ticker's definition as
 `get_ticker` and `tickers` read it, and its series as `series_of` does, each with its id and its
 value of each dimension, an entity dimension's being the entity's id. Tickers have no numeric id:
 their list is paged in the order of their codes, by code point, as `tickers` reads it
 (`combupy.web.paging.KeysetPageParameters`). A ticker's series are paged in id order.
+
+`GET /api/series/{id}/points` reads one series' points, by the series' id: the query of its
+ticker that filters each dimension to the series' value (`combupy.timeseries.query_series`), with
+the range, `tz` and the issue mode from the query string
+(`combupy.web.parameters.IssueParameters`). It answers with
+`combupy.web.api.values.points_response`, as the values route does for that query.
 """
 
 from __future__ import annotations
 
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, WithJsonSchema
 from starlette.requests import Request
+from starlette.responses import Response
 
 from combupy import timeseries
 from combupy.timeseries.definitions import text_value
 from combupy.web.api.entities import entity_id
-from combupy.web.api.values import ValueType
+from combupy.web.api.values import points_response
+from combupy.web.encoders import ValueType
 from combupy.web.paging import KeysetPageParameters, PageParameters, not_a_cursor
 from combupy.web.parameters import (
+    IssueParameters,
     Parameters,
+    RangeParameters,
     malformed,
     malformed_parameter,
     malformed_parameters,
+    read_with,
 )
 from combupy.web.problems import ProblemError
 from combupy.web.responses import Page, ResponseModel
@@ -243,3 +254,65 @@ def _filters(ticker: timeseries.Ticker, given: dict[str, str]) -> dict[str, obje
     if problems:
         raise malformed_parameters(problems)
     return values
+
+
+def series_id(text: str) -> int:
+    """The series id `text` writes. Raises ValueError when it writes none."""
+    if not text.isascii() or not text.isdigit():
+        raise ValueError(f"{text!r} is not a series id, which is a whole number")
+    return int(text)
+
+
+SeriesId = Annotated[int, read_with(series_id), WithJsonSchema({"type": "integer"})]
+"""A series' numeric id, as a path parameter. (Not a `type` alias: Pydantic would make it a
+component of its own, which a parameter can't refer to.)"""
+
+
+class SeriesPointsParameters(IssueParameters, RangeParameters):
+    """The parameters of a read of one series' points: the series, by its id, the `ref_ts` range,
+    the time zone, and on a double-axis ticker the issue mode."""
+
+    id: SeriesId
+    """The series' numeric id, as the list of its ticker's series gives it."""
+
+
+def read_series_points(request: Request) -> Response:
+    """One series' points, by the series' id, as a query of its ticker that filters each
+    dimension to the series' value reads them: the answer is the values route's for that query.
+
+    The query string gives the `ref_ts` range (`from`, `until`, `until_inclusive`), the time zone
+    (`tz`) and, on a double-axis ticker, the issue mode: `known_at` (an instant), `issued_at` (an
+    instant) or `issue` (`all`, or `known_at` to read known at now), at most one of them.
+    Without one, a double-axis ticker's points are read known at now. The answer is JSON, CSV,
+    Arrow or Parquet, as the `format` parameter or the `Accept` header chooses.
+
+    The answer is streamed as the points are read. Every error is answered before it starts. An
+    unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
+    bad request (400). An issue mode on a single-axis ticker is refused (422). A format that
+    isn't supported, or whose package isn't installed, is not acceptable (406). A read of more
+    rows than the point cap, the project's API_MAX_POINTS, is refused as too large (413), with
+    its row count and the cap: narrow its range."""
+    parameters = SeriesPointsParameters.from_request(request)
+    try:
+        read = timeseries.query_series(parameters.id, time_zone=parameters.tz)
+    except LookupError as error:
+        raise ProblemError(404, str(error)) from None
+    read = read.range(
+        parameters.from_, parameters.until, until_inclusive=parameters.until_inclusive
+    )
+    return points_response(_with_issue_mode(read, parameters).model, request)
+
+
+def _with_issue_mode(
+    read: timeseries.QueryBuilder, parameters: IssueParameters
+) -> timeseries.QueryBuilder:
+    """`read`, with the issue mode that `parameters` state, if any."""
+    if parameters.issue == "all":
+        return read.all_issues()
+    if parameters.issue == "known_at":
+        return read.known_at()
+    if parameters.known_at is not None:
+        return read.known_at(parameters.known_at)
+    if parameters.issued_at is not None:
+        return read.issued_at(parameters.issued_at)
+    return read

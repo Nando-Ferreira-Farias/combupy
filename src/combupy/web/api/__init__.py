@@ -8,8 +8,9 @@ Each route is a thin view over combupy's public Python API, which holds every ru
 answers what Python wouldn't. The views and their response models are in a module per area:
 `catalog` (entity types, hierarchies, datasets), `entities`, `entity_facts` (an entity's claims
 and attribute versions), `hierarchies` (ancestors, descendants and trees), `aliases`,
-`relations` and, when the project's TIMESERIES setting is on, `tickers` (tickers and their
-series) and `values` (querying a ticker, and one series' points). With
+`relations` and, when the project's TIMESERIES setting is on, `tickers` (tickers, their
+series, and one series' points) and `values` (querying a ticker), whose points answer in each
+format of `combupy.web.encoders`. With
 TIMESERIES off, the time-series routes aren't mounted, and the OpenAPI document leaves them out.
 
 To add a route: if the Python API lacks the read it needs, add the read there first, then write
@@ -24,6 +25,7 @@ from __future__ import annotations
 from starlette.routing import BaseRoute
 
 from combupy.registry import current
+from combupy.web import encoders
 from combupy.web.api import (
     aliases,
     catalog,
@@ -121,10 +123,10 @@ def api_routes() -> list[BaseRoute]:
             ),
             route(
                 "/series/{id}/points",
-                values.read_series_points,
-                parameters=values.SeriesPointsParameters,
-                response_model=values.Points,
-                formats=values.FORMATS,
+                tickers.read_series_points,
+                parameters=tickers.SeriesPointsParameters,
+                response_model=encoders.Points,
+                formats=encoders.FORMATS,
             ),
             route(
                 "/tickers/{code}/values",
@@ -132,8 +134,8 @@ def api_routes() -> list[BaseRoute]:
                 methods=("POST",),
                 parameters=values.ValuesParameters,
                 request_model=values.QueryBody,
-                response_model=values.Points,
-                formats=values.FORMATS,
+                response_model=encoders.Points,
+                formats=encoders.FORMATS,
             ),
         ]
     return routes

@@ -632,7 +632,7 @@ def test_the_built_in_routes_need_no_pyarrow() -> None:
     hidden = "import sys; sys.modules['pyarrow'] = None; "
 
     imported = subprocess.run(
-        [sys.executable, "-c", hidden + "import combupy.web, combupy.web.api.values"],
+        [sys.executable, "-c", hidden + "import combupy.web, combupy.web.api"],
         capture_output=True,
         text=True,
         check=False,

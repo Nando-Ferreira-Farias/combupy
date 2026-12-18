@@ -63,7 +63,7 @@ class Format:
         return needs(f"the {self.name} format", [self.package], str(self.extra))
 
 
-def chosen_format(formats: Sequence[Format], request: Request) -> Format:
+def chosen_format[F: Format](formats: Sequence[F], request: Request) -> F:
     """The format of `formats` to answer `request` in: the one its `format` parameter names, or
     else the one its `Accept` header prefers among those whose package is installed, or else the
     first.
@@ -78,7 +78,7 @@ def chosen_format(formats: Sequence[Format], request: Request) -> Format:
     return _accepted(formats, accept) if accept else formats[0]
 
 
-def _named(formats: Sequence[Format], requested: str) -> Format:
+def _named[F: Format](formats: Sequence[F], requested: str) -> F:
     """The format of `formats` that the `format` parameter names `requested`."""
     names = [format.name for format in formats]
     if requested not in names:
@@ -99,7 +99,7 @@ def _item(text: str) -> ProblemItem:
     return ProblemItem(detail=f"{FORMAT_PARAMETER}: {text}", parameter=FORMAT_PARAMETER)
 
 
-def _accepted(formats: Sequence[Format], accept: str) -> Format:
+def _accepted[F: Format](formats: Sequence[F], accept: str) -> F:
     """The format of `formats` that `accept`, an `Accept` header, prefers, among those whose
     package is installed."""
     preferred = sorted(

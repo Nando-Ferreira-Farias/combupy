@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>HTTP API &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=6fc6f92e"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'reference/http';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/dev/reference/http.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Python API" href="api.html" />
+    <link rel="prev" title="Ticker files" href="ticker-files.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.3.0.dev0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../topics/index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="commands.html">Commands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="query-model.html">The query model</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">HTTP API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">HTTP API</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="http-api">
+<h1>HTTP API<a class="headerlink" href="#http-api" title="Link to this heading">#</a></h1>
+<p>This page lists the routes of combupy’s HTTP API as a new project serves them: combupy’s built-in
+routes under <code class="docutils literal notranslate"><span class="pre">/api/</span></code>, with <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> on. With <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> off, the routes of tickers, series
+and points aren’t served. A project serves the built-in routes under the prefix its <code class="docutils literal notranslate"><span class="pre">urls.py</span></code>
+gives them, and its own routes beside them. The <a class="reference internal" href="../topics/api.html"><span class="doc">HTTP API topic guide</span></a>
+explains how the routes work, with examples.</p>
+<p>Every route answers JSON, and the routes of points also answer CSV, Arrow or Parquet. Every route
+answers an error as a problem details object, <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a>, with the status
+that says what went wrong:</p>
+<ul class="simple">
+<li><p>400 Bad Request for a malformed parameter, or a body that isn’t JSON;</p></li>
+<li><p>404 Not Found for an unknown id or code, or a path no route matches;</p></li>
+<li><p>405 Method Not Allowed for a method the route doesn’t answer;</p></li>
+<li><p>406 Not Acceptable for a format the route can’t answer in;</p></li>
+<li><p>413 Content Too Large for points over the point cap, <code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code>;</p></li>
+<li><p>422 Unprocessable Content for a query the ticker refuses;</p></li>
+<li><p>500 Internal Server Error for an unexpected error;</p></li>
+<li><p>503 Service Unavailable when every connection to the database stays in use.</p></li>
+</ul>
+<p>A server answers the OpenAPI document itself at <code class="docutils literal notranslate"><span class="pre">/openapi.json</span></code>, from which this page is
+generated.</p>
+<section id="the-catalog">
+<h2>The catalog<a class="headerlink" href="#the-catalog" title="Link to this heading">#</a></h2>
+<section id="http-get-api-entity-types">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entity-types</span></code><a class="headerlink" href="#http-get-api-entity-types" title="Link to this heading">#</a></h3>
+<p>The catalog’s entity types, each after its parent type.</p>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-entitytypes"><code class="docutils literal notranslate"><span class="pre">EntityTypes</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-hierarchies">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/hierarchies</span></code><a class="headerlink" href="#http-get-api-hierarchies" title="Link to this heading">#</a></h3>
+<p>The catalog’s hierarchies, with their hierarchy rules.</p>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-hierarchies"><code class="docutils literal notranslate"><span class="pre">Hierarchies</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-datasets">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/datasets</span></code><a class="headerlink" href="#http-get-api-datasets" title="Link to this heading">#</a></h3>
+<p>The datasets in the registry, in the order they win when they disagree: by priority (the
+lowest number first), then by key.</p>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-datasets"><code class="docutils literal notranslate"><span class="pre">Datasets</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+</section>
+<section id="entities">
+<h2>Entities<a class="headerlink" href="#entities" title="Link to this heading">#</a></h2>
+<section id="http-get-api-entity-types-code-entities">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entity-types/{code}/entities</span></code><a class="headerlink" href="#http-get-api-entity-types-code-entities" title="Link to this heading">#</a></h3>
+<p>The entities of an entity type, its subtypes’ included, that exist at the as-of instant,
+each with the attributes in force then, in id order. An unknown entity type is not found
+(404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The code of the entity type, such as <code class="docutils literal notranslate"><span class="pre">site</span></code>. Its subtypes’ entities are listed too.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">cursor</span></code> (query, string, optional)</dt><dd><p>Where the page starts: the cursor that the previous page’s <code class="docutils literal notranslate"><span class="pre">next</span></code> URL holds. Default: the
+first page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">limit</span></code> (query, integer, default <code class="docutils literal notranslate"><span class="pre">100</span></code>)</dt><dd><p>The most results the page holds. Default: the project’s API_PAGE_LIMIT setting (100
+unless set), and at most its API_MAX_PAGE_LIMIT (1000 unless set).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (query, string, optional)</dt><dd><p>Only the entity with this key, such as <code class="docutils literal notranslate"><span class="pre">cl.site.s</span></code>: the way to find an entity’s id.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-entities"><code class="docutils literal notranslate"><span class="pre">Entities</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-entities-id">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}</span></code><a class="headerlink" href="#http-get-api-entities-id" title="Link to this heading">#</a></h3>
+<p>One entity, whatever its entity type, as it stands at the as-of instant, with the
+attributes in force then. An unknown id, or an entity that doesn’t exist at the as-of
+instant, is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (path, integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-entity"><code class="docutils literal notranslate"><span class="pre">Entity</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-entities-id-claims">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/claims</span></code><a class="headerlink" href="#http-get-api-entities-id-claims" title="Link to this heading">#</a></h3>
+<p>Every dataset’s claim of an entity, whatever its lifetime, the claim of the dataset that
+ranks first first, each marked with whether readers see it at the as-of instant. An unknown
+id is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (path, integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-claims"><code class="docutils literal notranslate"><span class="pre">Claims</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-entities-id-attribute-versions">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/attribute-versions</span></code><a class="headerlink" href="#http-get-api-entities-id-attribute-versions" title="Link to this heading">#</a></h3>
+<p>Every dataset’s versions of an entity’s attributes, whatever its lifetime, each marked
+with whether readers see it at the as-of instant: entity type by entity type of its lineage
+(the root type first), then by start (an open start first), then in the order datasets win.
+An unknown id is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (path, integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-attributeversions"><code class="docutils literal notranslate"><span class="pre">AttributeVersions</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+</section>
+<section id="hierarchies">
+<h2>Hierarchies<a class="headerlink" href="#hierarchies" title="Link to this heading">#</a></h2>
+<section id="http-get-api-entities-id-ancestors">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/ancestors</span></code><a class="headerlink" href="#http-get-api-entities-id-ancestors" title="Link to this heading">#</a></h3>
+<p>An entity’s ancestors in a hierarchy at the as-of instant, nearest first: its parent at
+depth 1, its grandparent at depth 2, and so on, up to depth 100. Empty when nothing places
+the entity under another then.</p>
+<p>Given an entity type, only the nearest ancestor of that type or a subtype of it, whatever its
+depth, or none. Ask for an ancestor by its type, never by its depth: inserting a level in the
+hierarchy changes depths, but not the answer. An unknown entity id, hierarchy or entity type
+is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (path, integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> (query, string, required)</dt><dd><p>The code of the hierarchy, such as <code class="docutils literal notranslate"><span class="pre">geo_admin</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">entity_type</span></code> (query, string, optional)</dt><dd><p>The code of an entity type, such as <code class="docutils literal notranslate"><span class="pre">region</span></code>: only the nearest ancestor of that type or a
+subtype of it, whatever its depth. Default: every ancestor.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-ancestors"><code class="docutils literal notranslate"><span class="pre">Ancestors</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-entities-id-descendants">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/descendants</span></code><a class="headerlink" href="#http-get-api-entities-id-descendants" title="Link to this heading">#</a></h3>
+<p>An entity’s descendants in a hierarchy at the as-of instant: the entities under it, each
+before its children and siblings in the order of their keys, each with its depth below the
+entity (1 for its children) and its path from it. Empty when nothing is under the entity
+then.
+An unknown entity id or hierarchy is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (path, integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> (query, string, required)</dt><dd><p>The code of the hierarchy, such as <code class="docutils literal notranslate"><span class="pre">geo_admin</span></code>.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-descendants"><code class="docutils literal notranslate"><span class="pre">Descendants</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-hierarchies-code-tree">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/hierarchies/{code}/tree</span></code><a class="headerlink" href="#http-get-api-hierarchies-code-tree" title="Link to this heading">#</a></h3>
+<p>A hierarchy’s tree at the as-of instant, from its roots, or from an entity down: each node
+before its children, siblings in the order of their keys, each with its depth and its path
+from the top of the tree. The tree from an entity holds the entity and everything under it,
+and is empty when nothing places the entity in the hierarchy then. An unknown hierarchy or
+entity id is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The code of the hierarchy, such as <code class="docutils literal notranslate"><span class="pre">geo_admin</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">entity</span></code> (query, integer, optional)</dt><dd><p>The numeric id of the entity at the top of the tree. Default: the tree from the
+hierarchy’s roots.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-tree"><code class="docutils literal notranslate"><span class="pre">Tree</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+</section>
+<section id="aliases-and-relations">
+<h2>Aliases and relations<a class="headerlink" href="#aliases-and-relations" title="Link to this heading">#</a></h2>
+<section id="http-get-api-aliases-scheme-code">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/aliases/{scheme}/{code}</span></code><a class="headerlink" href="#http-get-api-aliases-scheme-code" title="Link to this heading">#</a></h3>
+<p>The entity that an alias, another system’s code for an entity, meant at the as-of
+instant, whatever its entity type, with the attributes in force then. A code means one entity
+at a time, and may pass from one entity to another over time. A code that meant no entity
+then, or a scheme that no alias has, is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">scheme</span></code> (path, string, required)</dt><dd><p>The alias scheme: the other system whose codes it is, such as <code class="docutils literal notranslate"><span class="pre">cl.cut</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The alias’s code in its scheme, such as <code class="docutils literal notranslate"><span class="pre">16101</span></code>. It may hold a <code class="docutils literal notranslate"><span class="pre">/</span></code>, as the last part of
+the path.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-entity"><code class="docutils literal notranslate"><span class="pre">Entity</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-relations-code-versions">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/relations/{code}/versions</span></code><a class="headerlink" href="#http-get-api-relations-code-versions" title="Link to this heading">#</a></h3>
+<p>The versions of a relation in force at the as-of instant: every dataset’s, each with its
+dataset, as relations have no priority and callers choose between datasets. They come ordered
+by the keys of the entities they link, then in the order datasets win (the lowest priority
+number first). <code class="docutils literal notranslate"><span class="pre">entity</span></code> keeps the versions that name an entity. An unknown relation is not
+found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The relation’s code, such as <code class="docutils literal notranslate"><span class="pre">supply</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">cursor</span></code> (query, string, optional)</dt><dd><p>Where the page starts: the cursor that the previous page’s <code class="docutils literal notranslate"><span class="pre">next</span></code> URL holds. Default: the
+first page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">limit</span></code> (query, integer, default <code class="docutils literal notranslate"><span class="pre">100</span></code>)</dt><dd><p>The most results the page holds. Default: the project’s API_PAGE_LIMIT setting (100
+unless set), and at most its API_MAX_PAGE_LIMIT (1000 unless set).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (query, string, optional)</dt><dd><p>The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2020-07-01T12:00:00-04:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2020-07-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: now. In
+a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">entity</span></code> (query, integer, optional)</dt><dd><p>Only the versions that name this entity, by its numeric id, in any of their entity
+columns.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-relationversions"><code class="docutils literal notranslate"><span class="pre">RelationVersions</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+</section>
+<section id="time-series">
+<h2>Time series<a class="headerlink" href="#time-series" title="Link to this heading">#</a></h2>
+<section id="http-get-api-tickers">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers</span></code><a class="headerlink" href="#http-get-api-tickers" title="Link to this heading">#</a></h3>
+<p>The tickers, each with its definition, in the order of their codes, by code point (upper
+case before lower case).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">cursor</span></code> (query, string, optional)</dt><dd><p>Where the page starts: the cursor that the previous page’s <code class="docutils literal notranslate"><span class="pre">next</span></code> URL holds. Default: the
+first page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">limit</span></code> (query, integer, default <code class="docutils literal notranslate"><span class="pre">100</span></code>)</dt><dd><p>The most results the page holds. Default: the project’s API_PAGE_LIMIT setting (100
+unless set), and at most its API_MAX_PAGE_LIMIT (1000 unless set).</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-tickers"><code class="docutils literal notranslate"><span class="pre">Tickers</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-tickers-code">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers/{code}</span></code><a class="headerlink" href="#http-get-api-tickers-code" title="Link to this heading">#</a></h3>
+<p>One ticker’s definition: its dimensions, unit, value type and time axis mode. An unknown
+ticker is not found (404).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The ticker’s code, such as <code class="docutils literal notranslate"><span class="pre">FPOWERGEN</span></code>.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-ticker"><code class="docutils literal notranslate"><span class="pre">Ticker</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-tickers-code-series">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers/{code}/series</span></code><a class="headerlink" href="#http-get-api-tickers-code-series" title="Link to this heading">#</a></h3>
+<p>A ticker’s series, each with its id and its value of each dimension, in id order: every
+one, or only those with the dimension values that the other query parameters give, one for
+each dimension they name, such as <code class="docutils literal notranslate"><span class="pre">fuel=diesel</span></code>. An entity dimension’s value is an entity’s
+numeric id.</p>
+<p>An unknown ticker is not found (404). A filter that names a dimension the ticker doesn’t
+have, or gives a dimension a value it can’t hold, is a bad request (400).</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The ticker’s code, such as <code class="docutils literal notranslate"><span class="pre">FPOWERGEN</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">cursor</span></code> (query, string, optional)</dt><dd><p>Where the page starts: the cursor that the previous page’s <code class="docutils literal notranslate"><span class="pre">next</span></code> URL holds. Default: the
+first page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">limit</span></code> (query, integer, default <code class="docutils literal notranslate"><span class="pre">100</span></code>)</dt><dd><p>The most results the page holds. Default: the project’s API_PAGE_LIMIT setting (100
+unless set), and at most its API_MAX_PAGE_LIMIT (1000 unless set).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">dimensions</span></code> (query, object of string, optional)</dt><dd><p>The values that filter the series, written as one query parameter for each dimension,
+named after it, such as <code class="docutils literal notranslate"><span class="pre">fuel=diesel&amp;power_plant=12</span></code>: only the series with each value are
+listed. An entity dimension’s value is an entity’s numeric id. Every query parameter but
+<code class="docutils literal notranslate"><span class="pre">cursor</span></code>, <code class="docutils literal notranslate"><span class="pre">limit</span></code> and <code class="docutils literal notranslate"><span class="pre">format</span></code> filters a dimension.</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl class="simple">
+<dt>200 OK</dt><dd><ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-seriespage"><code class="docutils literal notranslate"><span class="pre">SeriesPage</span></code></a></p></li>
+</ul>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-get-api-series-id-points">
+<h3><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/series/{id}/points</span></code><a class="headerlink" href="#http-get-api-series-id-points" title="Link to this heading">#</a></h3>
+<p>One series’ points, by the series’ id, as a query of its ticker that filters each
+dimension to the series’ value reads them: the answer is the values route’s for that query.</p>
+<p>The query string gives the <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> range (<code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">until</span></code>, <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code>), the time zone
+(<code class="docutils literal notranslate"><span class="pre">tz</span></code>) and, on a double-axis ticker, the issue mode: <code class="docutils literal notranslate"><span class="pre">known_at</span></code> (an instant), <code class="docutils literal notranslate"><span class="pre">issued_at</span></code> (an
+instant) or <code class="docutils literal notranslate"><span class="pre">issue</span></code> (<code class="docutils literal notranslate"><span class="pre">all</span></code>, or <code class="docutils literal notranslate"><span class="pre">known_at</span></code> to read known at now), at most one of them.
+Without one, a double-axis ticker’s points are read known at now. The answer is JSON, CSV,
+Arrow or Parquet, as the <code class="docutils literal notranslate"><span class="pre">format</span></code> parameter or the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header chooses.</p>
+<p>The answer is streamed as the points are read. Every error is answered before it starts. An
+unknown series is not found (404). A malformed parameter, or more than one issue mode, is a
+bad request (400). An issue mode on a single-axis ticker is refused (422). A format that
+isn’t supported, or whose package isn’t installed, is not acceptable (406). A read of more
+rows than the point cap, the project’s API_MAX_POINTS, is refused as too large (413), with
+its row count and the cap: narrow its range.</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (path, integer, required)</dt><dd><p>The series’ numeric id, as the list of its ticker’s series gives it.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">from</span></code> (query, string, optional)</dt><dd><p>The first <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> to read (included): an ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2026-01-01T12:00:00-03:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2026-01-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: no lower
+bound. In a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">until</span></code> (query, string, optional)</dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> to read until (excluded, unless <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> is true), written as <code class="docutils literal notranslate"><span class="pre">from</span></code>
+is. Default: no upper bound.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> (query, boolean, default <code class="docutils literal notranslate"><span class="pre">false</span></code>)</dt><dd><p>Whether <code class="docutils literal notranslate"><span class="pre">until</span></code> itself is read: <code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">issue</span></code> (query, one of <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code>, optional)</dt><dd><p><code class="docutils literal notranslate"><span class="pre">all</span></code> reads every point, with <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> as a column; <code class="docutils literal notranslate"><span class="pre">known_at</span></code> reads, for each <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>,
+the point with the latest <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> at or before now, as a read that states no issue mode
+does.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">known_at</span></code> (query, string, optional)</dt><dd><p>Read, for each <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, the point with the latest <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> at or before this instant:
+an ISO 8601 timestamp, or a plain date, read in <code class="docutils literal notranslate"><span class="pre">tz</span></code> as <code class="docutils literal notranslate"><span class="pre">from</span></code> is.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">issued_at</span></code> (query, string, optional)</dt><dd><p>Read only the points issued at this <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code>, such as one run of a forecast: an ISO 8601
+timestamp, or a plain date, read in <code class="docutils literal notranslate"><span class="pre">tz</span></code> as <code class="docutils literal notranslate"><span class="pre">from</span></code> is.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">format</span></code> (query, one of <code class="docutils literal notranslate"><span class="pre">&quot;json&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;csv&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;arrow&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;parquet&quot;</span></code>, optional)</dt><dd><p>The format of the answer: <code class="docutils literal notranslate"><span class="pre">json</span></code> (<code class="docutils literal notranslate"><span class="pre">application/json</span></code>), <code class="docutils literal notranslate"><span class="pre">csv</span></code> (<code class="docutils literal notranslate"><span class="pre">text/csv</span></code>), <code class="docutils literal notranslate"><span class="pre">arrow</span></code> (<code class="docutils literal notranslate"><span class="pre">application/vnd.apache.arrow.stream</span></code>) or <code class="docutils literal notranslate"><span class="pre">parquet</span></code> (<code class="docutils literal notranslate"><span class="pre">application/vnd.apache.parquet</span></code>). Without it, the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header chooses one by its media type, and without that, the answer is <code class="docutils literal notranslate"><span class="pre">json</span></code>. A format that isn’t one of them, or whose package isn’t installed, is not acceptable (406).</p>
+</dd>
+</dl>
+<p class="rubric">Answers</p>
+<dl>
+<dt>200 OK</dt><dd><ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-points"><code class="docutils literal notranslate"><span class="pre">Points</span></code></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">text/csv</span></code>: </p>
+<p>The points as CSV (RFC 4180), in UTF-8: a row of <code class="docutils literal notranslate"><span class="pre">names</span></code>, then a row for each record. A value is written as JSON writes it, but a boolean is <code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>, and no value is an empty field. The Combupy-Columns header holds the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map, as JSON.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">application/vnd.apache.arrow.stream</span></code>: </p>
+<p>The points as an Arrow IPC stream: a column for each of <code class="docutils literal notranslate"><span class="pre">names</span></code>, and a record batch for each batch of records read. A dimension’s column holds text, <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> are timestamps in microseconds in the query’s time zone, and the values’ columns have the type of <code class="docutils literal notranslate"><span class="pre">value_type</span></code>: <code class="docutils literal notranslate"><span class="pre">float64</span></code>, <code class="docutils literal notranslate"><span class="pre">int64</span></code>, <code class="docutils literal notranslate"><span class="pre">bool</span></code>, or <code class="docutils literal notranslate"><span class="pre">string</span></code> for <code class="docutils literal notranslate"><span class="pre">text</span></code> and for <code class="docutils literal notranslate"><span class="pre">numeric</span></code>, whose values are written as JSON writes them, every digit kept, and <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> and <code class="docutils literal notranslate"><span class="pre">-Infinity</span></code>: cast them to a decimal type to compute with them. The schema’s metadata holds the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map, as JSON, under <code class="docutils literal notranslate"><span class="pre">columns</span></code>.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">application/vnd.apache.parquet</span></code>: </p>
+<p>The points as a Parquet file, with the columns and the metadata of the Arrow format, in row groups of 100,000 records (the last may hold fewer).</p>
+</li>
+</ul>
+<p>With the headers:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">Combupy-Columns</span></code></dt><dd><p>With CSV, the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map of the points, as JSON (<code class="docutils literal notranslate"><span class="pre">{}</span></code> in the long format), since CSV has no place for it.</p>
+</dd>
+</dl>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<section id="http-post-api-tickers-code-values">
+<h3><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/tickers/{code}/values</span></code><a class="headerlink" href="#http-post-api-tickers-code-values" title="Link to this heading">#</a></h3>
+<p>The points of a ticker that a query reads, as <code class="docutils literal notranslate"><span class="pre">read_points</span></code> reads them in Python.</p>
+<p>The path names the ticker, the query string gives the <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> range (<code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">until</span></code>,
+<code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code>) and the time zone (<code class="docutils literal notranslate"><span class="pre">tz</span></code>), and the JSON body the rest of the query: one
+operation for each of the ticker’s dimensions, the issue mode of a double-axis ticker, and
+resample. The answer’s timestamps are in the query’s time zone, <code class="docutils literal notranslate"><span class="pre">tz</span></code> or the project’s
+TIME_ZONE, which also reads the range’s plain dates and timestamps without an offset. The
+answer is JSON, CSV, Arrow or Parquet, as the <code class="docutils literal notranslate"><span class="pre">format</span></code> parameter or the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header
+chooses.</p>
+<p>The answer is streamed as the points are read. Every error is answered before it starts. An
+unknown ticker is not found (404). A body that isn’t JSON, or a malformed parameter, is a bad
+request (400). An invalid query is refused (422) with each problem in <code class="docutils literal notranslate"><span class="pre">errors</span></code>: a body that
+states <code class="docutils literal notranslate"><span class="pre">ticker</span></code>, <code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">until</span></code>, <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> or <code class="docutils literal notranslate"><span class="pre">time_zone</span></code>, which the path and the
+query string give; then a body the query model can’t read, each problem pointing where it is
+in the body, with the dimensions that it leaves out or that the ticker lacks, which their
+names alone show (its other problems come once the query model reads it); or else a query
+unfit for the ticker’s definition, such as one that leaves a dimension out, names an unknown
+one, reduces a ticker that doesn’t hold numbers, gives a single-axis ticker an issue mode,
+selects the entities under an unknown hierarchy or entity, or pivots values into columns
+named alike. A format that isn’t supported, or whose package isn’t installed, is not
+acceptable (406). A query that reads more rows than the point cap,
+the project’s API_MAX_POINTS, is refused as too large (413), with its row count and the cap:
+narrow its range, or resample it.</p>
+<p class="rubric">Parameters</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (path, string, required)</dt><dd><p>The code of the ticker to read, such as <code class="docutils literal notranslate"><span class="pre">FPOWERGEN</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">tz</span></code> (query, string, optional)</dt><dd><p>A time zone of the IANA database, such as <code class="docutils literal notranslate"><span class="pre">America/Santiago</span></code>. The response’s timestamps
+are ISO 8601 timestamps with its offset, and it reads plain dates and timestamps without an
+offset in the request. Default: the project’s TIME_ZONE.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">from</span></code> (query, string, optional)</dt><dd><p>The first <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> to read (included): an ISO 8601 timestamp, such as
+<code class="docutils literal notranslate"><span class="pre">2026-01-01T12:00:00-03:00</span></code> (a timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">tz</span></code>), or a plain
+date, such as <code class="docutils literal notranslate"><span class="pre">2026-01-01</span></code>, which means the start of that local day in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. Default: no lower
+bound. In a URL, write a <code class="docutils literal notranslate"><span class="pre">+</span></code> in an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">until</span></code> (query, string, optional)</dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> to read until (excluded, unless <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> is true), written as <code class="docutils literal notranslate"><span class="pre">from</span></code>
+is. Default: no upper bound.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> (query, boolean, default <code class="docutils literal notranslate"><span class="pre">false</span></code>)</dt><dd><p>Whether <code class="docutils literal notranslate"><span class="pre">until</span></code> itself is read: <code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">format</span></code> (query, one of <code class="docutils literal notranslate"><span class="pre">&quot;json&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;csv&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;arrow&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;parquet&quot;</span></code>, optional)</dt><dd><p>The format of the answer: <code class="docutils literal notranslate"><span class="pre">json</span></code> (<code class="docutils literal notranslate"><span class="pre">application/json</span></code>), <code class="docutils literal notranslate"><span class="pre">csv</span></code> (<code class="docutils literal notranslate"><span class="pre">text/csv</span></code>), <code class="docutils literal notranslate"><span class="pre">arrow</span></code> (<code class="docutils literal notranslate"><span class="pre">application/vnd.apache.arrow.stream</span></code>) or <code class="docutils literal notranslate"><span class="pre">parquet</span></code> (<code class="docutils literal notranslate"><span class="pre">application/vnd.apache.parquet</span></code>). Without it, the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header chooses one by its media type, and without that, the answer is <code class="docutils literal notranslate"><span class="pre">json</span></code>. A format that isn’t one of them, or whose package isn’t installed, is not acceptable (406).</p>
+</dd>
+</dl>
+<p class="rubric">Request body</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-querybody"><code class="docutils literal notranslate"><span class="pre">QueryBody</span></code></a></p></li>
+</ul>
+<p class="rubric">Answers</p>
+<dl>
+<dt>200 OK</dt><dd><ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">application/json</span></code>: <a class="reference internal" href="#http-schema-points"><code class="docutils literal notranslate"><span class="pre">Points</span></code></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">text/csv</span></code>: </p>
+<p>The points as CSV (RFC 4180), in UTF-8: a row of <code class="docutils literal notranslate"><span class="pre">names</span></code>, then a row for each record. A value is written as JSON writes it, but a boolean is <code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>, and no value is an empty field. The Combupy-Columns header holds the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map, as JSON.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">application/vnd.apache.arrow.stream</span></code>: </p>
+<p>The points as an Arrow IPC stream: a column for each of <code class="docutils literal notranslate"><span class="pre">names</span></code>, and a record batch for each batch of records read. A dimension’s column holds text, <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> are timestamps in microseconds in the query’s time zone, and the values’ columns have the type of <code class="docutils literal notranslate"><span class="pre">value_type</span></code>: <code class="docutils literal notranslate"><span class="pre">float64</span></code>, <code class="docutils literal notranslate"><span class="pre">int64</span></code>, <code class="docutils literal notranslate"><span class="pre">bool</span></code>, or <code class="docutils literal notranslate"><span class="pre">string</span></code> for <code class="docutils literal notranslate"><span class="pre">text</span></code> and for <code class="docutils literal notranslate"><span class="pre">numeric</span></code>, whose values are written as JSON writes them, every digit kept, and <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> and <code class="docutils literal notranslate"><span class="pre">-Infinity</span></code>: cast them to a decimal type to compute with them. The schema’s metadata holds the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map, as JSON, under <code class="docutils literal notranslate"><span class="pre">columns</span></code>.</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">application/vnd.apache.parquet</span></code>: </p>
+<p>The points as a Parquet file, with the columns and the metadata of the Arrow format, in row groups of 100,000 records (the last may hold fewer).</p>
+</li>
+</ul>
+<p>With the headers:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">Combupy-Columns</span></code></dt><dd><p>With CSV, the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map of the points, as JSON (<code class="docutils literal notranslate"><span class="pre">{}</span></code> in the long format), since CSV has no place for it.</p>
+</dd>
+</dl>
+</dd>
+<dt>Any error</dt><dd><p>An error, as a problem details object (RFC 9457).</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: <a class="reference internal" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></p></li>
+</ul>
+</dd>
+</dl>
+</section>
+</section>
+<section id="schemas">
+<h2>Schemas<a class="headerlink" href="#schemas" title="Link to this heading">#</a></h2>
+<p>The schemas of the request bodies and the answers, by name. A field left out of an object takes
+its default.</p>
+<section id="http-schema-aggregation">
+<h3><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code><a class="headerlink" href="#http-schema-aggregation" title="Link to this heading">#</a></h3>
+<p>How points’ values are aggregated: their <code class="docutils literal notranslate"><span class="pre">sum</span></code>, <code class="docutils literal notranslate"><span class="pre">mean</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code> or <code class="docutils literal notranslate"><span class="pre">count</span></code>. Each ignores null values, and gives null for only null ones.</p>
+<p><strong>Type: </strong>one of <code class="docutils literal notranslate"><span class="pre">&quot;sum&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;mean&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;min&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;max&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;count&quot;</span></code></p>
+</section>
+<section id="http-schema-ancestor">
+<h3><code class="docutils literal notranslate"><span class="pre">Ancestor</span></code><a class="headerlink" href="#http-schema-ancestor" title="Link to this heading">#</a></h3>
+<p>An ancestor: an entity above another in a hierarchy at the as-of instant.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (string, required)</dt><dd><p>The entity’s key: its permanent, human-readable identifier, unique in the registry, such
+as <code class="docutils literal notranslate"><span class="pre">cl.site.s</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code> (string, required)</dt><dd><p>The code of the entity’s own entity type, such as <code class="docutils literal notranslate"><span class="pre">solar_park</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The entity’s name, as the claim of the dataset with the lowest priority number gives it.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">depth</span></code> (integer, required)</dt><dd><p>How far above the entity it is: 1 for its parent, 2 for its grandparent, and so on. Ask
+for an ancestor by its entity type, never by its depth: inserting a level in the hierarchy
+changes depths.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-ancestors">
+<h3><code class="docutils literal notranslate"><span class="pre">Ancestors</span></code><a class="headerlink" href="#http-schema-ancestors" title="Link to this heading">#</a></h3>
+<p>An entity’s ancestors in a hierarchy at the as-of instant, nearest first, in one page.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-ancestor"><code class="docutils literal notranslate"><span class="pre">Ancestor</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-attributeversion">
+<h3><code class="docutils literal notranslate"><span class="pre">AttributeVersion</span></code><a class="headerlink" href="#http-schema-attributeversion" title="Link to this heading">#</a></h3>
+<p>A dataset’s version of the entity’s attributes of one entity type: their values over one
+validity period, and whether readers see it at the as-of instant.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">dataset</span></code> (string, required)</dt><dd><p>The key of the dataset that states it, such as <code class="docutils literal notranslate"><span class="pre">cl.curated</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">priority</span></code> (integer, required)</dt><dd><p>The dataset’s priority: when datasets disagree, readers see the dataset with the lowest
+priority number, and ties go to the dataset key that sorts first.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">valid</span></code> (<a class="reference internal" href="#http-schema-period"><code class="docutils literal notranslate"><span class="pre">Period</span></code></a>, required)</dt><dd><p>Its validity period.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">seen</span></code> (boolean, required)</dt><dd><p>Whether readers see it at the as-of instant. They see the claim of the dataset that ranks
+first, whatever the instant, unless the entity doesn’t exist then; and an attribute version
+when the entity exists then, the version is in force then, and its dataset ranks first among
+the datasets with a version of the same entity type’s attributes in force then.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (string, required)</dt><dd><p>The entity’s key, such as <code class="docutils literal notranslate"><span class="pre">cl.site.s</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code> (string, required)</dt><dd><p>The code of an entity type, such as <code class="docutils literal notranslate"><span class="pre">site</span></code>: the one the dataset gives the entity, for a
+claim; the one that declares the attributes, the entity’s own type or a type above it, for
+an attribute version. An entity has versions for each type of its lineage that declares
+attributes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">attributes</span></code> (object of <a class="reference internal" href="#http-schema-jsonvalue"><code class="docutils literal notranslate"><span class="pre">JsonValue</span></code></a>, required)</dt><dd><p>The values the version gives the attributes the entity type declares, by name. An
+attribute the version gives no value is left out.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-attributeversions">
+<h3><code class="docutils literal notranslate"><span class="pre">AttributeVersions</span></code><a class="headerlink" href="#http-schema-attributeversions" title="Link to this heading">#</a></h3>
+<p>Every dataset’s versions of an entity’s attributes: entity type by entity type of its
+lineage (the root type first), then by start (an open start first), then in the order
+datasets win.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-attributeversion"><code class="docutils literal notranslate"><span class="pre">AttributeVersion</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-claim">
+<h3><code class="docutils literal notranslate"><span class="pre">Claim</span></code><a class="headerlink" href="#http-schema-claim" title="Link to this heading">#</a></h3>
+<p>A dataset’s claim of the entity: its statement that the entity exists, with the name and
+lifetime that dataset gives it, and whether readers see it at the as-of instant.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">dataset</span></code> (string, required)</dt><dd><p>The key of the dataset that states it, such as <code class="docutils literal notranslate"><span class="pre">cl.curated</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">priority</span></code> (integer, required)</dt><dd><p>The dataset’s priority: when datasets disagree, readers see the dataset with the lowest
+priority number, and ties go to the dataset key that sorts first.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">valid</span></code> (<a class="reference internal" href="#http-schema-period"><code class="docutils literal notranslate"><span class="pre">Period</span></code></a>, required)</dt><dd><p>Its validity period.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">seen</span></code> (boolean, required)</dt><dd><p>Whether readers see it at the as-of instant. They see the claim of the dataset that ranks
+first, whatever the instant, unless the entity doesn’t exist then; and an attribute version
+when the entity exists then, the version is in force then, and its dataset ranks first among
+the datasets with a version of the same entity type’s attributes in force then.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (string, required)</dt><dd><p>The entity’s key, such as <code class="docutils literal notranslate"><span class="pre">cl.site.s</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code> (string, required)</dt><dd><p>The code of an entity type, such as <code class="docutils literal notranslate"><span class="pre">site</span></code>: the one the dataset gives the entity, for a
+claim; the one that declares the attributes, the entity’s own type or a type above it, for
+an attribute version. An entity has versions for each type of its lineage that declares
+attributes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The name the dataset gives the entity.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-claims">
+<h3><code class="docutils literal notranslate"><span class="pre">Claims</span></code><a class="headerlink" href="#http-schema-claims" title="Link to this heading">#</a></h3>
+<p>Every dataset’s claim of an entity, the claim of the dataset that ranks first first.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-claim"><code class="docutils literal notranslate"><span class="pre">Claim</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-dataset">
+<h3><code class="docutils literal notranslate"><span class="pre">Dataset</span></code><a class="headerlink" href="#http-schema-dataset" title="Link to this heading">#</a></h3>
+<p>A dataset: a source of facts, such as a curated folder, a loader or a derivation. It keeps
+its own versions of every fact it states.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (string, required)</dt><dd><p>The dataset’s key, such as <code class="docutils literal notranslate"><span class="pre">cl.curated</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">kind</span></code> (<a class="reference internal" href="#http-schema-datasetkind"><code class="docutils literal notranslate"><span class="pre">DatasetKind</span></code></a>, required)</dt><dd><p>What the dataset is.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">priority</span></code> (integer, required)</dt><dd><p>The dataset’s priority: when datasets disagree, readers see the dataset with the lowest
+priority number, and ties go to the dataset key that sorts first.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">timezone</span></code> (string or null, required)</dt><dd><p>The time zone in which plain dates in its facts are local days, or null for TIME_ZONE’s.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">description</span></code> (string, required)</dt><dd><p>What the dataset holds.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-datasetkind">
+<h3><code class="docutils literal notranslate"><span class="pre">DatasetKind</span></code><a class="headerlink" href="#http-schema-datasetkind" title="Link to this heading">#</a></h3>
+<p>What a dataset is: <code class="docutils literal notranslate"><span class="pre">curated</span></code> (a curated folder), <code class="docutils literal notranslate"><span class="pre">source</span></code> (a loader) or <code class="docutils literal notranslate"><span class="pre">derived</span></code> (a derivation).</p>
+<p><strong>Type: </strong>one of <code class="docutils literal notranslate"><span class="pre">&quot;curated&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;source&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;derived&quot;</span></code></p>
+</section>
+<section id="http-schema-datasets">
+<h3><code class="docutils literal notranslate"><span class="pre">Datasets</span></code><a class="headerlink" href="#http-schema-datasets" title="Link to this heading">#</a></h3>
+<p>The datasets in the registry, in the order they win when they disagree.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-dataset"><code class="docutils literal notranslate"><span class="pre">Dataset</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-descendants">
+<h3><code class="docutils literal notranslate"><span class="pre">Descendants</span></code><a class="headerlink" href="#http-schema-descendants" title="Link to this heading">#</a></h3>
+<p>An entity’s descendants in a hierarchy at the as-of instant, in the order of its tree, in
+one page.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-treenode"><code class="docutils literal notranslate"><span class="pre">TreeNode</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-dimension">
+<h3><code class="docutils literal notranslate"><span class="pre">Dimension</span></code><a class="headerlink" href="#http-schema-dimension" title="Link to this heading">#</a></h3>
+<p>A dimension of a ticker: an axis that tells its series apart, either an entity dimension
+or a value dimension.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The dimension’s name, such as <code class="docutils literal notranslate"><span class="pre">power_plant</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">kind</span></code> (<a class="reference internal" href="#http-schema-dimensionkind"><code class="docutils literal notranslate"><span class="pre">DimensionKind</span></code></a>, required)</dt><dd><p>Whether it is an entity dimension or a value dimension.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">entity_type</span></code> (string or null, required)</dt><dd><p>The code of an entity dimension’s entity type, such as <code class="docutils literal notranslate"><span class="pre">site</span></code>: its values are entities of
+that type or of its subtypes. Null for a value dimension.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-dimensionkind">
+<h3><code class="docutils literal notranslate"><span class="pre">DimensionKind</span></code><a class="headerlink" href="#http-schema-dimensionkind" title="Link to this heading">#</a></h3>
+<p>What a dimension’s values are: entities of one entity type (<code class="docutils literal notranslate"><span class="pre">entity</span></code>), or plain text (<code class="docutils literal notranslate"><span class="pre">value</span></code>).</p>
+<p><strong>Type: </strong>one of <code class="docutils literal notranslate"><span class="pre">&quot;entity&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;value&quot;</span></code></p>
+</section>
+<section id="http-schema-dimensionvalue">
+<h3><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code><a class="headerlink" href="#http-schema-dimensionvalue" title="Link to this heading">#</a></h3>
+<p>A dimension’s value: text for a value dimension; for an entity dimension, an entity’s id (an integer) or its key (a string).</p>
+<p><strong>Type: </strong>integer or string</p>
+</section>
+<section id="http-schema-dimensionvaluelist">
+<h3><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code><a class="headerlink" href="#http-schema-dimensionvaluelist" title="Link to this heading">#</a></h3>
+<p>A list of at least one dimension value.</p>
+<p><strong>Type: </strong>array of <a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a></p>
+</section>
+<section id="http-schema-entities">
+<h3><code class="docutils literal notranslate"><span class="pre">Entities</span></code><a class="headerlink" href="#http-schema-entities" title="Link to this heading">#</a></h3>
+<p>A page of the entities of an entity type that exist at the as-of instant, in id order.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-entity"><code class="docutils literal notranslate"><span class="pre">Entity</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-entity">
+<h3><code class="docutils literal notranslate"><span class="pre">Entity</span></code><a class="headerlink" href="#http-schema-entity" title="Link to this heading">#</a></h3>
+<p>An entity: a real-world thing tracked over time, as it stands at the as-of instant.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (string, required)</dt><dd><p>The entity’s key: its permanent, human-readable identifier, unique in the registry, such
+as <code class="docutils literal notranslate"><span class="pre">cl.site.s</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code> (string, required)</dt><dd><p>The code of the entity’s own entity type, such as <code class="docutils literal notranslate"><span class="pre">solar_park</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The entity’s name, as the claim of the dataset with the lowest priority number gives it.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">lifetime</span></code> (<a class="reference internal" href="#http-schema-period"><code class="docutils literal notranslate"><span class="pre">Period</span></code></a>, required)</dt><dd><p>The entity’s lifetime: the period during which it exists.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">attributes</span></code> (object of <a class="reference internal" href="#http-schema-jsonvalue"><code class="docutils literal notranslate"><span class="pre">JsonValue</span></code></a>, required)</dt><dd><p>The entity’s attributes, those of its entity type and of the types above it, by name: the
+whole version in force at the as-of instant of the dataset with the lowest priority number,
+type by type, or null when none is in force.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-entitytype">
+<h3><code class="docutils literal notranslate"><span class="pre">EntityType</span></code><a class="headerlink" href="#http-schema-entitytype" title="Link to this heading">#</a></h3>
+<p>An entity type: a kind of entity. Types form a tree, and an entity of a subtype also
+counts as its parent type.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (string, required)</dt><dd><p>The entity type’s code, such as <code class="docutils literal notranslate"><span class="pre">site</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The entity type’s name.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">parent</span></code> (string or null, required)</dt><dd><p>The code of its parent type, or null for a type at the root of the tree.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">abstract</span></code> (boolean, required)</dt><dd><p>Whether it is an abstract type, which only groups subtypes: no entity has it as its own
+type.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-entitytypes">
+<h3><code class="docutils literal notranslate"><span class="pre">EntityTypes</span></code><a class="headerlink" href="#http-schema-entitytypes" title="Link to this heading">#</a></h3>
+<p>The catalog’s entity types, each after its parent type.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-entitytype"><code class="docutils literal notranslate"><span class="pre">EntityType</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-filter">
+<h3><code class="docutils literal notranslate"><span class="pre">Filter</span></code><a class="headerlink" href="#http-schema-filter" title="Link to this heading">#</a></h3>
+<p>The filter operation: only the series whose value of the dimension is one of <code class="docutils literal notranslate"><span class="pre">filter</span></code>.
+The dimension stays as a column.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">filter</span></code> (<a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a> or <a class="reference internal" href="#http-schema-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a>, required)</dt><dd><p>The values to keep: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#http-schema-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-hierarchies">
+<h3><code class="docutils literal notranslate"><span class="pre">Hierarchies</span></code><a class="headerlink" href="#http-schema-hierarchies" title="Link to this heading">#</a></h3>
+<p>The catalog’s hierarchies.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-hierarchy"><code class="docutils literal notranslate"><span class="pre">Hierarchy</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-hierarchy">
+<h3><code class="docutils literal notranslate"><span class="pre">Hierarchy</span></code><a class="headerlink" href="#http-schema-hierarchy" title="Link to this heading">#</a></h3>
+<p>A hierarchy: a named tree of entities that changes over time.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (string, required)</dt><dd><p>The hierarchy’s code, such as <code class="docutils literal notranslate"><span class="pre">geo_admin</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The hierarchy’s name.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">description</span></code> (string, required)</dt><dd><p>What the hierarchy holds.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">rules</span></code> (array of <a class="reference internal" href="#http-schema-hierarchyrule"><code class="docutils literal notranslate"><span class="pre">HierarchyRule</span></code></a>, required)</dt><dd><p>The hierarchy rules: which entity types may sit under which. Rules match subtypes on
+both sides.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-hierarchyrule">
+<h3><code class="docutils literal notranslate"><span class="pre">HierarchyRule</span></code><a class="headerlink" href="#http-schema-hierarchyrule" title="Link to this heading">#</a></h3>
+<p>A (parent type, child type) pair a hierarchy allows. A rule with no parent type marks a
+root type.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">parent</span></code> (string or null, required)</dt><dd><p>The code of the parent’s entity type, or null for a root type.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">child</span></code> (string, required)</dt><dd><p>The code of the child’s entity type.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-instant">
+<h3><code class="docutils literal notranslate"><span class="pre">Instant</span></code><a class="headerlink" href="#http-schema-instant" title="Link to this heading">#</a></h3>
+<p>An instant: an ISO 8601 timestamp, such as <code class="docutils literal notranslate"><span class="pre">2026-01-01T12:00:00-03:00</span></code>, or a plain date, such as <code class="docutils literal notranslate"><span class="pre">2026-01-01</span></code>. A plain date is the start of that local day, and a timestamp without an offset local time, in the query’s time zone.</p>
+<p><strong>Type: </strong>string</p>
+</section>
+<section id="http-schema-issuemode">
+<h3><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code><a class="headerlink" href="#http-schema-issuemode" title="Link to this heading">#</a></h3>
+<p>How a query reads a double-axis ticker’s issues: <code class="docutils literal notranslate"><span class="pre">{&quot;known_at&quot;:</span> <span class="pre">&lt;instant&gt;}</span></code> reads, for each series and <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, the point with the latest <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> at or before the instant, and <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code> the same at now; <code class="docutils literal notranslate"><span class="pre">{&quot;at&quot;:</span> <span class="pre">&lt;instant&gt;}</span></code> reads the points issued at one <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code> reads every point, with <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> as a column.</p>
+<p><strong>Type: </strong><a class="reference internal" href="#http-schema-knownat"><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code></a>, <a class="reference internal" href="#http-schema-issuedat"><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code></a>, <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;all&quot;</span></code></p>
+</section>
+<section id="http-schema-issuedat">
+<h3><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code><a class="headerlink" href="#http-schema-issuedat" title="Link to this heading">#</a></h3>
+<p>The at issue mode: only the points issued at <code class="docutils literal notranslate"><span class="pre">at</span></code>, one run of a forecast.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">at</span></code> (<a class="reference internal" href="#http-schema-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a>, required)</dt><dd><p>The <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> of the points to read.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-jsonvalue">
+<h3><code class="docutils literal notranslate"><span class="pre">JsonValue</span></code><a class="headerlink" href="#http-schema-jsonvalue" title="Link to this heading">#</a></h3>
+<p>A value, as JSON writes it: a number, a boolean or null; a string for text, and for a <code class="docutils literal notranslate"><span class="pre">numeric</span></code> value, to keep every digit; an ISO date, or an ISO 8601 timestamp with the offset of the answer’s time zone; a code’s code, and the key of the entity a reference names. A float’s NaN and infinities are the strings <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> and <code class="docutils literal notranslate"><span class="pre">-Infinity</span></code>.</p>
+<p><strong>Type: </strong>any value</p>
+</section>
+<section id="http-schema-keep">
+<h3><code class="docutils literal notranslate"><span class="pre">Keep</span></code><a class="headerlink" href="#http-schema-keep" title="Link to this heading">#</a></h3>
+<p>The keep operation: each of the dimension’s values stays as its own rows.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">keep</span></code> (<a class="reference internal" href="#http-schema-values"><code class="docutils literal notranslate"><span class="pre">Values</span></code></a>, required)</dt><dd><p>The values to keep: all of them, unless it includes or excludes some.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#http-schema-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-knownat">
+<h3><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code><a class="headerlink" href="#http-schema-knownat" title="Link to this heading">#</a></h3>
+<p>The known-at issue mode at an instant: for each series and <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, the point with the
+latest <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> at or before <code class="docutils literal notranslate"><span class="pre">known_at</span></code>. <code class="docutils literal notranslate"><span class="pre">KNOWN_AT_NOW</span></code> is the same at now, as a query of a
+double-axis ticker without an issue mode reads it.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">known_at</span></code> (<a class="reference internal" href="#http-schema-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a>, required)</dt><dd><p>The instant the points were known at.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-operation">
+<h3><code class="docutils literal notranslate"><span class="pre">Operation</span></code><a class="headerlink" href="#http-schema-operation" title="Link to this heading">#</a></h3>
+<p>A dimension operation, in its object form, named by its key: <code class="docutils literal notranslate"><span class="pre">filter</span></code>, <code class="docutils literal notranslate"><span class="pre">keep</span></code>, <code class="docutils literal notranslate"><span class="pre">reduce</span></code> or <code class="docutils literal notranslate"><span class="pre">pivot</span></code>.</p>
+<p><strong>Type: </strong><a class="reference internal" href="#http-schema-filter"><code class="docutils literal notranslate"><span class="pre">Filter</span></code></a>, <a class="reference internal" href="#http-schema-keep"><code class="docutils literal notranslate"><span class="pre">Keep</span></code></a>, <a class="reference internal" href="#http-schema-reduce"><code class="docutils literal notranslate"><span class="pre">Reduce</span></code></a> or <a class="reference internal" href="#http-schema-pivot"><code class="docutils literal notranslate"><span class="pre">Pivot</span></code></a></p>
+</section>
+<section id="http-schema-period">
+<h3><code class="docutils literal notranslate"><span class="pre">Period</span></code><a class="headerlink" href="#http-schema-period" title="Link to this heading">#</a></h3>
+<p>A half-open period <code class="docutils literal notranslate"><span class="pre">[from,</span> <span class="pre">to)</span></code>, such as an entity’s lifetime or a version’s validity
+period.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">from</span></code> (string or null, required)</dt><dd><p>When it starts, or null when it has no start.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">to</span></code> (string or null, required)</dt><dd><p>When it ends (the instant itself is outside it), or null when it holds until further
+notice.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-pivot">
+<h3><code class="docutils literal notranslate"><span class="pre">Pivot</span></code><a class="headerlink" href="#http-schema-pivot" title="Link to this heading">#</a></h3>
+<p>The pivot operation: each of the dimension’s values becomes a column of the result, which
+is then in the wide format.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">pivot</span></code> (<a class="reference internal" href="#http-schema-values"><code class="docutils literal notranslate"><span class="pre">Values</span></code></a>, required)</dt><dd><p>The values that become columns: all of them, unless it includes or excludes some.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#http-schema-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-points">
+<h3><code class="docutils literal notranslate"><span class="pre">Points</span></code><a class="headerlink" href="#http-schema-points" title="Link to this heading">#</a></h3>
+<p>The points a query reads: a table of records, in the long format, or in the wide format if
+the query pivots dimensions.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">ticker</span></code> (string, required)</dt><dd><p>The code of the ticker that was read.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">time_zone</span></code> (string, required)</dt><dd><p>The query’s time zone: the <code class="docutils literal notranslate"><span class="pre">tz</span></code> parameter, or the project’s TIME_ZONE. The <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> of the records are in it.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">value_type</span></code> (<a class="reference internal" href="#http-schema-valuetype"><code class="docutils literal notranslate"><span class="pre">ValueType</span></code></a>, required)</dt><dd><p>The type of the points’ values: the ticker’s, or what the query’s last aggregation gives:
+<code class="docutils literal notranslate"><span class="pre">int</span></code> for <code class="docutils literal notranslate"><span class="pre">count</span></code>, and for <code class="docutils literal notranslate"><span class="pre">mean</span></code> <code class="docutils literal notranslate"><span class="pre">float</span></code>, or <code class="docutils literal notranslate"><span class="pre">numeric</span></code> on a <code class="docutils literal notranslate"><span class="pre">numeric</span></code> ticker.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">names</span></code> (array of string, required)</dt><dd><p>The names of the columns, in the order of each record’s values. In the long format: one
+per dimension left, then <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> when every issue of a double-axis ticker is
+read, and <code class="docutils literal notranslate"><span class="pre">value</span></code>. In the wide format: one per dimension left that isn’t pivoted, then
+<code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> (and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code>), then a column per combination of the pivoted dimensions’ values.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">columns</span></code> (object of object of string, required)</dt><dd><p>In the wide format, the pivoted columns’ dimension values: by column name, each pivoted
+dimension’s value, by the dimension’s name. A column is named after those values, joined by
+<code class="docutils literal notranslate"><span class="pre">|</span></code>. Empty in the long format.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">records</span></code> (array of array of <a class="reference internal" href="#http-schema-jsonvalue"><code class="docutils literal notranslate"><span class="pre">JsonValue</span></code></a>, required)</dt><dd><p>Each row’s values, in the order of <code class="docutils literal notranslate"><span class="pre">names</span></code>, sorted by the dimensions’ values, then by
+<code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> (and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code>). An entity dimension’s value is the entity’s key, and <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and
+<code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> have the offset of <code class="docutils literal notranslate"><span class="pre">time_zone</span></code>. A point without a value is null, as is a pivoted
+column without a point in the row.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-problem">
+<h3><code class="docutils literal notranslate"><span class="pre">Problem</span></code><a class="headerlink" href="#http-schema-problem" title="Link to this heading">#</a></h3>
+<p>An error, as a problem details object (RFC 9457), with each problem in <code class="docutils literal notranslate"><span class="pre">errors</span></code>.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code> (string, default <code class="docutils literal notranslate"><span class="pre">&quot;about:blank&quot;</span></code>)</dt><dd><p>A URI reference that identifies the kind of problem: <code class="docutils literal notranslate"><span class="pre">about:blank</span></code> when the status says
+it all.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">title</span></code> (string, required)</dt><dd><p>The phrase of the HTTP status, such as <code class="docutils literal notranslate"><span class="pre">Not</span> <span class="pre">Found</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">status</span></code> (integer, required)</dt><dd><p>The HTTP status code.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">detail</span></code> (string, required)</dt><dd><p>What went wrong with this request.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">errors</span></code> (array of <a class="reference internal" href="#http-schema-problemitem"><code class="docutils literal notranslate"><span class="pre">ProblemItem</span></code></a>, required)</dt><dd><p>Each problem with the request.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-problemitem">
+<h3><code class="docutils literal notranslate"><span class="pre">ProblemItem</span></code><a class="headerlink" href="#http-schema-problemitem" title="Link to this heading">#</a></h3>
+<p>One problem with the request.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">detail</span></code> (string, required)</dt><dd><p>What is wrong, and how to put it right.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">parameter</span></code> (string or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The path or query parameter at fault, when the problem is with one. Left out otherwise.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">pointer</span></code> (string or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>Where in the request’s JSON body the problem is, when it is with the body: a JSON Pointer
+(RFC 6901), such as <code class="docutils literal notranslate"><span class="pre">/dimensions/fuel</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for the whole body. Left out otherwise.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-querybody">
+<h3><code class="docutils literal notranslate"><span class="pre">QueryBody</span></code><a class="headerlink" href="#http-schema-querybody" title="Link to this heading">#</a></h3>
+<p>A query of a ticker’s points, as the body of the values route: the query model’s
+JSON form without <code class="docutils literal notranslate"><span class="pre">ticker</span></code>, <code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">until</span></code>, <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code> and <code class="docutils literal notranslate"><span class="pre">time_zone</span></code>, which the path
+and the query string give. It states one operation for each of the ticker’s dimensions, and
+on a double-axis ticker its issue mode, and may resample the points.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">dimensions</span></code> (object of <a class="reference internal" href="#http-schema-writtenoperation"><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code></a>, optional)</dt><dd><p>The operation of each dimension, by the dimension’s name.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">issue</span></code> (<a class="reference internal" href="#http-schema-issuemode"><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>How a double-axis ticker’s issues are read, or None for known at now, as <code class="docutils literal notranslate"><span class="pre">&quot;known_at&quot;</span></code>
+reads them. A single-axis ticker takes none.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">resample</span></code> (<a class="reference internal" href="#http-schema-resample"><code class="docutils literal notranslate"><span class="pre">Resample</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The buckets of <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> the points are resampled into, after the dimension operations
+and before pivot, or None to keep each <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-reduce">
+<h3><code class="docutils literal notranslate"><span class="pre">Reduce</span></code><a class="headerlink" href="#http-schema-reduce" title="Link to this heading">#</a></h3>
+<p>The reduce operation: the dimension is aggregated away. Points that differ only by the
+dimension’s value become one point, whose value aggregates theirs with <code class="docutils literal notranslate"><span class="pre">reduce</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">include</span></code> and <code class="docutils literal notranslate"><span class="pre">exclude</span></code> say which of the dimension’s values are aggregated, as <code class="docutils literal notranslate"><span class="pre">Values</span></code>
+does. Dimensions reduced with one aggregation are reduced in one step, over all their points;
+with different ones, one at a time, in the ticker’s dimension order.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">include</span></code> (<a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#http-schema-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The only values to apply the operation to: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">exclude</span></code> (<a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, array of <a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The values not to apply the operation to: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">reduce</span></code> (<a class="reference internal" href="#http-schema-aggregation"><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code></a>, required)</dt><dd><p>How the points’ values are aggregated.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">under</span></code> (<a class="reference internal" href="#http-schema-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The entities the operation applies to, on an entity dimension, or None for all.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-relationversion">
+<h3><code class="docutils literal notranslate"><span class="pre">RelationVersion</span></code><a class="headerlink" href="#http-schema-relationversion" title="Link to this heading">#</a></h3>
+<p>A dataset’s version of a relation in force at the as-of instant: a typed, time-bound link
+between several entities, as that dataset states it.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">dataset</span></code> (string, required)</dt><dd><p>The key of the dataset that states it, such as <code class="docutils literal notranslate"><span class="pre">cl.curated</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">priority</span></code> (integer, required)</dt><dd><p>The dataset’s priority: when datasets disagree, readers see the dataset with the lowest
+priority number, and ties go to the dataset key that sorts first.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">valid</span></code> (<a class="reference internal" href="#http-schema-period"><code class="docutils literal notranslate"><span class="pre">Period</span></code></a>, required)</dt><dd><p>Its validity period.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">entities</span></code> (object of string, required)</dt><dd><p>The keys of the entities the version links, by entity column, such as
+<code class="docutils literal notranslate"><span class="pre">{&quot;machine&quot;:</span> <span class="pre">&quot;cl.machine.m1&quot;,</span> <span class="pre">&quot;site&quot;:</span> <span class="pre">&quot;cl.site.s&quot;}</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">columns</span></code> (object of <a class="reference internal" href="#http-schema-jsonvalue"><code class="docutils literal notranslate"><span class="pre">JsonValue</span></code></a>, required)</dt><dd><p>The values of the relation’s other columns, by name.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-relationversions">
+<h3><code class="docutils literal notranslate"><span class="pre">RelationVersions</span></code><a class="headerlink" href="#http-schema-relationversions" title="Link to this heading">#</a></h3>
+<p>A page of a relation’s versions in force at the as-of instant, every dataset’s, ordered by
+the keys of the entities they link, then in the order datasets win.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-relationversion"><code class="docutils literal notranslate"><span class="pre">RelationVersion</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-resample">
+<h3><code class="docutils literal notranslate"><span class="pre">Resample</span></code><a class="headerlink" href="#http-schema-resample" title="Link to this heading">#</a></h3>
+<p>Resampling: the points in buckets of <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>, each <code class="docutils literal notranslate"><span class="pre">every</span></code> long. Points that differ
+only by their <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> within a bucket become one point, at the bucket’s start, whose value
+aggregates theirs with <code class="docutils literal notranslate"><span class="pre">agg</span></code>.</p>
+<p>Buckets follow the local calendar of the query’s time zone: a day’s bucket starts at local
+midnight and lasts 23 or 25 hours across a DST change.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">every</span></code> (string, required)</dt><dd><p>How long each bucket is: a number of minutes, hours, days, weeks, months or years, such
+as <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">day</span></code>, <code class="docutils literal notranslate"><span class="pre">15</span> <span class="pre">minutes</span></code> or <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">hour</span> <span class="pre">30</span> <span class="pre">minutes</span></code>. Months and years don’t mix with the other
+units. Weeks start on Mondays.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">agg</span></code> (<a class="reference internal" href="#http-schema-aggregation"><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code></a>, required)</dt><dd><p>How the points’ values in a bucket are aggregated.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-series">
+<h3><code class="docutils literal notranslate"><span class="pre">Series</span></code><a class="headerlink" href="#http-schema-series" title="Link to this heading">#</a></h3>
+<p>A series: a ticker with one value chosen for each of its dimensions. Its points form one
+time series.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (integer, required)</dt><dd><p>The series’ numeric id, which never changes: read its points with it.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">ticker</span></code> (string, required)</dt><dd><p>The code of its ticker.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">dimensions</span></code> (object of integer or string, required)</dt><dd><p>Its value of each of the ticker’s dimensions, by name, in the ticker’s order: an entity
+dimension’s value is the entity’s numeric id, and a value dimension’s its text.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-seriespage">
+<h3><code class="docutils literal notranslate"><span class="pre">SeriesPage</span></code><a class="headerlink" href="#http-schema-seriespage" title="Link to this heading">#</a></h3>
+<p>A page of a ticker’s series, in id order.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-series"><code class="docutils literal notranslate"><span class="pre">Series</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-ticker">
+<h3><code class="docutils literal notranslate"><span class="pre">Ticker</span></code><a class="headerlink" href="#http-schema-ticker" title="Link to this heading">#</a></h3>
+<p>A ticker: a kind of time series, defined by its dimensions, unit, value type and time axis
+mode.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">code</span></code> (string, required)</dt><dd><p>The ticker’s code, such as <code class="docutils literal notranslate"><span class="pre">FPOWERGEN</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The ticker’s name.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">value_type</span></code> (<a class="reference internal" href="#http-schema-valuetype"><code class="docutils literal notranslate"><span class="pre">ValueType</span></code></a>, required)</dt><dd><p>The type of its points’ values.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">time_axis_mode</span></code> (<a class="reference internal" href="#http-schema-timeaxismode"><code class="docutils literal notranslate"><span class="pre">TimeAxisMode</span></code></a>, required)</dt><dd><p>Whether its points carry <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> only, or <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">data_table</span></code> (string, required)</dt><dd><p>The data table its points are stored in, which tickers with the same value type and time
+axis mode may share.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">dimensions</span></code> (array of <a class="reference internal" href="#http-schema-dimension"><code class="docutils literal notranslate"><span class="pre">Dimension</span></code></a>, required)</dt><dd><p>The dimensions that tell its series apart, in order: a query states an operation for each
+of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">description</span></code> (string, required)</dt><dd><p>What the ticker holds, or empty text.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">unit</span></code> (string, required)</dt><dd><p>The unit of its points’ values, such as <code class="docutils literal notranslate"><span class="pre">MWh</span></code>, or empty text.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-tickers">
+<h3><code class="docutils literal notranslate"><span class="pre">Tickers</span></code><a class="headerlink" href="#http-schema-tickers" title="Link to this heading">#</a></h3>
+<p>A page of the tickers, in the order of their codes, by code point.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-ticker"><code class="docutils literal notranslate"><span class="pre">Ticker</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-timeaxismode">
+<h3><code class="docutils literal notranslate"><span class="pre">TimeAxisMode</span></code><a class="headerlink" href="#http-schema-timeaxismode" title="Link to this heading">#</a></h3>
+<p>Whether a ticker’s points carry <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> only (<code class="docutils literal notranslate"><span class="pre">single</span></code>), or <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> (<code class="docutils literal notranslate"><span class="pre">double</span></code>), such as a forecast’s runs or a figure’s revisions.</p>
+<p><strong>Type: </strong>one of <code class="docutils literal notranslate"><span class="pre">&quot;single&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;double&quot;</span></code></p>
+</section>
+<section id="http-schema-tree">
+<h3><code class="docutils literal notranslate"><span class="pre">Tree</span></code><a class="headerlink" href="#http-schema-tree" title="Link to this heading">#</a></h3>
+<p>A hierarchy’s tree at the as-of instant, each node before its children and siblings in the
+order of their keys, in one page.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">results</span></code> (array of <a class="reference internal" href="#http-schema-treenode"><code class="docutils literal notranslate"><span class="pre">TreeNode</span></code></a>, required)</dt><dd><p>The results on this page.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">next</span></code> (string or null, required)</dt><dd><p>The URL of the next page, or null on the last page.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-treenode">
+<h3><code class="docutils literal notranslate"><span class="pre">TreeNode</span></code><a class="headerlink" href="#http-schema-treenode" title="Link to this heading">#</a></h3>
+<p>An entity in a hierarchy’s tree at the as-of instant, with its place in the tree. The top
+of the tree is a root of the hierarchy, or the entity the tree is read from, such as the
+entity whose descendants are read.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id</span></code> (integer, required)</dt><dd><p>The entity’s numeric id, which never changes.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">key</span></code> (string, required)</dt><dd><p>The entity’s key: its permanent, human-readable identifier, unique in the registry, such
+as <code class="docutils literal notranslate"><span class="pre">cl.site.s</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code> (string, required)</dt><dd><p>The code of the entity’s own entity type, such as <code class="docutils literal notranslate"><span class="pre">solar_park</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">name</span></code> (string, required)</dt><dd><p>The entity’s name, as the claim of the dataset with the lowest priority number gives it.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">depth</span></code> (integer, required)</dt><dd><p>How far below the top of the tree it is: 0 at the top, 1 for the top’s children, and so
+on.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">path</span></code> (array of integer, required)</dt><dd><p>The ids of the entities from the top of the tree down to this one, both included.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-under">
+<h3><code class="docutils literal notranslate"><span class="pre">Under</span></code><a class="headerlink" href="#http-schema-under" title="Link to this heading">#</a></h3>
+<p>The under selector of an entity dimension: the entities below <code class="docutils literal notranslate"><span class="pre">entity</span></code> in the tree of
+<code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>, to which the dimension’s operation then applies. <code class="docutils literal notranslate"><span class="pre">entity</span></code> itself is
+not one of them.</p>
+<p>The tree is the one the hierarchy’s reads give at that instant, with each child’s edge from
+the dataset that ranks first. An entity that nothing places in the hierarchy then has
+nothing under it.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">entity</span></code> (<a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, required)</dt><dd><p>The entity whose descendants are selected: its id, or its key.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> (string, required)</dt><dd><p>The code of the hierarchy.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">as_of</span></code> (<a class="reference internal" href="#http-schema-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The instant whose tree is read, or None for now.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-valuetype">
+<h3><code class="docutils literal notranslate"><span class="pre">ValueType</span></code><a class="headerlink" href="#http-schema-valuetype" title="Link to this heading">#</a></h3>
+<p>The type of a ticker’s values: <code class="docutils literal notranslate"><span class="pre">float</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code> (whole numbers), <code class="docutils literal notranslate"><span class="pre">numeric</span></code> (decimals, which keep every digit), <code class="docutils literal notranslate"><span class="pre">bool</span></code> or <code class="docutils literal notranslate"><span class="pre">text</span></code>.</p>
+<p><strong>Type: </strong>one of <code class="docutils literal notranslate"><span class="pre">&quot;float&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;int&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;numeric&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;bool&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;text&quot;</span></code></p>
+</section>
+<section id="http-schema-values">
+<h3><code class="docutils literal notranslate"><span class="pre">Values</span></code><a class="headerlink" href="#http-schema-values" title="Link to this heading">#</a></h3>
+<p>Which of a dimension’s values an operation applies to: all of them, only those <code class="docutils literal notranslate"><span class="pre">include</span></code>
+lists, or all but those <code class="docutils literal notranslate"><span class="pre">exclude</span></code> lists.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">include</span></code> (<a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#http-schema-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The only values to apply the operation to: one value, or a list of them.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">exclude</span></code> (<a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, array of <a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a> or null, default <code class="docutils literal notranslate"><span class="pre">null</span></code>)</dt><dd><p>The values not to apply the operation to: one value, or a list of them.</p>
+</dd>
+</dl>
+</section>
+<section id="http-schema-writtenoperation">
+<h3><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code><a class="headerlink" href="#http-schema-writtenoperation" title="Link to this heading">#</a></h3>
+<p>A dimension operation, as a query may write it: its object form, or a shorter one. Short forms: a value or a list of values is a filter by them, and the word <code class="docutils literal notranslate"><span class="pre">keep</span></code> or <code class="docutils literal notranslate"><span class="pre">pivot</span></code> is that operation over every value of the dimension. The words are reserved: a filter by the value <code class="docutils literal notranslate"><span class="pre">keep</span></code> is written <code class="docutils literal notranslate"><span class="pre">[&quot;keep&quot;]</span></code>.</p>
+<p><strong>Type: </strong><a class="reference internal" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a>, <a class="reference internal" href="#http-schema-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a>, one of <code class="docutils literal notranslate"><span class="pre">&quot;keep&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;pivot&quot;</span></code> or <a class="reference internal" href="#http-schema-operation"><code class="docutils literal notranslate"><span class="pre">Operation</span></code></a></p>
+</section>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="ticker-files.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Ticker files</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="api.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Python API</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-catalog">The catalog</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entity-types"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entity-types</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-hierarchies"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/hierarchies</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-datasets"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/datasets</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#entities">Entities</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entity-types-code-entities"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entity-types/{code}/entities</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entities-id"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entities-id-claims"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/claims</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entities-id-attribute-versions"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/attribute-versions</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hierarchies">Hierarchies</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entities-id-ancestors"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/ancestors</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-entities-id-descendants"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/descendants</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-hierarchies-code-tree"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/hierarchies/{code}/tree</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#aliases-and-relations">Aliases and relations</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-aliases-scheme-code"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/aliases/{scheme}/{code}</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-relations-code-versions"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/relations/{code}/versions</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-series">Time series</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-tickers"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-tickers-code"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers/{code}</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-tickers-code-series"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers/{code}/series</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-get-api-series-id-points"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/series/{id}/points</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-post-api-tickers-code-values"><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/tickers/{code}/values</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#schemas">Schemas</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-aggregation"><code class="docutils literal notranslate"><span class="pre">Aggregation</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-ancestor"><code class="docutils literal notranslate"><span class="pre">Ancestor</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-ancestors"><code class="docutils literal notranslate"><span class="pre">Ancestors</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-attributeversion"><code class="docutils literal notranslate"><span class="pre">AttributeVersion</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-attributeversions"><code class="docutils literal notranslate"><span class="pre">AttributeVersions</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-claim"><code class="docutils literal notranslate"><span class="pre">Claim</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-claims"><code class="docutils literal notranslate"><span class="pre">Claims</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-dataset"><code class="docutils literal notranslate"><span class="pre">Dataset</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-datasetkind"><code class="docutils literal notranslate"><span class="pre">DatasetKind</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-datasets"><code class="docutils literal notranslate"><span class="pre">Datasets</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-descendants"><code class="docutils literal notranslate"><span class="pre">Descendants</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-dimension"><code class="docutils literal notranslate"><span class="pre">Dimension</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-dimensionkind"><code class="docutils literal notranslate"><span class="pre">DimensionKind</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-dimensionvalue"><code class="docutils literal notranslate"><span class="pre">DimensionValue</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-dimensionvaluelist"><code class="docutils literal notranslate"><span class="pre">DimensionValueList</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-entities"><code class="docutils literal notranslate"><span class="pre">Entities</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-entity"><code class="docutils literal notranslate"><span class="pre">Entity</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-entitytype"><code class="docutils literal notranslate"><span class="pre">EntityType</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-entitytypes"><code class="docutils literal notranslate"><span class="pre">EntityTypes</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-filter"><code class="docutils literal notranslate"><span class="pre">Filter</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-hierarchies"><code class="docutils literal notranslate"><span class="pre">Hierarchies</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-hierarchy"><code class="docutils literal notranslate"><span class="pre">Hierarchy</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-hierarchyrule"><code class="docutils literal notranslate"><span class="pre">HierarchyRule</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-instant"><code class="docutils literal notranslate"><span class="pre">Instant</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-issuemode"><code class="docutils literal notranslate"><span class="pre">IssueMode</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-issuedat"><code class="docutils literal notranslate"><span class="pre">IssuedAt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-jsonvalue"><code class="docutils literal notranslate"><span class="pre">JsonValue</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-keep"><code class="docutils literal notranslate"><span class="pre">Keep</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-knownat"><code class="docutils literal notranslate"><span class="pre">KnownAt</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-operation"><code class="docutils literal notranslate"><span class="pre">Operation</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-period"><code class="docutils literal notranslate"><span class="pre">Period</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-pivot"><code class="docutils literal notranslate"><span class="pre">Pivot</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-points"><code class="docutils literal notranslate"><span class="pre">Points</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-problem"><code class="docutils literal notranslate"><span class="pre">Problem</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-problemitem"><code class="docutils literal notranslate"><span class="pre">ProblemItem</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-querybody"><code class="docutils literal notranslate"><span class="pre">QueryBody</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-reduce"><code class="docutils literal notranslate"><span class="pre">Reduce</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-relationversion"><code class="docutils literal notranslate"><span class="pre">RelationVersion</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-relationversions"><code class="docutils literal notranslate"><span class="pre">RelationVersions</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-resample"><code class="docutils literal notranslate"><span class="pre">Resample</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-series"><code class="docutils literal notranslate"><span class="pre">Series</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-seriespage"><code class="docutils literal notranslate"><span class="pre">SeriesPage</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-ticker"><code class="docutils literal notranslate"><span class="pre">Ticker</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-tickers"><code class="docutils literal notranslate"><span class="pre">Tickers</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-timeaxismode"><code class="docutils literal notranslate"><span class="pre">TimeAxisMode</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-tree"><code class="docutils literal notranslate"><span class="pre">Tree</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-treenode"><code class="docutils literal notranslate"><span class="pre">TreeNode</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-under"><code class="docutils literal notranslate"><span class="pre">Under</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-valuetype"><code class="docutils literal notranslate"><span class="pre">ValueType</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-values"><code class="docutils literal notranslate"><span class="pre">Values</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#http-schema-writtenoperation"><code class="docutils literal notranslate"><span class="pre">WrittenOperation</span></code></a></li>
+</ul>
+</li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/reference/http.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

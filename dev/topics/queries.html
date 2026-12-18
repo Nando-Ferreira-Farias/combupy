@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=6fc6f92e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'topics/queries';</script>
@@ -52,12 +52,12 @@
     <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/dev/topics/queries.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Settings" href="settings.html" />
+    <link rel="next" title="The HTTP API" href="api.html" />
     <link rel="prev" title="Time series" href="timeseries.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0.dev0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
 <li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Querying time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">The HTTP API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
 </ul>
 </div>
@@ -997,6 +998,28 @@ DataFrame, and need pandas or polars, which you install yourself: without it, th
 <p>Missing values are NaN, NA or NaT in pandas, and null in polars. A column with no values, none
 read or only NULLs, is typed as <code class="docutils literal notranslate"><span class="pre">value_type</span></code>, or as text for a dimension: a count is an integer
 column even when no point was counted.</p>
+<section id="reading-in-batches">
+<h3>Reading in batches<a class="headerlink" href="#reading-in-batches" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">read_points</span></code> holds every row of its result in memory. <code class="docutils literal notranslate"><span class="pre">read_batches(query,</span> <span class="pre">size=10_000)</span></code> reads the
+same rows, in the same order, a batch of at most <code class="docutils literal notranslate"><span class="pre">size</span></code> records at a time, so that a large result
+never sits whole in memory, as the HTTP API streams points. It counts the rows first, in one
+statement, so that its <code class="docutils literal notranslate"><span class="pre">ticker</span></code>, <code class="docutils literal notranslate"><span class="pre">time_zone</span></code>, <code class="docutils literal notranslate"><span class="pre">value_type</span></code>, <code class="docutils literal notranslate"><span class="pre">names</span></code>, <code class="docutils literal notranslate"><span class="pre">columns</span></code> and <code class="docutils literal notranslate"><span class="pre">rows</span></code>, their
+number, are known before the first batch, and it raises the errors of <code class="docutils literal notranslate"><span class="pre">read_points</span></code> before it
+returns. Its batches read the database as it was then, in one snapshot. It holds a connection
+until it is closed, so read it in a <code class="docutils literal notranslate"><span class="pre">with</span></code> statement:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">combupy.timeseries</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_batches</span>
+
+<span class="n">by_plant</span> <span class="o">=</span> <span class="n">query</span><span class="p">(</span><span class="s2">"POWERGEN"</span><span class="p">)</span><span class="o">.</span><span class="n">range</span><span class="p">(</span><span class="s2">"2026-01-01"</span><span class="p">,</span> <span class="s2">"2027-01-01"</span><span class="p">)</span><span class="o">.</span><span class="n">keep</span><span class="p">(</span><span class="s2">"power_plant"</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">read_batches</span><span class="p">(</span><span class="n">by_plant</span><span class="p">)</span> <span class="k">as</span> <span class="n">result</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"rows of"</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">names</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">result</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">batch</span><span class="p">:</span>
+            <span class="o">...</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">count_points(query)</span></code> gives only the count: the number of rows that <code class="docutils literal notranslate"><span class="pre">read_points</span></code> reads, and in
+the wide format its pivoted <code class="docutils literal notranslate"><span class="pre">columns</span></code>, from a statement that reads no point.</p>
+</section>
 </section>
 <section id="errors">
 <h2>Errors<a class="headerlink" href="#errors" title="Link to this heading">#</a></h2>
@@ -1035,11 +1058,11 @@ unknown entity or hierarchy in <code class="docutils literal notranslate"><span 
       </div>
     </a>
     <a class="right-next"
-       href="settings.html"
+       href="api.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">Settings</p>
+        <p class="prev-next-title">The HTTP API</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -1080,7 +1103,10 @@ unknown entity or hierarchy in <code class="docutils literal notranslate"><span 
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#issue-modes">Issue modes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#resampling">Resampling</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-order-of-a-query-s-parts">The order of a query’s parts</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-result">The result</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-result">The result</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-in-batches">Reading in batches</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#errors">Errors</a></li>
 </ul>
   </nav></div>

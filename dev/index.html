@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="_static/documentation_options.js?v=6fc6f92e"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'index';</script>
@@ -56,7 +56,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0.dev0" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -370,18 +370,19 @@
 <p>combupy is a Django-style Python framework for a temporal, multi-source registry of real-world
 entities on PostgreSQL. Readers ask what was true at an instant, according to the best source.
 Time series of those entities live beside the registry, on TimescaleDB, and a query sums them over
-a hierarchy as it stood at any instant.</p>
+a hierarchy as it stood at any instant. An HTTP API serves both, read-only, to programs in any
+language.</p>
 <section id="how-the-documentation-is-organised">
 <h2>How the documentation is organised<a class="headerlink" href="#how-the-documentation-is-organised" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>The <a class="reference internal" href="tutorial/index.html"><span class="std std-doc">tutorial</span></a> takes you step by step from a new project to reading your
-registry as of an instant, then querying time series of its entities. Start here if you are new
-to combupy.</p></li>
+registry as of an instant, then querying time series of its entities, and serving both over
+HTTP. Start here if you are new to combupy.</p></li>
 <li><p>The <a class="reference internal" href="topics/index.html"><span class="std std-doc">topic guides</span></a> explain combupy’s concepts in depth.</p></li>
-<li><p>The <a class="reference internal" href="howto/index.html"><span class="std std-doc">how-to guides</span></a> are recipes for common changes to a catalog, its data and
-its time series.</p></li>
+<li><p>The <a class="reference internal" href="howto/index.html"><span class="std std-doc">how-to guides</span></a> are recipes for common changes to a catalog, its data, its
+time series and its HTTP API, and for deploying the API.</p></li>
 <li><p>The <a class="reference internal" href="reference/index.html"><span class="std std-doc">reference</span></a> describes every command, every setting, the query model,
-the ticker files and the Python API.</p></li>
+the ticker files, every route of the HTTP API and the Python API.</p></li>
 <li><p>The <a class="reference internal" href="releases/index.html"><span class="std std-doc">release notes</span></a> list what changed in each release.</p></li>
 </ul>
 <div class="toctree-wrapper compound">

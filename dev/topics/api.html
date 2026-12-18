@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>The HTTP API &#8212; combupy</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=6fc6f92e"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'topics/api';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.25.0';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://nando-ferreira-farias.github.io/combupy/switcher.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="canonical" href="https://nando-ferreira-farias.github.io/combupy/dev/topics/api.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Settings" href="settings.html" />
+    <link rel="prev" title="Querying time series" href="queries.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.3.0.dev0" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">combupy</p>
+  
+</a></div>
+    
+      <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../tutorial/index.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Topic guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../howto/index.html">
+    How-to guides
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../reference/index.html">
+    Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../releases/index.html">
+    Release notes
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="registry.html">The registry and its catalog</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reads.html">Reading the registry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sync.html">Datasets and sync</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-contract.html">The TSV data contract</a></li>
+<li class="toctree-l1"><a class="reference internal" href="timeseries.html">Time series</a></li>
+<li class="toctree-l1"><a class="reference internal" href="queries.html">Querying time series</a></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">The HTTP API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="settings.html">Settings</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Topic guides</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">The HTTP API</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="the-http-api">
+<h1>The HTTP API<a class="headerlink" href="#the-http-api" title="Link to this heading">#</a></h1>
+<p>combupy serves a project’s registry and time series over HTTP, so that dashboards, other services,
+notebooks on other machines and coding agents read them as Python does, in any language. The API
+only reads: data changes through <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">apply</span></code> and the Python API, and no request can change
+it. Each of its routes is a thin view over combupy’s Python API, which holds every rule, so that an
+answer over HTTP is the answer in Python: a difference between them is a bug.</p>
+<p>The <a class="reference internal" href="../tutorial/api.html"><span class="doc">tutorial</span></a> takes you through a first session with curl, and the
+<a class="reference internal" href="../reference/http.html"><span class="doc">HTTP reference</span></a> describes every route, parameter and answer.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>In this version, the API has no authentication: whoever reaches it reads everything that the
+registry and the time series hold. Serve it only on a private network, or behind a proxy that
+authenticates its callers (see <a class="reference internal" href="../howto/deploy.html"><span class="doc">Deploying the HTTP API</span></a>).</p>
+</div>
+<section id="serving-a-project">
+<h2>Serving a project<a class="headerlink" href="#serving-a-project" title="Link to this heading">#</a></h2>
+<p>The API needs the <code class="docutils literal notranslate"><span class="pre">api</span></code> extra: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;combupy[api]&quot;</span></code>. It brings Starlette, the web framework
+that the API is built on, the uvicorn server, a2wsgi, which runs the application under WSGI
+servers, and Pydantic. A project’s <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, as <code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes it, depends on
+<code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code>, so that installing the project installs them. Plain <code class="docutils literal notranslate"><span class="pre">combupy</span></code> leaves them out:
+a project that doesn’t serve its data may depend on it alone, and stay lean.</p>
+<p>A project serves its data through three files of its package, which <code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes, and
+which <a class="reference internal" href="../howto/add-the-server-files.html"><span class="doc">Adding the server files to a project</span></a> adds to a project made before combupy 0.3:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">urls.py</span></code> lists the routes that the project serves, in <code class="docutils literal notranslate"><span class="pre">urlpatterns</span></code>: combupy’s built-in routes,
+under <code class="docutils literal notranslate"><span class="pre">/api</span></code>, then the project’s own. The <code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code> setting names it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> holds the project’s web application for an ASGI server, such as uvicorn, and <code class="docutils literal notranslate"><span class="pre">wsgi.py</span></code>
+for a WSGI server, such as gunicorn. Both build it from the project’s settings, which they find
+from the folder the server runs in, as every <code class="docutils literal notranslate"><span class="pre">combupy</span></code> command does: run servers from the
+project’s root. The ASGI and WSGI applications give the same answers to the same requests.</p></li>
+</ul>
+<p>The application connects to the database on the first request, but it needs <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> to
+start. Each server process has a pool of connections, which the <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code>,
+<code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code> and <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code> settings size.</p>
+<section id="the-development-server">
+<h3>The development server<a class="headerlink" href="#the-development-server" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">runserver</span></code> serves the project for development, from its root:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>combupy<span class="w"> </span>runserver
+<span class="go">Serving the project at http://127.0.0.1:8000/</span>
+<span class="go">OpenAPI document: http://127.0.0.1:8000/openapi.json</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>It serves at <code class="docutils literal notranslate"><span class="pre">127.0.0.1:8000</span></code> by default, which only your machine reaches. Give another address
+as <code class="docutils literal notranslate"><span class="pre">HOST:PORT</span></code>, such as <code class="docutils literal notranslate"><span class="pre">0.0.0.0:8000</span></code> for every network interface: only that form is accepted,
+not a port alone, nor an IPv6 address.</p></li>
+<li><p>It serves the <code class="docutils literal notranslate"><span class="pre">application</span></code> of the project’s <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code>, the module <code class="docutils literal notranslate"><span class="pre">asgi</span></code> beside the
+<code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code> module, as a production server does: a change to <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code>, such as middleware
+around the application, is served too.</p></li>
+<li><p>When a Python file changes in one of the project’s packages, it starts again on the changed
+code, and reads the settings anew.</p></li>
+<li><p>It exits with 2 for an address that isn’t <code class="docutils literal notranslate"><span class="pre">HOST:PORT</span></code>, an address it can’t serve at, such as one
+in use, a project without an <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code>, and when <code class="docutils literal notranslate"><span class="pre">combupy[api]</span></code> is missing. Ctrl+C stops it.</p></li>
+</ul>
+<p>It is for development only. In production, serve <code class="docutils literal notranslate"><span class="pre">asgi.py</span></code> with uvicorn, or <code class="docutils literal notranslate"><span class="pre">wsgi.py</span></code> with
+gunicorn, behind a reverse proxy: <a class="reference internal" href="../howto/deploy.html"><span class="doc">Deploying the HTTP API</span></a> shows how.</p>
+</section>
+<section id="the-openapi-document">
+<h3>The OpenAPI document<a class="headerlink" href="#the-openapi-document" title="Link to this heading">#</a></h3>
+<p>Every server answers an OpenAPI 3.1 document at <code class="docutils literal notranslate"><span class="pre">/openapi.json</span></code>, which describes every route that
+the project serves, the built-in routes and its own: their parameters, their request bodies, the
+query model’s among them, and their answers, with descriptions in the glossary’s terms. Client
+generators and coding agents read it to build correct requests. It is generated from the routes
+themselves, and the <a class="reference internal" href="../reference/http.html"><span class="doc">HTTP reference</span></a> from it.</p>
+</section>
+</section>
+<section id="the-built-in-routes">
+<h2>The built-in routes<a class="headerlink" href="#the-built-in-routes" title="Link to this heading">#</a></h2>
+<p>Entities and series are named by their numeric ids, and the catalog’s objects (entity types,
+hierarchies, datasets, tickers, relations and alias schemes) by their codes. Every route reads,
+with <code class="docutils literal notranslate"><span class="pre">GET</span></code>, but the query of a ticker, which sends its query as a JSON body, with <code class="docutils literal notranslate"><span class="pre">POST</span></code>:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Route</p></th>
+<th class="head"><p>Answers</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entity-types</span></code></p></td>
+<td><p>The entity types</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/hierarchies</span></code></p></td>
+<td><p>The hierarchies, with their rules</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/datasets</span></code></p></td>
+<td><p>The datasets, by priority</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entity-types/{code}/entities</span></code></p></td>
+<td><p>The entities of a type, subtypes included, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}</span></code></p></td>
+<td><p>One entity, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/claims</span></code></p></td>
+<td><p>Every dataset’s claims of an entity</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/attribute-versions</span></code></p></td>
+<td><p>Every dataset’s versions of an entity’s attributes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/ancestors</span></code></p></td>
+<td><p>An entity’s ancestors in a hierarchy, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/entities/{id}/descendants</span></code></p></td>
+<td><p>An entity’s descendants in a hierarchy, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/hierarchies/{code}/tree</span></code></p></td>
+<td><p>A hierarchy’s tree, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/aliases/{scheme}/{code}</span></code></p></td>
+<td><p>The entity that an alias meant, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/relations/{code}/versions</span></code></p></td>
+<td><p>Every dataset’s versions of a relation, at <code class="docutils literal notranslate"><span class="pre">as_of</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers</span></code></p></td>
+<td><p>The tickers</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers/{code}</span></code></p></td>
+<td><p>One ticker’s definition</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/tickers/{code}/series</span></code></p></td>
+<td><p>A ticker’s series</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/series/{id}/points</span></code></p></td>
+<td><p>One series’ points</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/tickers/{code}/values</span></code></p></td>
+<td><p>The points that a query of a ticker reads</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code> off, the routes of tickers, series and points aren’t served, and the OpenAPI
+document leaves them out.</p>
+</section>
+<section id="instants-as-of-and-tz">
+<h2>Instants: <code class="docutils literal notranslate"><span class="pre">as_of</span></code> and <code class="docutils literal notranslate"><span class="pre">tz</span></code><a class="headerlink" href="#instants-as-of-and-tz" title="Link to this heading">#</a></h2>
+<p>Every registry read looks at an as-of instant, the <code class="docutils literal notranslate"><span class="pre">as_of</span></code> parameter, which is now by default. It
+is an ISO 8601 timestamp, or a plain date, which means the start of that day in the project’s
+<code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>, as in Python. A timestamp without an offset is local time in <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code> too.</p>
+<p>Every instant in an answer is an ISO 8601 timestamp with the offset of <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>, such as
+<code class="docutils literal notranslate"><span class="pre">2018-09-06T00:00:00-03:00</span></code>. The <code class="docutils literal notranslate"><span class="pre">tz</span></code> parameter names another time zone of the IANA database, such
+as <code class="docutils literal notranslate"><span class="pre">UTC</span></code>, for both: the answer’s timestamps, and how the request’s plain dates and timestamps
+without an offset read. The ranges of points (<code class="docutils literal notranslate"><span class="pre">from</span></code> and <code class="docutils literal notranslate"><span class="pre">until</span></code>) read the same way.</p>
+<p>In a query string, <code class="docutils literal notranslate"><span class="pre">+</span></code> means a space: write the <code class="docutils literal notranslate"><span class="pre">+</span></code> of an offset as <code class="docutils literal notranslate"><span class="pre">%2B</span></code>, as in
+<code class="docutils literal notranslate"><span class="pre">as_of=2018-09-06T00:00:00%2B00:00</span></code>, or use <code class="docutils literal notranslate"><span class="pre">Z</span></code> for UTC. A parameter that reads as <code class="docutils literal notranslate"><span class="pre">2018-09-06T00:00:00</span> <span class="pre">00:00</span></code>
+is malformed, and its problem says to.</p>
+</section>
+<section id="the-registry">
+<h2>The registry<a class="headerlink" href="#the-registry" title="Link to this heading">#</a></h2>
+<p>The registry’s routes answer what the Python API reads.</p>
+<ul class="simple">
+<li><p><strong>Entities.</strong> The list of an entity type’s entities holds those that exist at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>, of the
+type or its subtypes, in id order. <code class="docutils literal notranslate"><span class="pre">key</span></code> keeps the one with that key. Each entity has its <code class="docutils literal notranslate"><span class="pre">id</span></code>,
+its key, its own type, its name, its <code class="docutils literal notranslate"><span class="pre">lifetime</span></code> (<code class="docutils literal notranslate"><span class="pre">from</span></code> and <code class="docutils literal notranslate"><span class="pre">to</span></code>, null when open), and its
+<code class="docutils literal notranslate"><span class="pre">attributes</span></code> in force at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>: as an entity type’s <code class="docutils literal notranslate"><span class="pre">objects</span></code> reads them, from the claims and
+versions that readers see. A <code class="docutils literal notranslate"><span class="pre">numeric</span></code> attribute is a string, which keeps every digit.
+<code class="docutils literal notranslate"><span class="pre">/api/entities/{id}</span></code> answers 404 for an entity that doesn’t exist at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>.</p></li>
+<li><p><strong>Claims and attribute versions.</strong> <code class="docutils literal notranslate"><span class="pre">/claims</span></code> and <code class="docutils literal notranslate"><span class="pre">/attribute-versions</span></code> list every dataset’s
+versions of an entity, as <code class="docutils literal notranslate"><span class="pre">combupy</span> <span class="pre">show</span> <span class="pre">--json</span></code> prints them: each with its dataset and priority,
+its validity period (<code class="docutils literal notranslate"><span class="pre">valid</span></code>), and <code class="docutils literal notranslate"><span class="pre">seen</span></code>, true for the version that readers see at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>. A
+version leaves out the attributes it gives no value. For an entity outside its lifetime at
+<code class="docutils literal notranslate"><span class="pre">as_of</span></code>, they answer every version with none seen, where <code class="docutils literal notranslate"><span class="pre">/api/entities/{id}</span></code> answers 404.</p></li>
+<li><p><strong>Hierarchies.</strong> <code class="docutils literal notranslate"><span class="pre">/ancestors</span></code> and <code class="docutils literal notranslate"><span class="pre">/descendants</span></code> place an entity in the <code class="docutils literal notranslate"><span class="pre">hierarchy</span></code> they name as
+it stood at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>, each entity with its <code class="docutils literal notranslate"><span class="pre">depth</span></code> from the entity. With <code class="docutils literal notranslate"><span class="pre">entity_type</span></code>,
+<code class="docutils literal notranslate"><span class="pre">/ancestors</span></code> answers only the nearest ancestor of that type, or none. <code class="docutils literal notranslate"><span class="pre">/tree</span></code> gives a hierarchy’s
+tree, from its roots or from <code class="docutils literal notranslate"><span class="pre">entity</span></code>, each node with its depth and its <code class="docutils literal notranslate"><span class="pre">path</span></code>, the ids from the
+root. An entity that the hierarchy doesn’t place at <code class="docutils literal notranslate"><span class="pre">as_of</span></code> has no ancestors and no descendants:
+the answer is 200, with no results. Only an unknown id or code is 404.</p></li>
+<li><p><strong>Aliases.</strong> <code class="docutils literal notranslate"><span class="pre">/api/aliases/{scheme}/{code}</span></code> answers the entity that another system’s code meant
+at <code class="docutils literal notranslate"><span class="pre">as_of</span></code>, as <code class="docutils literal notranslate"><span class="pre">/api/entities/{id}</span></code> does. A code that meant no entity then answers 404, <code class="docutils literal notranslate"><span class="pre">cl.cut</span> <span class="pre">08401</span> <span class="pre">meant</span> <span class="pre">no</span> <span class="pre">entity</span> <span class="pre">as</span> <span class="pre">of</span> <span class="pre">…</span></code>, and so does a scheme that the registry has no alias of, at any
+time: <code class="docutils literal notranslate"><span class="pre">there</span> <span class="pre">is</span> <span class="pre">no</span> <span class="pre">alias</span> <span class="pre">scheme</span> <span class="pre">cl.nowhere</span></code>. A code may hold a <code class="docutils literal notranslate"><span class="pre">/</span></code>, which needs no encoding:
+<code class="docutils literal notranslate"><span class="pre">/api/aliases/cl.cen/T/1</span></code>.</p></li>
+<li><p><strong>Relations.</strong> <code class="docutils literal notranslate"><span class="pre">/api/relations/{code}/versions</span></code> lists the versions of a relation in force at
+<code class="docutils literal notranslate"><span class="pre">as_of</span></code>, from every dataset, each with its dataset’s key and priority, so that the caller
+chooses between datasets, as a claim names them: its validity period (<code class="docutils literal notranslate"><span class="pre">valid</span></code>), its entities, by
+column, as keys, and its other columns. <code class="docutils literal notranslate"><span class="pre">entity</span></code> keeps the versions that name an entity, by its
+id.</p></li>
+</ul>
+</section>
+<section id="time-series">
+<h2>Time series<a class="headerlink" href="#time-series" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Tickers.</strong> <code class="docutils literal notranslate"><span class="pre">/api/tickers</span></code> lists the tickers, ordered by code, upper case before lower case.
+<code class="docutils literal notranslate"><span class="pre">/api/tickers/{code}</span></code> gives one ticker’s definition: its dimensions, its unit, its value type,
+its time axis mode, its data table and its description.</p></li>
+<li><p><strong>Series.</strong> <code class="docutils literal notranslate"><span class="pre">/api/tickers/{code}/series</span></code> lists a ticker’s series, in id order, each with its value
+for each dimension, an entity dimension’s as the entity’s id. Every query parameter but <code class="docutils literal notranslate"><span class="pre">cursor</span></code>
+and <code class="docutils literal notranslate"><span class="pre">limit</span></code> filters a dimension, named after it, such as <code class="docutils literal notranslate"><span class="pre">fuel=diesel&amp;power_plant=12</span></code>: an entity
+is given by its id. A dimension the ticker lacks, or a value the dimension can’t hold, is a 400.</p></li>
+<li><p><strong>One series’ points.</strong> <code class="docutils literal notranslate"><span class="pre">/api/series/{id}/points</span></code> reads a series’ points over a range of
+<code class="docutils literal notranslate"><span class="pre">ref_ts</span></code>: <code class="docutils literal notranslate"><span class="pre">from</span></code> (included) and <code class="docutils literal notranslate"><span class="pre">until</span></code> (excluded, unless <code class="docutils literal notranslate"><span class="pre">until_inclusive=true</span></code>), both optional,
+in <code class="docutils literal notranslate"><span class="pre">tz</span></code>. A double-axis ticker’s series takes at most one issue mode: <code class="docutils literal notranslate"><span class="pre">issue=all</span></code>, which reads
+every issue with its <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code>, <code class="docutils literal notranslate"><span class="pre">known_at=INSTANT</span></code>, or <code class="docutils literal notranslate"><span class="pre">issued_at=INSTANT</span></code>. With none, it reads
+the points known at now. An issue mode on a single-axis ticker is a 422.</p></li>
+</ul>
+<section id="querying-a-ticker">
+<h3>Querying a ticker<a class="headerlink" href="#querying-a-ticker" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/api/tickers/{code}/values</span></code> reads any query of the <a class="reference internal" href="queries.html"><span class="doc">query model</span></a>, as
+<code class="docutils literal notranslate"><span class="pre">read_points</span></code> does in Python. The request splits the query in three:</p>
+<ul class="simple">
+<li><p>the path gives the ticker, by its code;</p></li>
+<li><p>the query string gives the range of <code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> (<code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">until</span></code> and <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code>) and the
+time zone (<code class="docutils literal notranslate"><span class="pre">tz</span></code>), so that one body serves any range;</p></li>
+<li><p>the JSON body gives the rest of the query model’s JSON form: an operation for each dimension,
+the issue mode and the resampling. It leaves out <code class="docutils literal notranslate"><span class="pre">ticker</span></code>, <code class="docutils literal notranslate"><span class="pre">from</span></code>, <code class="docutils literal notranslate"><span class="pre">until</span></code>, <code class="docutils literal notranslate"><span class="pre">until_inclusive</span></code>
+and <code class="docutils literal notranslate"><span class="pre">time_zone</span></code>.</p></li>
+</ul>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">"http://127.0.0.1:8000/api/tickers/POWERGEN/values?from=2026-01-15&amp;until=2026-01-16&amp;tz=UTC"</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">'{"dimensions": {"power_plant": "pivot"}, "resample": {"every": "1 day", "agg": "sum"}}'</span>
+<span class="go">{"ticker":"POWERGEN","time_zone":"UTC","value_type":"float","names":["ref_ts","cl.plant.antuco_hydro","cl.plant.chillan_solar"],"columns":{"cl.plant.antuco_hydro":{"power_plant":"cl.plant.antuco_hydro"},"cl.plant.chillan_solar":{"power_plant":"cl.plant.chillan_solar"}},"records":[["2026-01-15T00:00:00+00:00",980.0,16.6]]}</span>
+</pre></div>
+</div>
+<p>The answer is the result of <code class="docutils literal notranslate"><span class="pre">read_points</span></code>: the ticker, the time zone, the type of the values,
+the column <code class="docutils literal notranslate"><span class="pre">names</span></code>, the <code class="docutils literal notranslate"><span class="pre">records</span></code>, arrays in the order of <code class="docutils literal notranslate"><span class="pre">names</span></code>, and <code class="docutils literal notranslate"><span class="pre">columns</span></code>, which maps each
+pivoted column back to its dimension values, and is empty when nothing is pivoted. An entity
+dimension’s values are keys. A <code class="docutils literal notranslate"><span class="pre">numeric</span></code> value is a string, and a float’s NaN and infinities are
+the strings <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> and <code class="docutils literal notranslate"><span class="pre">-Infinity</span></code>.</p>
+<p>The request is checked in this order, and the first check that fails gives the answer: its
+parameters (400), its body, which must be JSON (400), its ticker (404), then its query (422), its
+format (406) and the point cap (413). A query that is refused is one 422 problem with every reason
+in <code class="docutils literal notranslate"><span class="pre">errors</span></code>:</p>
+<ol class="arabic simple">
+<li><p>first, each field that the body can’t state, pointing at it, such as <code class="docutils literal notranslate"><span class="pre">/ticker</span></code>;</p></li>
+<li><p>then, either the query model’s errors, when it can’t read the query, each pointing where it is
+in the body, with the dimensions that the body leaves out or that the ticker lacks, which their
+names alone show; or else the query’s problems against the ticker’s definition, as
+<code class="docutils literal notranslate"><span class="pre">QueryError</span></code> gives them in Python: a dimension left out or unknown, a reduction of values that
+aren’t numbers, an issue mode on a single-axis ticker, an unknown entity or hierarchy in
+<code class="docutils literal notranslate"><span class="pre">under</span></code>. A body that the query model can’t read gets its other problems against the ticker
+once its own are fixed.</p></li>
+</ol>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"about:blank"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Unprocessable Content"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">422</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"the query of POWERGEN is refused"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"errors"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ticker: the path gives the ticker, so the body can't state it"</span><span class="p">,</span><span class="w"> </span><span class="nt">"pointer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"/ticker"</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"every dimension needs an operation, and the dimension power_plant has none"</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"POWERGEN has no dimension plant"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="formats">
+<h2>Formats<a class="headerlink" href="#formats" title="Link to this heading">#</a></h2>
+<p>Every route answers JSON. The routes of points, the query of a ticker and one series’ points, also
+answer CSV, Arrow and Parquet, which move large series into other tools efficiently:</p>
+<ul class="simple">
+<li><p>the <code class="docutils literal notranslate"><span class="pre">format</span></code> parameter chooses one: <code class="docutils literal notranslate"><span class="pre">json</span></code>, <code class="docutils literal notranslate"><span class="pre">csv</span></code>, <code class="docutils literal notranslate"><span class="pre">arrow</span></code> or <code class="docutils literal notranslate"><span class="pre">parquet</span></code>;</p></li>
+<li><p>else the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header chooses by media type (<code class="docutils literal notranslate"><span class="pre">application/json</span></code>, <code class="docutils literal notranslate"><span class="pre">text/csv</span></code>,
+<code class="docutils literal notranslate"><span class="pre">application/vnd.apache.arrow.stream</span></code> or <code class="docutils literal notranslate"><span class="pre">application/vnd.apache.parquet</span></code>): the one of the
+highest quality (<code class="docutils literal notranslate"><span class="pre">q</span></code>), then the one named most precisely, then the one named first;</p></li>
+<li><p>else, the answer is JSON.</p></li>
+</ul>
+<p>The parameter wins over the header. Arrow and Parquet need pyarrow, which the <code class="docutils literal notranslate"><span class="pre">arrow</span></code> extra
+installs: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;combupy[arrow]&quot;</span></code>. Without it, the <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header chooses among the other
+formats. A format that can’t be answered is 406, with one of these details:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">format</span> <span class="pre">'xml'</span> <span class="pre">isn't</span> <span class="pre">supported:</span> <span class="pre">ask</span> <span class="pre">for</span> <span class="pre">json,</span> <span class="pre">csv,</span> <span class="pre">arrow</span> <span class="pre">or</span> <span class="pre">parquet</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">Accept</span> <span class="pre">header</span> <span class="pre">asks</span> <span class="pre">for</span> <span class="pre">no</span> <span class="pre">supported</span> <span class="pre">media</span> <span class="pre">type:</span> <span class="pre">ask</span> <span class="pre">for</span> <span class="pre">application/json,</span> <span class="pre">text/csv,</span> <span class="pre">application/vnd.apache.arrow.stream</span> <span class="pre">or</span> <span class="pre">application/vnd.apache.parquet</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">the</span> <span class="pre">arrow</span> <span class="pre">format</span> <span class="pre">needs</span> <span class="pre">pyarrow,</span> <span class="pre">which</span> <span class="pre">is</span> <span class="pre">missing:</span> <span class="pre">install</span> <span class="pre">combupy[arrow]</span></code>.</p></li>
+</ul>
+<p>Every other route answers JSON alone: <code class="docutils literal notranslate"><span class="pre">format=json</span></code>, or an <code class="docutils literal notranslate"><span class="pre">Accept</span></code> header that accepts
+<code class="docutils literal notranslate"><span class="pre">application/json</span></code>, is answered, and any other format is 406, naming <code class="docutils literal notranslate"><span class="pre">json</span></code> or
+<code class="docutils literal notranslate"><span class="pre">application/json</span></code>, once the request’s other problems have been answered. The <code class="docutils literal notranslate"><span class="pre">format</span></code> parameter
+is given once: twice is a 400.</p>
+<p>Each format holds the same records:</p>
+<ul class="simple">
+<li><p><strong>CSV</strong> is <code class="docutils literal notranslate"><span class="pre">text/csv;</span> <span class="pre">charset=utf-8</span></code>: a row of the names, then a row for each record. A value
+is written as JSON writes it, every digit of a <code class="docutils literal notranslate"><span class="pre">numeric</span></code> value kept, but a boolean is <code class="docutils literal notranslate"><span class="pre">true</span></code> or
+<code class="docutils literal notranslate"><span class="pre">false</span></code>, and no value is an empty field, which is written as an empty text value is. The
+<code class="docutils literal notranslate"><span class="pre">Combupy-Columns</span></code> header holds the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map, as JSON: <code class="docutils literal notranslate"><span class="pre">{}</span></code> when nothing is pivoted. A wide
+pivot makes the header large, tens of kilobytes for a thousand columns, more than some proxies
+and HTTP clients take by default (see <a class="reference internal" href="../howto/deploy.html"><span class="doc">Deploying the HTTP API</span></a>); Arrow and Parquet carry the map in
+their metadata instead.</p></li>
+<li><p><strong>Arrow</strong> is an IPC stream, with a record batch for each 1,000 records, and <strong>Parquet</strong> a file,
+with row groups of 100,000 records. Both have a column for each name: a dimension’s holds text,
+<code class="docutils literal notranslate"><span class="pre">ref_ts</span></code> and <code class="docutils literal notranslate"><span class="pre">issue_ts</span></code> are timestamps in microseconds in the query’s time zone, and the values’
+column has the type of the values: <code class="docutils literal notranslate"><span class="pre">float64</span></code>, <code class="docutils literal notranslate"><span class="pre">int64</span></code>, <code class="docutils literal notranslate"><span class="pre">bool</span></code>, or <code class="docutils literal notranslate"><span class="pre">string</span></code> for <code class="docutils literal notranslate"><span class="pre">text</span></code> and for
+<code class="docutils literal notranslate"><span class="pre">numeric</span></code>. The schema’s metadata holds the <code class="docutils literal notranslate"><span class="pre">columns</span></code> map, as JSON, under <code class="docutils literal notranslate"><span class="pre">columns</span></code>.</p></li>
+</ul>
+<p>A <code class="docutils literal notranslate"><span class="pre">numeric</span></code> value is text in Arrow and Parquet, written as JSON writes it, so that every format
+holds every value whole: each digit, and <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">Infinity</span></code> and <code class="docutils literal notranslate"><span class="pre">-Infinity</span></code>, which no decimal type
+of Arrow can hold. Cast the column to compute with it. A cast to a decimal type keeps the digits
+that the type has room for, and fails on a value that it can’t hold, such as NaN, rather than lose
+it; a cast to <code class="docutils literal notranslate"><span class="pre">float64</span></code> reads every value, rounded to a float:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.compute</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pc</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.parquet</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pq</span>
+
+<span class="n">table</span> <span class="o">=</span> <span class="n">pq</span><span class="o">.</span><span class="n">read_table</span><span class="p">(</span><span class="s2">"points.parquet"</span><span class="p">)</span>  <span class="c1"># An answer in Parquet, saved to a file.</span>
+<span class="n">values</span> <span class="o">=</span> <span class="n">pc</span><span class="o">.</span><span class="n">cast</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">"value"</span><span class="p">],</span> <span class="n">pa</span><span class="o">.</span><span class="n">decimal128</span><span class="p">(</span><span class="mi">38</span><span class="p">,</span> <span class="mi">18</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>polars casts the same way: <code class="docutils literal notranslate"><span class="pre">pl.col(&quot;value&quot;).cast(pl.Decimal(38,</span> <span class="pre">18))</span></code>.</p>
+<p>pandas and polars read Parquet and CSV from a URL:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">points</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="s2">"http://127.0.0.1:8000/api/series/2/points?format=parquet"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="lists-and-paging">
+<h2>Lists and paging<a class="headerlink" href="#lists-and-paging" title="Link to this heading">#</a></h2>
+<p>A list answers a page: its <code class="docutils literal notranslate"><span class="pre">results</span></code>, and <code class="docutils literal notranslate"><span class="pre">next</span></code>, the URL of the next page, or null on the last.
+Walking <code class="docutils literal notranslate"><span class="pre">next</span></code> to the end gives every result once.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">limit</span></code> is the most results a page holds: 100 by default, the <code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code> setting, and at
+most 1,000, <code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cursor</span></code>, which <code class="docutils literal notranslate"><span class="pre">next</span></code> holds, is where the next page starts. It is opaque: take it from <code class="docutils literal notranslate"><span class="pre">next</span></code>,
+never write it. Entities and series are paged by id, and their cursors hold an id; tickers are
+paged by code, and relation versions by their entities’ keys and their dataset, and those
+cursors hold keys.</p></li>
+<li><p>When the first request leaves <code class="docutils literal notranslate"><span class="pre">as_of</span></code> out, <code class="docutils literal notranslate"><span class="pre">next</span></code> gives the instant it read at, so that every
+page reads the registry at the same instant.</p></li>
+</ul>
+<p>The catalog’s lists, an entity’s claims and attribute versions, and the answers of hierarchies
+aren’t paged: their <code class="docutils literal notranslate"><span class="pre">next</span></code> is always null.</p>
+</section>
+<section id="streaming-and-the-point-cap">
+<h2>Streaming and the point cap<a class="headerlink" href="#streaming-and-the-point-cap" title="Link to this heading">#</a></h2>
+<p>Points are streamed: the server sends them as the database reads them, 1,000 records at a time,
+without a <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code>, so that a large answer starts arriving at once and never sits whole in
+the server’s memory. The read runs in one snapshot of the database, so that every part of the
+answer agrees. <code class="docutils literal notranslate"><span class="pre">read_batches</span></code> reads a query this way in Python, and <code class="docutils literal notranslate"><span class="pre">count_points</span></code> counts its rows
+(see <a class="reference internal" href="queries.html"><span class="doc">Querying time series</span></a>).</p>
+<p>Before the answer starts, one statement counts the rows that the query reads. A query that reads
+more rows than the <strong>point cap</strong>, the <code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code> setting, a million by default, is refused,
+before any point is sent, with a 413:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>the query of POWERGEN reads 1500000 rows, more than the 1000000 a response may hold (API_MAX_POINTS): narrow its range, or resample it
+</pre></div>
+</div>
+<p>The detail ends with what the route can do to read fewer rows: the values route’s says to narrow
+the range or resample, and a series’ points’ only to narrow the range, since they can’t be
+resampled. The cap counts rows, not values: a row of the wide format counts as one, however many
+columns it has.</p>
+<p>Every check runs before the answer starts, since an error can’t become a problem once it has. An
+error after that, such as the database going away, cuts the answer short, and the caller’s HTTP
+client reports it as incomplete. Each answer of points holds a connection from the pool until it
+ends, and takes it before it starts: when every connection stays in use, the answer is a 503.</p>
+</section>
+<section id="errors">
+<h2>Errors<a class="headerlink" href="#errors" title="Link to this heading">#</a></h2>
+<p>Every error is answered as a problem details object (RFC 9457), with the media type
+<code class="docutils literal notranslate"><span class="pre">application/problem+json</span></code>: its <code class="docutils literal notranslate"><span class="pre">type</span></code> (<code class="docutils literal notranslate"><span class="pre">about:blank</span></code>), its <code class="docutils literal notranslate"><span class="pre">title</span></code> (the status’s phrase), its
+<code class="docutils literal notranslate"><span class="pre">status</span></code>, its <code class="docutils literal notranslate"><span class="pre">detail</span></code>, and <code class="docutils literal notranslate"><span class="pre">errors</span></code>, each problem with the request, so that a caller can fix every
+one at once. A problem with a parameter names it in <code class="docutils literal notranslate"><span class="pre">parameter</span></code>, and one with the body points at
+where it is in <code class="docutils literal notranslate"><span class="pre">pointer</span></code>, a JSON Pointer:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"about:blank"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Bad Request"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="mi">400</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"the parameters tz and id are malformed"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"errors"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tz: 'Mars/Base' is not a known time zone"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameter"</span><span class="p">:</span><span class="w"> </span><span class="s2">"tz"</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"detail"</span><span class="p">:</span><span class="w"> </span><span class="s2">"id: 'x' is not an entity id, which is a whole number"</span><span class="p">,</span><span class="w"> </span><span class="nt">"parameter"</span><span class="p">:</span><span class="w"> </span><span class="s2">"id"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The status says what went wrong:</p>
+<ul class="simple">
+<li><p>400 Bad Request: a malformed parameter, a missing one that the route needs (<code class="docutils literal notranslate"><span class="pre">hierarchy:</span> <span class="pre">no</span> <span class="pre">value</span> <span class="pre">is</span> <span class="pre">given,</span> <span class="pre">and</span> <span class="pre">the</span> <span class="pre">route</span> <span class="pre">needs</span> <span class="pre">one</span></code>), one given more than once, a series filter given twice
+included, or a body that isn’t JSON;</p></li>
+<li><p>404 Not Found: an unknown id or code, or a path that no route matches;</p></li>
+<li><p>405 Method Not Allowed: a method that the route doesn’t answer, with the <code class="docutils literal notranslate"><span class="pre">Allow</span></code> header;</p></li>
+<li><p>406 Not Acceptable: a format that can’t be answered;</p></li>
+<li><p>413 Content Too Large: points over the point cap;</p></li>
+<li><p>422 Unprocessable Content: a query that its ticker refuses;</p></li>
+<li><p>500 Internal Server Error: an unexpected error;</p></li>
+<li><p>503 Service Unavailable: every connection to the database stayed in use for
+<code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code> seconds: try again later.</p></li>
+</ul>
+<p>Read the status rather than the <code class="docutils literal notranslate"><span class="pre">title</span></code>: a status’s phrase is Python’s, which changes between
+versions, such as <code class="docutils literal notranslate"><span class="pre">Unprocessable</span> <span class="pre">Entity</span></code> before Python 3.13.</p>
+<p>An unexpected error’s answer says only that an internal error happened, and the server logs the
+error with its traceback on the <code class="docutils literal notranslate"><span class="pre">combupy.web</span></code> logger, which writes to the standard error unless
+logging is configured. With the <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> setting on, the answer also shows the exception and its
+traceback, in <code class="docutils literal notranslate"><span class="pre">exception</span></code> and <code class="docutils literal notranslate"><span class="pre">traceback</span></code>. They tell any caller about the server’s code: turn
+<code class="docutils literal notranslate"><span class="pre">DEBUG</span></code> on only to develop, never in production.</p>
+</section>
+<section id="calls-from-browsers">
+<h2>Calls from browsers<a class="headerlink" href="#calls-from-browsers" title="Link to this heading">#</a></h2>
+<p>A web page on another origin, such as a dashboard, may call the API from a browser only when the
+<code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code> setting lists its origin, as <code class="docutils literal notranslate"><span class="pre">scheme://host[:port]</span></code> in lower case, such as
+<code class="docutils literal notranslate"><span class="pre">https://dashboard.example.com</span></code>. The list is empty by default, and it never takes <code class="docutils literal notranslate"><span class="pre">*</span></code>: name each
+origin. Such a page may send <code class="docutils literal notranslate"><span class="pre">GET</span></code> and <code class="docutils literal notranslate"><span class="pre">POST</span></code> requests, and read the headers that the OpenAPI
+document lists, such as <code class="docutils literal notranslate"><span class="pre">Combupy-Columns</span></code>.</p>
+</section>
+<section id="a-project-s-own-routes">
+<h2>A project’s own routes<a class="headerlink" href="#a-project-s-own-routes" title="Link to this heading">#</a></h2>
+<p>A project serves its own routes next to the built-in ones, as a Django project does, by adding
+them to <code class="docutils literal notranslate"><span class="pre">urlpatterns</span></code> in its <code class="docutils literal notranslate"><span class="pre">urls.py</span></code>. <code class="docutils literal notranslate"><span class="pre">route</span></code> declares a route, and <code class="docutils literal notranslate"><span class="pre">include</span></code> puts a list of
+routes under a prefix, as it does the built-in routes, which may sit under any prefix of the
+project’s choice:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">starlette.requests</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">starlette.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">Response</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">combupy.web.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">api_routes</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">combupy.web.parameters</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsOfParameters</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">combupy.web.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">ResponseModel</span><span class="p">,</span> <span class="n">json_response</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">combupy.web.routing</span><span class="w"> </span><span class="kn">import</span> <span class="n">include</span><span class="p">,</span> <span class="n">route</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">grid.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">PowerPlant</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Capacity</span><span class="p">(</span><span class="n">ResponseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The power plants' total capacity at an as-of instant."""</span>
+
+    <span class="n">plants</span><span class="p">:</span> <span class="nb">int</span>
+<span class="w">    </span><span class="sd">"""How many power plants exist then."""</span>
+    <span class="n">capacity_mw</span><span class="p">:</span> <span class="n">Decimal</span>
+<span class="w">    </span><span class="sd">"""Their total capacity, in MW."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">capacity</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Response</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The total capacity of the power plants that exist at `as_of`."""</span>
+    <span class="n">parameters</span> <span class="o">=</span> <span class="n">AsOfParameters</span><span class="o">.</span><span class="n">from_request</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+    <span class="n">plants</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">PowerPlant</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">as_of</span><span class="p">(</span><span class="n">parameters</span><span class="o">.</span><span class="n">as_of</span><span class="p">))</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">((</span><span class="n">plant</span><span class="o">.</span><span class="n">capacity_mw</span> <span class="ow">or</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">plant</span> <span class="ow">in</span> <span class="n">plants</span><span class="p">),</span> <span class="n">Decimal</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+    <span class="n">answer</span> <span class="o">=</span> <span class="n">Capacity</span><span class="p">(</span><span class="n">plants</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">plants</span><span class="p">),</span> <span class="n">capacity_mw</span><span class="o">=</span><span class="n">total</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">json_response</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="n">time_zone</span><span class="o">=</span><span class="n">parameters</span><span class="o">.</span><span class="n">time_zone</span><span class="p">)</span>
+
+
+<span class="n">urlpatterns</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">include</span><span class="p">(</span><span class="s2">"/api"</span><span class="p">,</span> <span class="n">api_routes</span><span class="p">()),</span>
+    <span class="n">route</span><span class="p">(</span><span class="s2">"/capacity"</span><span class="p">,</span> <span class="n">capacity</span><span class="p">,</span> <span class="n">parameters</span><span class="o">=</span><span class="n">AsOfParameters</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">Capacity</span><span class="p">),</span>
+<span class="p">]</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/capacity?as_of=2019-01-01</span></code> then answers <code class="docutils literal notranslate"><span class="pre">{&quot;plants&quot;:2,&quot;capacity_mw&quot;:&quot;323&quot;}</span></code>.</p>
+<ul class="simple">
+<li><p>A view takes the request, and answers a model of its response model, which becomes JSON, with
+instants in <code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>, or any Starlette response. <code class="docutils literal notranslate"><span class="pre">json_response</span></code> answers a model with its
+instants in another time zone, such as the <code class="docutils literal notranslate"><span class="pre">tz</span></code> parameter’s.</p></li>
+<li><p>A view reads through the Python API: entity types’ and hierarchies’ <code class="docutils literal notranslate"><span class="pre">objects</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">combupy.timeseries</span></code>. A sync view runs in a thread, so that its database work never holds up the
+server. An async view runs its database work with Starlette’s <code class="docutils literal notranslate"><span class="pre">run_in_threadpool</span></code>.</p></li>
+<li><p>The parameters model, a subclass of <code class="docutils literal notranslate"><span class="pre">combupy.web.parameters.Parameters</span></code> such as
+<code class="docutils literal notranslate"><span class="pre">AsOfParameters</span></code>, reads the path and query parameters: <code class="docutils literal notranslate"><span class="pre">from_request</span></code> answers 400, naming each
+malformed or missing one. The <code class="docutils literal notranslate"><span class="pre">combupy.web.paging</span></code> models page a list as the built-in routes do.</p></li>
+<li><p>A view answers an error by raising <code class="docutils literal notranslate"><span class="pre">combupy.web.problems.ProblemError</span></code> with its status and its
+problems: it becomes a problem as the built-in routes’ do.</p></li>
+<li><p>The OpenAPI document describes the route: the view’s docstring describes it, and the models’
+and their fields’ docstrings describe its parameters and its answer. A route that reads a JSON
+body declares its model with <code class="docutils literal notranslate"><span class="pre">request_model</span></code>. The models only describe the route: the view
+checks its own body, which only an async view can read.</p></li>
+</ul>
+<p>Since these reads are the Python API’s, a project’s routes follow the same rules as the built-in
+ones. The Python API has reads by code and by id for such views: <code class="docutils literal notranslate"><span class="pre">combupy.query.entities(code)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">combupy.query.entity(id)</span></code>, <code class="docutils literal notranslate"><span class="pre">combupy.query.by_alias</span></code>, <code class="docutils literal notranslate"><span class="pre">combupy.hierarchies.hierarchy(code)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">combupy.relations.relation(code)</span></code>, and <code class="docutils literal notranslate"><span class="pre">combupy.timeseries.series_of</span></code> and <code class="docutils literal notranslate"><span class="pre">query_series</span></code> (see the
+<a class="reference internal" href="../reference/api.html"><span class="doc">Python API reference</span></a>).</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="queries.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Querying time series</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="settings.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Settings</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#serving-a-project">Serving a project</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-development-server">The development server</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#the-openapi-document">The OpenAPI document</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-built-in-routes">The built-in routes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#instants-as-of-and-tz">Instants: <code class="docutils literal notranslate"><span class="pre">as_of</span></code> and <code class="docutils literal notranslate"><span class="pre">tz</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-registry">The registry</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#time-series">Time series</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#querying-a-ticker">Querying a ticker</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#formats">Formats</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lists-and-paging">Lists and paging</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#streaming-and-the-point-cap">Streaming and the point cap</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#errors">Errors</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#calls-from-browsers">Calls from browsers</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-project-s-own-routes">A project’s own routes</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/topics/api.md.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright Nando Farias.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -37,7 +37,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=938c9ccc"></script>
+    <script src="../_static/documentation_options.js?v=6fc6f92e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'reference/settings';</script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.2.0" />
+  <meta name="docsearch:version" content="0.3.0.dev0" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -354,6 +354,7 @@
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Settings</a></li>
 <li class="toctree-l1"><a class="reference internal" href="query-model.html">The query model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ticker-files.html">Ticker files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="http.html">HTTP API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api.html">Python API</a></li>
 </ul>
 </div>
@@ -441,6 +442,43 @@ the database need it.</p>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">database_url</span></code></p></li>
 </ul>
 </section>
+<section id="setting-database-pool-size">
+<h2><code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code><a class="headerlink" href="#setting-database-pool-size" title="Link to this heading">#</a></h2>
+<p>How many connections to the database combupy keeps open to reuse (default 5). A
+request to the web application that reads the database holds one while it runs.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">5</span></code></p></li>
+<li><p><strong>Value:</strong> A whole number above zero, such as <code class="docutils literal notranslate"><span class="pre">5</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_DATABASE_POOL_SIZE</span></code>. Written in digits, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">database_pool_size</span></code></p></li>
+</ul>
+</section>
+<section id="setting-database-pool-max-overflow">
+<h2><code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code><a class="headerlink" href="#setting-database-pool-max-overflow" title="Link to this heading">#</a></h2>
+<p>How many more connections combupy may open while every one it keeps is in use
+(default 10), each closed once it is given back. A process has at most
+DATABASE_POOL_SIZE plus DATABASE_POOL_MAX_OVERFLOW connections to the database.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">10</span></code></p></li>
+<li><p><strong>Value:</strong> A whole number, zero or more, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_DATABASE_POOL_MAX_OVERFLOW</span></code>. Written in digits, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">database_pool_max_overflow</span></code></p></li>
+</ul>
+</section>
+<section id="setting-database-pool-timeout">
+<h2><code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code><a class="headerlink" href="#setting-database-pool-timeout" title="Link to this heading">#</a></h2>
+<p>How many seconds a read that finds every connection in use waits for one (default
+30), before it fails. The web application then answers 503.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">30</span></code></p></li>
+<li><p><strong>Value:</strong> A whole number above zero, such as <code class="docutils literal notranslate"><span class="pre">5</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_DATABASE_POOL_TIMEOUT</span></code>. Written in digits, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">database_pool_timeout</span></code></p></li>
+</ul>
+</section>
 <section id="setting-time-zone">
 <h2><code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code><a class="headerlink" href="#setting-time-zone" title="Link to this heading">#</a></h2>
 <p>The time zone in which plain dates mean local days (default UTC).</p>
@@ -458,7 +496,7 @@ the database need it.</p>
 <ul class="simple">
 <li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">[]</span></code></p></li>
 <li><p><strong>Value:</strong> A list of module names, each importable from the project’s root.</p></li>
-<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_MODELS</span></code>. Its items separated by commas, such as <code class="docutils literal notranslate"><span class="pre">grid.models,grid.more_models</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_MODELS</span></code>. Its items separated by commas, such as <code class="docutils literal notranslate"><span class="pre">first,second</span></code>.</p></li>
 <li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">MODELS</span></code></p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">models</span></code></p></li>
 </ul>
@@ -502,7 +540,7 @@ the database need it.</p>
 <ul class="simple">
 <li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">[]</span></code></p></li>
 <li><p><strong>Value:</strong> A list of module names, each importable from the project’s root.</p></li>
-<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_COMMANDS</span></code>. Its items separated by commas, such as <code class="docutils literal notranslate"><span class="pre">grid.models,grid.more_models</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_COMMANDS</span></code>. Its items separated by commas, such as <code class="docutils literal notranslate"><span class="pre">first,second</span></code>.</p></li>
 <li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">COMMANDS</span></code></p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">commands</span></code></p></li>
 </ul>
@@ -540,6 +578,82 @@ a database with TimescaleDB.</p>
 <li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_TIMESERIES_CHUNK_INTERVAL</span></code></p></li>
 <li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code></p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">timeseries_chunk_interval</span></code></p></li>
+</ul>
+</section>
+<section id="setting-root-urlconf">
+<h2><code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code><a class="headerlink" href="#setting-root-urlconf" title="Link to this heading">#</a></h2>
+<p>The module of the project’s routes, such as <code class="docutils literal notranslate"><span class="pre">grid.urls</span></code>: the web application serves
+the routes of its <code class="docutils literal notranslate"><span class="pre">urlpatterns</span></code> list. <code class="docutils literal notranslate"><span class="pre">startproject</span></code> writes one.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> none</p></li>
+<li><p><strong>Value:</strong> A module name, importable from the project’s root, such as <code class="docutils literal notranslate"><span class="pre">grid.urls</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_ROOT_URLCONF</span></code></p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">root_urlconf</span></code></p></li>
+</ul>
+</section>
+<section id="setting-debug">
+<h2><code class="docutils literal notranslate"><span class="pre">DEBUG</span></code><a class="headerlink" href="#setting-debug" title="Link to this heading">#</a></h2>
+<p>Whether the web application’s answer to an unexpected error shows the exception and its
+traceback (default off). Turn it on only to develop: a traceback shows the project’s
+code, and can show its data.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">False</span></code></p></li>
+<li><p><strong>Value:</strong> <code class="docutils literal notranslate"><span class="pre">True</span></code> or <code class="docutils literal notranslate"><span class="pre">False</span></code> (<code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code> in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>).</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_DEBUG</span></code>. <code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">no</span></code>, or <code class="docutils literal notranslate"><span class="pre">on</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code>, in any case.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">DEBUG</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">debug</span></code></p></li>
+</ul>
+</section>
+<section id="setting-cors-allowed-origins">
+<h2><code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code><a class="headerlink" href="#setting-cors-allowed-origins" title="Link to this heading">#</a></h2>
+<p>The origins whose web pages may call the web application from a browser (CORS), such
+as a dashboard’s <code class="docutils literal notranslate"><span class="pre">https://dashboard.example.com</span></code> (default none). A request from any other
+origin gets no CORS headers, so a browser keeps its page from reading the answer.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">[]</span></code></p></li>
+<li><p><strong>Value:</strong> A list of web origins, each a scheme, a host and an optional port in lower case, as a
+browser sends them, such as <code class="docutils literal notranslate"><span class="pre">https://dashboard.example.com</span></code> or <code class="docutils literal notranslate"><span class="pre">http://localhost:3000</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_CORS_ALLOWED_ORIGINS</span></code>. Its items separated by commas, such as <code class="docutils literal notranslate"><span class="pre">first,second</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">cors_allowed_origins</span></code></p></li>
+</ul>
+</section>
+<section id="setting-api-page-limit">
+<h2><code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code><a class="headerlink" href="#setting-api-page-limit" title="Link to this heading">#</a></h2>
+<p>The number of results a page of a list of the HTTP API holds when the request gives no
+<code class="docutils literal notranslate"><span class="pre">limit</span></code> (default 100).</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">100</span></code></p></li>
+<li><p><strong>Value:</strong> A whole number above zero, such as <code class="docutils literal notranslate"><span class="pre">5</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_API_PAGE_LIMIT</span></code>. Written in digits, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">api_page_limit</span></code></p></li>
+</ul>
+</section>
+<section id="setting-api-max-page-limit">
+<h2><code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code><a class="headerlink" href="#setting-api-max-page-limit" title="Link to this heading">#</a></h2>
+<p>The most results a page of a list of the HTTP API holds: the largest <code class="docutils literal notranslate"><span class="pre">limit</span></code> a request
+may give (default 1000).</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">1000</span></code></p></li>
+<li><p><strong>Value:</strong> A whole number above zero, such as <code class="docutils literal notranslate"><span class="pre">5</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_API_MAX_PAGE_LIMIT</span></code>. Written in digits, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">api_max_page_limit</span></code></p></li>
+</ul>
+</section>
+<section id="setting-api-max-points">
+<h2><code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code><a class="headerlink" href="#setting-api-max-points" title="Link to this heading">#</a></h2>
+<p>The point cap: the most rows a response of points of the HTTP API holds (default
+1000000). A query that reads more is refused with 413 before any of its points is sent,
+so that the caller narrows its range or resamples it.</p>
+<ul class="simple">
+<li><p><strong>Default:</strong> <code class="docutils literal notranslate"><span class="pre">1000000</span></code></p></li>
+<li><p><strong>Value:</strong> A whole number above zero, such as <code class="docutils literal notranslate"><span class="pre">5</span></code>.</p></li>
+<li><p><strong>Environment variable:</strong> <code class="docutils literal notranslate"><span class="pre">COMBUPY_API_MAX_POINTS</span></code>. Written in digits, such as <code class="docutils literal notranslate"><span class="pre">10</span></code>.</p></li>
+<li><p><strong>Settings module:</strong> <code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code></p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">[tool.combupy]</span></code>:</strong> <code class="docutils literal notranslate"><span class="pre">api_max_points</span></code></p></li>
 </ul>
 </section>
 <section id="setting-settings-module">
@@ -603,6 +717,9 @@ a database with TimescaleDB.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-database-url"><code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-database-pool-size"><code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_SIZE</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-database-pool-max-overflow"><code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_MAX_OVERFLOW</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-database-pool-timeout"><code class="docutils literal notranslate"><span class="pre">DATABASE_POOL_TIMEOUT</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-time-zone"><code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-models"><code class="docutils literal notranslate"><span class="pre">MODELS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-data-dir"><code class="docutils literal notranslate"><span class="pre">DATA_DIR</span></code></a></li>
@@ -612,6 +729,12 @@ a database with TimescaleDB.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-timeseries"><code class="docutils literal notranslate"><span class="pre">TIMESERIES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-timeseries-schema"><code class="docutils literal notranslate"><span class="pre">TIMESERIES_SCHEMA</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-timeseries-chunk-interval"><code class="docutils literal notranslate"><span class="pre">TIMESERIES_CHUNK_INTERVAL</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-root-urlconf"><code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-debug"><code class="docutils literal notranslate"><span class="pre">DEBUG</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-cors-allowed-origins"><code class="docutils literal notranslate"><span class="pre">CORS_ALLOWED_ORIGINS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-api-page-limit"><code class="docutils literal notranslate"><span class="pre">API_PAGE_LIMIT</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-api-max-page-limit"><code class="docutils literal notranslate"><span class="pre">API_MAX_PAGE_LIMIT</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-api-max-points"><code class="docutils literal notranslate"><span class="pre">API_MAX_POINTS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#setting-settings-module"><code class="docutils literal notranslate"><span class="pre">SETTINGS_MODULE</span></code></a></li>
 </ul>
   </nav></div>

@@ -78,6 +78,7 @@ dev = [
     # combupy[timeseries]'s dependency, for the time-series tests.
     "pydantic>=2.12",
     "pytest>=8.3",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.11",
     "starlette>=1.10",
     "testcontainers>=4.15",
@@ -111,5 +112,5 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib", "--numprocesses=auto"]
 pythonpath = ["."]

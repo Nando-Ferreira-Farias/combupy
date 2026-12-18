@@ -812,10 +812,10 @@ def test_the_query_skills_requests_answer_what_its_python_examples_read(
     skills: dict[str, str], chile: dict[str, str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """On a database, in the project built from the skills, each request of the query skill
-    answers, through the project's application, what the matching Python example reads: a
-    ticker's definition `get_ticker`'s, the list of tickers, walked page by page, `tickers()`',
-    and the values route the points of the query that the Python example reads, in each format
-    it asks for."""
+    answers, through the project's application, what the matching Python example reads: the
+    definition of the example query's ticker `get_ticker`'s, the list of tickers, walked page by
+    page, `tickers()`', and the values route the points of the query that the Python example
+    reads, in each format it asks for. Its requests read each of the three."""
     assert main(["makemigrations", "-m", "Chile"]) == 0
     assert main(["migrate"]) == 0
     assert main(["apply", "--execute"]) == 0
@@ -833,6 +833,7 @@ def test_the_query_skills_requests_answer_what_its_python_examples_read(
     assert len(result.records) == 2  # The query's two days, January 1 and 2.
     client = TestClient(get_asgi_application())
     formats = set()
+    read = set()
     for request in requests_in(skills["combupy-query/http.md"]):
         response = client.request(
             request.method, request.target, headers=request.headers, content=request.body
@@ -843,16 +844,20 @@ def test_the_query_skills_requests_answer_what_its_python_examples_read(
             assert query_of(request) == built.model, request
             assert decoded(response) == expected(as_json(result), response), request
             formats.add(response.headers["content-type"])
-        elif route_pattern("/api/tickers/{code}").fullmatch(path):
+            read.add("points")
+        elif path == f"/api/tickers/{built.model.ticker}":
             assert definition(response.json()) == definition_of(
-                combupy.timeseries.get_ticker(path.rsplit("/", 1)[1])
+                combupy.timeseries.get_ticker(built.model.ticker)
             )
+            read.add("definition")
         elif path == "/api/tickers":
             assert codes_by_page(client, response) == [
                 ticker.code for ticker in combupy.timeseries.tickers()
             ]
+            read.add("tickers")
         else:
             pytest.fail(f"no Python example of the skill matches {request}")
+    assert read == {"definition", "tickers", "points"}
     assert formats == {
         "application/json",
         "text/csv; charset=utf-8",

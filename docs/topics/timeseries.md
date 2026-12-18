@@ -75,8 +75,9 @@ changes and deletes them to match, or makes them from Python, as a loader that m
 tickers does. Keep a project's tickers all in the files, or all in Python: once `data/tickers.tsv`
 exists, `combupy apply` deletes the tickers it doesn't list.
 
-`get_ticker(code)` reads a ticker's definition, and `tickers()` every ticker's, by code. An unknown
-ticker raises `LookupError`. A refused definition raises `TickerError`, whose `problems` list every
+`get_ticker(code)` reads a ticker's definition, and `tickers()` every ticker's, by code, or a page
+of them: `tickers(after="FPOWERGEN", limit=100)` reads at most 100, whose codes come after
+`FPOWERGEN`. An unknown ticker raises `LookupError`. A refused definition raises `TickerError`, whose `problems` list every
 reason, having changed nothing:
 
 ```text
@@ -89,6 +90,13 @@ combupy.timeseries.definitions.TickerError: the ticker POWERINT is refused:
 A **series** is a ticker with one value chosen for each of its dimensions, such as the
 `POWERGEN` of `cl.plant.antuco_hydro`. A series is registered the first
 time points are written to it, and has no other definition.
+
+`series_of(code, values)` lists a ticker's series, each a `Series` with its numeric `id` and its
+value of each dimension, an entity dimension's as the entity's id. `values` keeps the series with
+the values it gives, by dimension, an entity given as the entity, its id or its key:
+`series_of("POWERGEN", {"power_plant": "cl.plant.antuco_hydro"})`. `query_series(id)` starts a
+query of one series, by its id, which reads its points once it is given a range (see
+{doc}`queries`).
 
 A **point** is a series' value at an instant, its `ref_ts`: the energy generated in the hour from
 `ref_ts`, say. A value may be NULL, a point known to be missing, which is not the same as no point.

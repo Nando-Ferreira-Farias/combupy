@@ -262,17 +262,4 @@ notebook or by another program means the same:
 True
 ```
 
-## What's next
-
-You have been through the whole loop: a catalog, its migrations, a dataset, its plan, reads as of
-an instant, and time series on the registry's entities. From here:
-
-- the {doc}`topic guides </topics/index>` explain each part in depth: how several datasets share
-  an entity and which one readers see, how a sync plans its changes, every file of the data
-  contract, tickers and their points, and every part of a query;
-- the {doc}`how-to guides </howto/index>` change this project: correcting a source with a
-  curated dataset, splitting an entity type into subtypes, inserting a level in a hierarchy,
-  loading forecasts, recording revisions, adding a dimension to a ticker, and sharing a data table
-  between tickers;
-- the {doc}`reference </reference/index>` describes every command, setting, file and class, and
-  the query model's JSON shape.
+In {doc}`the last part <api>`, you serve the registry and these time series over HTTP.

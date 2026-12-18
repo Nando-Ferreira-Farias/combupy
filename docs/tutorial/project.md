@@ -20,7 +20,8 @@ $ cd grid
   `grid.settings`, and marks the folder as the project's root: combupy finds the project from the
   folder you run it in, or from any folder under it.
 - `grid/` is the project's Python package. `grid/settings.py` holds its settings, and the package
-  `grid/models/` its catalog.
+  `grid/models/` its catalog. Its server files, `grid/urls.py`, `grid/asgi.py` and `grid/wsgi.py`,
+  serve the project over HTTP, as {doc}`the last part <api>` does.
 - `migrations/` holds the migrations that turn the catalog into tables.
 - `data/` holds the datasets, a folder each.
 - `.claude/skills/` holds combupy's agent skills, which teach a coding agent, such as Claude Code,

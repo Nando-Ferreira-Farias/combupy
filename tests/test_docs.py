@@ -10,18 +10,25 @@ from __future__ import annotations
 
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from html import unescape
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from combupy.cli.app import builtin_command_modules, command_name
-from combupy.conf import SETTINGS, SETTINGS_MODULE
+from combupy.conf import SETTINGS, SETTINGS_MODULE, Settings, Written
+from combupy.registry import setup, teardown
 from combupy.timeseries import Query
+from combupy.web.api import api_routes
+from combupy.web.openapi import openapi_document
+from combupy.web.routing import include
 
 REPO = Path(__file__).resolve().parents[1]
 SITE_URL = "https://nando-ferreira-farias.github.io/combupy/"
@@ -161,6 +168,36 @@ def test_llms_txt_links_to_the_time_series_pages(site: Path) -> None:
         assert f"{SITE_URL}dev/{page}" in links
 
 
+HTTP_API_PAGES = [
+    "tutorial/api.html",
+    "topics/api.html",
+    "howto/add-the-server-files.html",
+    "howto/deploy.html",
+    "reference/http.html",
+    "releases/0.3.html",
+]
+"""The pages that 0.3 adds, for the HTTP API."""
+
+
+def test_llms_txt_links_to_the_http_api_pages(site: Path) -> None:
+    links = markdown_links((site / "dev" / "llms.txt").read_text())
+
+    for page in HTTP_API_PAGES:
+        assert f"{SITE_URL}dev/{page}" in links
+
+
+def test_the_0_3_release_notes_link_every_page_that_0_3_adds(dev_build: Path) -> None:
+    html = (dev_build / "releases" / "0.3.html").read_text()
+
+    linked = {
+        posixpath.normpath(posixpath.join("releases", link))
+        for link in re.findall(r'<a class="reference internal" href="([^"#]+)', html)
+    }
+    for page in HTTP_API_PAGES:
+        if page != "releases/0.3.html":
+            assert page in linked, page
+
+
 def test_the_command_reference_has_an_entry_for_every_command(dev_build: Path) -> None:
     """The entries are generated from the command registry, so a new command gets one."""
     page = (dev_build / "reference" / "commands.html").read_text()
@@ -211,6 +248,68 @@ def test_the_query_model_reference_has_an_entry_for_every_object_and_field_of_th
     assert (
         "filter (DimensionValue or DimensionValueList, required)" in sections["query-model-filter"]
     )
+
+
+@pytest.fixture
+def built_in_routes_document(tmp_path: Path) -> Iterator[dict[str, Any]]:
+    """The OpenAPI document of combupy's built-in routes, time series included, under `/api`, as a
+    new project serves them."""
+    setup(
+        Settings(tmp_path, {"TIMESERIES": Written(True, "tests"), "MODELS": Written([], "tests")})
+    )
+    try:
+        yield openapi_document([include("/api", api_routes())])
+    finally:
+        teardown()
+
+
+def http_reference_entries(build: Path) -> dict[str, str]:
+    """The text of each entry of the HTTP reference, an operation's or a schema's, by its title,
+    such as `GET /api/datasets` or `Dataset`."""
+    html = (build / "reference" / "http.html").read_text()
+    parts = re.split(r'<section id="http-[a-z0-9-]+">', html)[1:]
+    entries = {}
+    for part in parts:
+        text = page_text(part)
+        title = text.split("#", 1)[0].strip()  # The title's permalink is a `#`.
+        entries[title] = text
+    return entries
+
+
+def test_the_http_reference_has_an_entry_for_every_operation_of_the_openapi_document(
+    dev_build: Path, built_in_routes_document: dict[str, Any]
+) -> None:
+    """The entries are generated from the OpenAPI document, so a new route or parameter gets
+    one."""
+    entries = http_reference_entries(dev_build)
+
+    operations = [
+        (method.upper(), path, operation)
+        for path, item in built_in_routes_document["paths"].items()
+        for method, operation in item.items()
+    ]
+    assert ("POST", "/api/tickers/{code}/values") in [(m, p) for m, p, _ in operations]
+    for method, path, operation in operations:
+        entry = entries[f"{method} {path}"]
+        for parameter in operation.get("parameters", []):
+            assert f"{parameter['name']} (" in entry, (method, path, parameter["name"])
+    assert "from (query, string, optional)" in entries["POST /api/tickers/{code}/values"]
+    assert "QueryBody" in entries["POST /api/tickers/{code}/values"]
+    assert "text/csv" in entries["GET /api/series/{id}/points"]
+
+
+def test_the_http_reference_has_an_entry_for_every_schema_of_the_openapi_document(
+    dev_build: Path, built_in_routes_document: dict[str, Any]
+) -> None:
+    entries = http_reference_entries(dev_build)
+
+    schemas = built_in_routes_document["components"]["schemas"]
+    assert {"Entity", "Points", "Problem", "QueryBody"} <= schemas.keys()
+    for name, schema in schemas.items():
+        entry = entries[name]
+        for field in schema.get("properties", {}):
+            assert f"{field} (" in entry, (name, field)
+    assert "errors (array of ProblemItem, required)" in entries["Problem"]
 
 
 @pytest.mark.parametrize(

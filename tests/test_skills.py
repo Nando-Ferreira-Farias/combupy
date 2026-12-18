@@ -1,11 +1,12 @@
 """combupy's agent skills, and `combupy skills install`, which copies them into a project.
 
 The skills teach coding agents combupy, so what they say is checked against combupy itself: every
-command and option they name against `combupy --help`, every term they set in bold against the
-glossary, every setting against the settings, their JSON against the query model, the Python the
-time-series skills call against `combupy.timeseries`, the routes and the requests they show
-against the OpenAPI document of a project's application, and their examples against a project
-built from them, the requests' answers against what the Python examples read.
+command and option they name against `combupy --help`, every extra against combupy's package,
+every term they set in bold against the glossary, every setting against the settings, their JSON
+against the query model, the Python the time-series skills call against `combupy.timeseries`, the
+routes, parameters, media types and requests they show against the OpenAPI document of a
+project's application, and their examples against a project built from them, the requests'
+answers against what the Python examples read.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import shlex
 import shutil
 from collections.abc import Callable, Iterator
 from http import HTTPMethod
+from importlib.metadata import metadata
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -234,6 +236,18 @@ def test_every_command_and_option_the_skills_name_is_in_combupys_help(
         for option in re.findall(r"(?<![\w-])--[a-z][a-z-]*", strip_curl_commands(text)):
             assert has_option(every_option, option), f"{path}: no command has {option}"
         list(requests_in(text))  # Reading each curl command checks the options it gives.
+
+
+def test_every_extra_the_skills_name_is_one_of_combupys(skills: dict[str, str]) -> None:
+    """Each extra a skill names, such as `combupy[arrow]`, is one that combupy's package
+    provides."""
+    extras = set(metadata("combupy").get_all("Provides-Extra") or [])
+    named = 0
+    for path, text in skills.items():
+        for extra in re.findall(r"\bcombupy\[([^\]]+)\]", text):
+            named += 1
+            assert extra in extras, f"{path}: combupy has no extra {extra}"
+    assert named > 0
 
 
 def test_every_term_the_skills_set_in_bold_is_in_the_glossary(skills: dict[str, str]) -> None:
@@ -586,6 +600,68 @@ def test_every_route_the_skills_name_is_one_the_openapi_document_describes(
             )
             named |= found
     assert TIME_SERIES_ROUTES <= named
+
+
+def test_every_query_parameter_the_skills_requests_give_is_one_their_route_takes(
+    skills: dict[str, str], openapi: dict[str, Any]
+) -> None:
+    """Each query parameter of a curl command's request is one that its route's operation in the
+    OpenAPI document takes, since a server ignores the ones it doesn't know. A route that takes
+    an object parameter, as a ticker's series take their filters, takes any name."""
+    given = 0
+    for path, text in skills.items():
+        for request in requests_in(text):
+            parts = urlsplit(request.target)
+            operation = operation_of(openapi, request.method, parts.path)
+            taken = {
+                parameter["name"]: parameter["schema"]
+                for parameter in operation.get("parameters", [])
+                if parameter["in"] == "query"
+            }
+            if any(schema.get("type") == "object" for schema in taken.values()):
+                continue
+            for name, _ in parse_qsl(parts.query, keep_blank_values=True):
+                given += 1
+                assert name in taken, f"{path}: {request.method} {parts.path} takes no {name}"
+    assert given > 0
+
+
+MEDIA_TYPE = r"\b(?:application|text)/[a-z0-9.+-]+"
+"""A media type the skills may name, such as `text/csv`."""
+
+
+def test_every_media_type_and_header_of_combupys_the_skills_name_is_the_openapi_documents(
+    skills: dict[str, str], openapi: dict[str, Any]
+) -> None:
+    """Each media type a skill names, in its text or in a curl command's `Accept` or
+    `Content-Type` header, is one that a route of the OpenAPI document takes or answers, and each
+    header of combupy's own (`Combupy-Columns`) is one that a route answers."""
+    media_types: set[str] = set()
+    headers: set[str] = set()
+    for item in openapi["paths"].values():
+        for operation in item.values():
+            media_types |= set(operation.get("requestBody", {}).get("content", {}))
+            for response in operation["responses"].values():
+                media_types |= set(response.get("content", {}))
+                headers |= set(response.get("headers", {}))
+    named = 0
+    for path, text in skills.items():
+        for media_type in re.findall(MEDIA_TYPE, text):
+            named += 1
+            assert media_type in media_types, f"{path}: no route takes or answers {media_type}"
+        for header in re.findall(r"\bCombupy-[A-Za-z-]+", text):
+            assert header in headers, f"{path}: no route answers the header {header}"
+    assert named > 0
+
+
+def operation_of(openapi: dict[str, Any], method: str, path: str) -> dict[str, Any]:
+    """The operation of the OpenAPI document `openapi` that answers `method` on `path`."""
+    for template, item in openapi["paths"].items():
+        if method.lower() in item and route_pattern(template).fullmatch(path):
+            operation = item[method.lower()]
+            assert isinstance(operation, dict)
+            return operation
+    raise AssertionError(f"the OpenAPI document has no route {method} {path}")
 
 
 def named_routes(text: str) -> Iterator[tuple[str | None, str]]:

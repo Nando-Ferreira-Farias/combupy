@@ -189,8 +189,8 @@ $ curl -s "http://127.0.0.1:8000/api/entities/6?as_of=2018-01-01"
   "type": "about:blank",
   "title": "Not Found",
   "status": 404,
-  "detail": "no region entity matches id=6 as of 2018-01-01T03:00:00+00:00",
-  "errors": [{"detail": "no region entity matches id=6 as of 2018-01-01T03:00:00+00:00"}]
+  "detail": "no region entity matches id=6 as of 2018-01-01T00:00:00-03:00",
+  "errors": [{"detail": "no region entity matches id=6 as of 2018-01-01T00:00:00-03:00"}]
 }
 ```
 

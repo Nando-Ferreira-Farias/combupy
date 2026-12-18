@@ -88,6 +88,14 @@ def as_of(instant: InstantLike) -> Iterator[None]:
         _as_of.reset(token)
 
 
+def _written(at: datetime, given: InstantLike | None) -> str:
+    """The instant `at`, which a read was `given`, as a message writes it: in the time zone of
+    an instant given with one, such as a request's, else in UTC."""
+    if isinstance(given, datetime) and given.tzinfo is not None:
+        at = at.astimezone(given.tzinfo)
+    return at.isoformat()
+
+
 def current_instant(instant: InstantLike | None = None) -> InstantLike | None:
     """The as-of instant a read looks at: `instant` if given, else the innermost `as_of`'s, else
     None, which means now when the read runs."""
@@ -139,7 +147,7 @@ class QuerySet[E: EntityType]:
         if len(found) == 1:
             return found[0]
         matching = ", ".join(f"{lookup}={value!r}" for lookup, value in lookups.items())
-        at = registry.instant(self.instant).isoformat()
+        at = _written(registry.instant(self.instant), self.instant)
         if not found:
             raise self.entity_type.DoesNotExist(
                 f"no {self._code()} entity matches {matching} as of {at}"

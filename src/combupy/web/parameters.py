@@ -165,7 +165,7 @@ class AsOfParameters(TimeZoneParameters):
     """The parameters of a registry read: its as-of instant, `as_of`, and `tz`."""
 
     as_of: Annotated[datetime, WithJsonSchema({"type": "string"})] = Field(
-        default_factory=lambda: datetime.now(UTC)
+        default_factory=lambda: datetime.now(UTC), validate_default=True
     )
     """The as-of instant: the instant the read looks at. An ISO 8601 timestamp, such as
     `2020-07-01T12:00:00-04:00` (a timestamp without an offset is local time in `tz`), or a plain
@@ -183,12 +183,19 @@ class AsOfParameters(TimeZoneParameters):
         except PeriodError as error:
             raise problem(_unreadable(value, error)) from None
 
+    @field_validator("as_of")
+    @classmethod
+    def _in_time_zone(cls, value: datetime, info: ValidationInfo) -> datetime:
+        """The as-of instant in the request's time zone, so that a problem that writes it, such
+        as an entity that didn't exist then, writes it as the answers' instants are."""
+        return value.astimezone(ZoneInfo(info.data.get("tz") or current().settings.TIME_ZONE))
+
     def pinned(self) -> dict[str, str]:
         """`as_of`, when the request left it out: the next page of a list reads the instant its
         first page read, not a later now."""
         pinned = super().pinned()
         if "as_of" not in self.model_fields_set:
-            pinned["as_of"] = self.as_of.astimezone(ZoneInfo(self.time_zone)).isoformat()
+            pinned["as_of"] = self.as_of.isoformat()
         return pinned
 
 

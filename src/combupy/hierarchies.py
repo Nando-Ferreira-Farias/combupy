@@ -7,6 +7,7 @@
         GeoAdmin.objects.descendants("cl.region.nuble")     # the same, without Ñuble
         GeoAdmin.objects.ancestors("cl.site.s")             # Chillán at depth 1, then up
         GeoAdmin.objects.ancestor("cl.site.s", Region)      # Ñuble, whatever its depth
+        GeoAdmin.objects.nearest_ancestor("cl.site.s", Region)   # Ñuble, at depth 3
 
 `hierarchy` starts the same reads from a hierarchy's code, and the reads take an entity, its key
 or its numeric id, and an entity type as a class or a code::
@@ -188,14 +189,24 @@ class HierarchyManager:
         changes depths, but not the answer. Raises `LookupError` for a key, an id or a code that
         names nothing.
         """
+        nearest = self.nearest_ancestor(entity, entity_type)
+        return None if nearest is None else nearest.entity
+
+    def nearest_ancestor(
+        self, entity: EntityType | str | int, entity_type: type[EntityType] | str
+    ) -> Ancestor | None:
+        """What `ancestor` reads, with its depth above `entity`: the nearest entity above it at
+        the instant whose type is `entity_type` (a class or a code) or a subtype of it; None if
+        there is none.
+
+        Raises `LookupError` for a key, an id or a code that names nothing.
+        """
         code = entity_type if isinstance(entity_type, str) else entity_type._meta.code
         catalog = current().catalog
         if code is None or code not in catalog.entity_types:
             raise LookupError(f"there is no entity type {code}")
         codes = catalog.subtypes(code)
-        return next(
-            (a.entity for a in self.ancestors(entity) if type(a.entity)._meta.code in codes), None
-        )
+        return next((a for a in self.ancestors(entity) if type(a.entity)._meta.code in codes), None)
 
     def _instant(self, registry: Registry) -> datetime:
         return registry.instant(current_instant(self.instant))

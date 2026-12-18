@@ -103,10 +103,11 @@ def list_ancestors(request: Request) -> Response:
     parameters = AncestorParameters.from_request(request)
     try:
         read = hierarchy(parameters.hierarchy).as_of(parameters.as_of)
-        found = read.ancestors(parameters.id)
-        if parameters.entity_type is not None:
-            nearest = read.ancestor(parameters.id, parameters.entity_type)
-            found = [ancestor for ancestor in found if ancestor.entity == nearest]
+        if parameters.entity_type is None:
+            found = read.ancestors(parameters.id)
+        else:
+            nearest = read.nearest_ancestor(parameters.id, parameters.entity_type)
+            found = [] if nearest is None else [nearest]
     except LookupError as error:
         raise ProblemError(404, str(error)) from None
     page = Ancestors(results=[Ancestor.of(ancestor) for ancestor in found], next=None)

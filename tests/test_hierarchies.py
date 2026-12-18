@@ -570,6 +570,23 @@ def test_an_entitys_nearest_ancestor_of_a_type_or_a_subtype_of_it_at_any_depth()
     assert (key(country), key(no_site)) == ("cl", None)
 
 
+def test_the_nearest_ancestor_of_a_type_comes_with_its_depth() -> None:
+    sync(chile())
+    sync(the_split())
+
+    with combupy.as_of("2019-01-01"):
+        region = GeoAdmin.objects.nearest_ancestor("cl.site.s", Region)
+        commune = GeoAdmin.objects.nearest_ancestor("cl.site.s", "admin_area")
+        no_site = GeoAdmin.objects.nearest_ancestor("cl.site.s", Site)
+        with pytest.raises(LookupError, match=r"^there is no entity type planet$"):
+            GeoAdmin.objects.nearest_ancestor("cl.site.s", "planet")
+
+    assert region is not None
+    assert commune is not None
+    assert keys_and_depths([region, commune]) == [("cl.region.nuble", 3), ("cl.commune.chillan", 1)]
+    assert no_site is None
+
+
 def test_inserting_a_level_changes_ancestors_depths_but_not_the_nearest_of_a_type() -> None:
     site_s = Claim("cl.site.s", Site, "Site S", start="2015-03-01")
     m1 = Claim("cl.machine.m1", Machine, "Site S machine 1", start="2015-03-01")

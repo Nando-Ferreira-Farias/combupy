@@ -119,7 +119,8 @@ key or an id that names no entity:
 - `ancestors(entity)` gives the entities above it, nearest first, as `Ancestor(entity, depth)`:
   the parent at depth 1, the grandparent at depth 2, and so on, up to depth 100;
 - `ancestor(entity, entity_type)` gives the nearest ancestor of that type (a class or a code) or
-  a subtype of it, whatever its depth, or None.
+  a subtype of it, whatever its depth, or None; `nearest_ancestor(entity, entity_type)` gives the
+  same as an `Ancestor`, with its depth.
 
 ```python
 with combupy.as_of("2019-01-01"):

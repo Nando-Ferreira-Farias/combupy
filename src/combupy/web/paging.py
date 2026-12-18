@@ -37,7 +37,12 @@ from starlette.requests import Request
 from combupy.conf import digits
 from combupy.registry import current
 from combupy.schema.tables import BIGINT
-from combupy.web.parameters import Parameters, malformed_parameter, problem, read_with
+from combupy.web.parameters import (
+    Parameters,
+    malformed_parameter,
+    parameter_error,
+    read_with,
+)
 
 type Key = tuple[int | str, ...]
 """The values of a composite key, which orders a list whose results have no numeric id."""
@@ -93,7 +98,7 @@ def _limit(value: Any) -> Any:
     if isinstance(value, str):
         value = digits(value)
     if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= maximum:
-        raise problem(f"{value!r} is not a whole number from 1 to {maximum}")
+        raise parameter_error(f"{value!r} is not a whole number from 1 to {maximum}")
     return value
 
 
@@ -116,7 +121,7 @@ def _limit_field() -> Any:
     )
 
 
-class _Pages(Parameters):
+class _PagingParameters(Parameters):
     """What the parameters of every list do with `limit`: cut what a read found to a page."""
 
     if TYPE_CHECKING:
@@ -137,7 +142,7 @@ class _Pages(Parameters):
         return results, str(url)
 
 
-class PageParameters(_Pages):
+class PageParameters(_PagingParameters):
     """The parameters of a list in id order: `cursor`, where its page starts, and `limit`, how
     many results the page holds."""
 
@@ -151,7 +156,7 @@ class PageParameters(_Pages):
     unless set), and at most its API_MAX_PAGE_LIMIT (1000 unless set)."""
 
 
-class KeysetPageParameters(_Pages):
+class KeysetPageParameters(_PagingParameters):
     """The parameters of a list in the order of a composite key, for results with no numeric id,
     such as a relation's versions: `cursor`, which holds the key's values, and `limit`."""
 

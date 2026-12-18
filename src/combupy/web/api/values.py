@@ -50,7 +50,7 @@ from combupy.web.formats import chosen_format
 from combupy.web.parameters import RangeParameters
 from combupy.web.problems import ProblemError, ProblemItem, not_found_if_missing
 
-MOVED = {
+GIVEN_OUTSIDE_THE_BODY = {
     "ticker": "the path gives the ticker",
     "from": "the query string gives the range",
     "from_": "the query string gives the range, as from",
@@ -64,7 +64,7 @@ state, by the names the query model reads them by, each with where it comes from
 _BODY_FIELDS: dict[str, Any] = {
     name: (field.annotation, field)
     for name, field in Query.model_fields.items()
-    if name not in MOVED
+    if name not in GIVEN_OUTSIDE_THE_BODY
 }
 """`Query`'s fields that the body states, each as its type and its field."""
 
@@ -189,11 +189,14 @@ def _query(parameters: ValuesParameters, body: object) -> tuple[Query | None, li
     if not isinstance(body, dict):
         return None, [ProblemItem(detail=NOT_AN_OBJECT, pointer="")]
     problems = [
-        ProblemItem(detail=f"{key}: {MOVED[key]}, so the body can't state it", pointer=f"/{key}")
+        ProblemItem(
+            detail=f"{key}: {GIVEN_OUTSIDE_THE_BODY[key]}, so the body can't state it",
+            pointer=f"/{key}",
+        )
         for key in body
-        if key in MOVED
+        if key in GIVEN_OUTSIDE_THE_BODY
     ]
-    stated = {key: value for key, value in body.items() if key not in MOVED}
+    stated = {key: value for key, value in body.items() if key not in GIVEN_OUTSIDE_THE_BODY}
     try:
         query = Query.model_validate(
             {

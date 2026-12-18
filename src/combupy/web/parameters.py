@@ -152,7 +152,7 @@ def read_with[T](read: Callable[[str], T]) -> BeforeValidator:
         try:
             return read(value)
         except ValueError as error:
-            raise problem(str(error)) from None
+            raise parameter_error(str(error)) from None
 
     return BeforeValidator(validate)
 
@@ -184,7 +184,7 @@ class NumericId:
         return {"type": "integer"}
 
 
-def problem(text: str) -> PydanticCustomError:
+def parameter_error(text: str) -> PydanticCustomError:
     """The validation error of a parameter whose problem is `text`."""
     return PydanticCustomError("parameter", "{problem}", {"problem": text})
 
@@ -267,7 +267,7 @@ class AsOfParameters(TimeZoneParameters):
         try:
             return instant(value, zone)
         except PeriodError as error:
-            raise problem(_unreadable(value, error)) from None
+            raise parameter_error(_unreadable(value, error)) from None
 
     @field_validator("as_of")
     @classmethod
@@ -305,7 +305,7 @@ def _readable_instant(value: str | None, info: ValidationInfo) -> str | None:
         try:
             instant(value, info.data.get("tz") or current().settings.TIME_ZONE)
         except PeriodError as error:
-            raise problem(_unreadable(value, error)) from None
+            raise parameter_error(_unreadable(value, error)) from None
     return value
 
 
@@ -377,7 +377,7 @@ class IssueParameters(Parameters):
             stated = [name for name in earlier if info.data.get(name) is not None]
             if stated:
                 verb = "states" if len(stated) == 1 else "state"
-                raise problem(
+                raise parameter_error(
                     f"a read takes one issue mode, and {listed(stated)} {verb} one already"
                 )
         return value

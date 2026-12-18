@@ -331,7 +331,7 @@ def test_the_range_and_tz_read_as_in_python(api: TestClient, parameters: dict[st
     )
 
 
-MOVED = ("ticker", "from", "until", "until_inclusive", "time_zone")
+GIVEN_OUTSIDE_THE_BODY = ("ticker", "from", "until", "until_inclusive", "time_zone")
 """The query model's fields that the path and the query string give."""
 
 
@@ -352,7 +352,9 @@ def test_the_openapi_document_describes_the_body_with_the_query_model_s_schema(
     query = Query.model_json_schema(ref_template="#/components/schemas/{model}")
     body = schemas["QueryBody"]
     assert body["properties"] == {
-        name: field for name, field in query["properties"].items() if name not in MOVED
+        name: field
+        for name, field in query["properties"].items()
+        if name not in GIVEN_OUTSIDE_THE_BODY
     }
     assert set(body["properties"]) == {"dimensions", "issue", "resample"}
     assert body["additionalProperties"] is False

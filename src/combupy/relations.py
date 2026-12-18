@@ -57,7 +57,7 @@ class RelationQuerySet[R: Relation]:
     """None: now, when the query runs."""
     entity: int | None = None
     """The id of an entity: only the versions that name it in one of their entity columns."""
-    following: tuple[str | int, ...] | None = None
+    after_position: tuple[str | int, ...] | None = None
     """Only the versions after this position in the order (see `position`)."""
 
     def as_of(self, instant: InstantLike) -> RelationQuerySet[R]:
@@ -86,7 +86,7 @@ class RelationQuerySet[R: Relation]:
                 f"{tuple(position)!r} is not a position of a {info.code} version: give the keys"
                 f" of its {listed(list(info.entities))}, then its dataset's priority and key"
             )
-        return dataclasses.replace(self, following=tuple(position))
+        return dataclasses.replace(self, after_position=tuple(position))
 
     def __iter__(self) -> Iterator[R]:
         return iter(self._fetch(current()))
@@ -117,8 +117,10 @@ class RelationQuerySet[R: Relation]:
         if self.entity is not None:
             ids = [table.c[column.column] for column in info.entities.values()]
             query = query.where(sa.or_(*[is_id(id, self.entity) for id in ids]))
-        if self.following is not None:
-            query = query.where(sa.tuple_(*order) > sa.tuple_(*map(sa.literal, self.following)))
+        if self.after_position is not None:
+            query = query.where(
+                sa.tuple_(*order) > sa.tuple_(*map(sa.literal, self.after_position))
+            )
         with registry.engine.connect() as connection:
             rows = connection.execute(query.offset(offset or None).limit(limit)).all()
         declaration = cast(type[R], info.declaration)

@@ -32,9 +32,12 @@ def resolve_alias(request: Request) -> Response:
     """The entity that an alias, another system's code for an entity, meant at the as-of
     instant, whatever its entity type, with the attributes in force then. A code means one entity
     at a time, and may pass from one entity to another over time. A code that meant no entity
-    then, as in a scheme no dataset uses, is not found (404)."""
+    then, or a scheme that no alias has, is not found (404)."""
     parameters = AliasParameters.from_request(request)
-    found = by_alias(parameters.scheme, parameters.code, parameters.as_of)
+    try:
+        found = by_alias(parameters.scheme, parameters.code, parameters.as_of)
+    except LookupError as error:
+        raise ProblemError(404, str(error)) from None
     if found is None:
         raise ProblemError(
             404,

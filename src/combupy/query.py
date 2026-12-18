@@ -378,11 +378,11 @@ def entity(id: int, instant: InstantLike | None = None) -> EntityType:
 def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> EntityType | None:
     """The entity that `code`, in another system's alias `scheme`, meant at `instant` (default:
     the innermost `combupy.as_of`'s instant, or now), whatever its type: an instance of its own
-    type's class, as a read of its type gives it. None if the code meant no entity then, as for
-    a scheme no dataset uses.
+    type's class, as a read of its type gives it. None if the code meant no entity then.
 
     A code means one entity at a time, across all datasets, and may pass from one entity to
-    another over time, even to an entity of another type.
+    another over time, even to an entity of another type. Raises `LookupError` for a scheme that
+    no alias has, at any time.
     """
     registry = current()
     t = registry.tables
@@ -396,8 +396,11 @@ def by_alias(scheme: str, code: str, instant: InstantLike | None = None) -> Enti
     )
     with registry.engine.connect() as connection:
         type_code = connection.execute(query).scalar_one_or_none()
-    if type_code is None:
-        return None
+        if type_code is None:
+            used = sa.exists().where(alias.c.scheme == scheme)
+            if not connection.execute(sa.select(used)).scalar():
+                raise LookupError(f"there is no alias scheme {scheme}")
+            return None
     declaration = cast(type["EntityType"], registry.catalog.entity_types[type_code].declaration)
     return QuerySet(declaration, at).by_alias(scheme, code)
 

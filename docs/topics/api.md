@@ -136,9 +136,10 @@ The registry's routes answer what the Python API reads.
   root. An entity that the hierarchy doesn't place at `as_of` has no ancestors and no descendants:
   the answer is 200, with no results. Only an unknown id or code is 404.
 - **Aliases.** `/api/aliases/{scheme}/{code}` answers the entity that another system's code meant
-  at `as_of`, as `/api/entities/{id}` does. A code that meant no entity then, or a scheme that the
-  registry has no alias of, answers 404: `cl.cut 08401 meant no entity as of …`. A code may hold a
-  `/`, which needs no encoding: `/api/aliases/cl.cen/T/1`.
+  at `as_of`, as `/api/entities/{id}` does. A code that meant no entity then answers 404, `cl.cut
+  08401 meant no entity as of …`, and so does a scheme that the registry has no alias of, at any
+  time: `there is no alias scheme cl.nowhere`. A code may hold a `/`, which needs no encoding:
+  `/api/aliases/cl.cen/T/1`.
 - **Relations.** `/api/relations/{code}/versions` lists the versions of a relation in force at
   `as_of`, from every dataset, each with its dataset and priority, so that the caller chooses
   between datasets: its `period`, its entities, by column, as keys, and its other columns. `entity`

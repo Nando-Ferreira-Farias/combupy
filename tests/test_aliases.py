@@ -225,4 +225,5 @@ def test_a_code_finds_the_entity_it_meant_whatever_its_entity_type() -> None:
     assert by_alias("cl.cen", "101") == after
     assert by_alias("cl.cen", "101", "2015-02-28") is None
     assert by_alias("cl.cen", "102", "2020-08-01") is None
-    assert by_alias("cl.unknown", "101", "2020-08-01") is None
+    with pytest.raises(LookupError, match=r"^there is no alias scheme cl\.unknown$"):
+        by_alias("cl.unknown", "101", "2020-08-01")  # No dataset uses the scheme.

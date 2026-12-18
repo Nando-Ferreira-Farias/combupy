@@ -147,7 +147,8 @@ Commune.objects.by_alias("cl.cut", "16101")  # Chillán too, now
 
 A code means one entity at a time, across all datasets, so there is no priority to resolve. A
 code may pass from one entity to another over time, even to an entity of another type:
-`combupy.query.by_alias(scheme, code, instant)` finds the entity whatever its type.
+`combupy.query.by_alias(scheme, code, instant)` finds the entity whatever its type, and raises
+`LookupError` for a scheme that no alias has, at any time.
 
 ## Relations
 

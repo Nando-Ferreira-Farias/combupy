@@ -37,10 +37,12 @@ class Server:
         """What the server has printed so far."""
         return self.output.read_text()
 
-    def wait_until_answering(self, path: str = "/openapi.json") -> None:
+    def wait_until_answering(
+        self, path: str = "/openapi.json", *, timeout: float = READY_TIMEOUT
+    ) -> None:
         """Wait until the server answers a request for `path` with 200 OK. Raises AssertionError
-        when it exits first, or doesn't answer in time."""
-        deadline = time.monotonic() + READY_TIMEOUT
+        when it exits first, or doesn't answer within `timeout` seconds."""
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
                 raise AssertionError(f"the server exited:\n{self.printed()}")
@@ -50,9 +52,7 @@ class Server:
             except httpx2.TransportError:  # Not serving yet, or reloading.
                 pass
             time.sleep(0.1)
-        raise AssertionError(
-            f"the server didn't answer {path} in {READY_TIMEOUT} s:\n{self.printed()}"
-        )
+        raise AssertionError(f"the server didn't answer {path} in {timeout} s:\n{self.printed()}")
 
     def stop(self) -> tuple[int, str]:
         """Stop the server as Ctrl+C does, and return its exit code and what it printed."""

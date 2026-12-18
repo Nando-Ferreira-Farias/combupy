@@ -1,10 +1,11 @@
 """`combupy runserver [HOST:PORT]`: serve the project for development, reloading when its code
 changes.
 
-The command serves the project's web application, which it builds from the settings as the
-project's `asgi.py` does, with uvicorn at HOST:PORT (default `127.0.0.1:8000`, which only this
-machine reaches; `0.0.0.0:8000` serves every network interface). It first prints the address it
-serves and the URL of the OpenAPI document:
+The command serves the project's ASGI application, the `application` of its `asgi.py` (the module
+`asgi` beside the ROOT_URLCONF module, as `startproject` writes them), with uvicorn at HOST:PORT
+(default `127.0.0.1:8000`, which only this machine reaches; `0.0.0.0:8000` serves every network
+interface), so that it serves what a production server of `asgi.py` does, edits included. It
+first prints the address it serves and the URL of the OpenAPI document:
 
 ```text
 Serving the project at http://127.0.0.1:8000/
@@ -21,15 +22,17 @@ The server is for development: it reloads, and serves from one process. In produ
 project's `asgi.py` with uvicorn or another ASGI server, or its `wsgi.py` with gunicorn or another
 WSGI server.
 
-It needs `combupy[api]`. Without it, with an address that isn't HOST:PORT, or with one it can't
-serve at, such as an address in use, it exits 2.
+It needs `combupy[api]`. Without it, without an `asgi.py`, with an address that isn't HOST:PORT,
+or with one it can't serve at, such as an address in use, it exits 2.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import re
+import sys
 from pathlib import Path
 
 from combupy.cli.base import BaseCommand, CommandError
@@ -60,6 +63,7 @@ class Command(BaseCommand):
     def handle(self, args: argparse.Namespace, settings: Settings) -> int | None:
         host, port = parse_address(args.address)
         check_server_installed()
+        application = asgi_module(settings)
         import uvicorn
 
         from combupy.web.application import OPENAPI_PATH
@@ -74,12 +78,12 @@ class Command(BaseCommand):
         print(f"OpenAPI document: {url}{OPENAPI_PATH}", flush=True)
         try:
             uvicorn.run(
-                "combupy.web:get_asgi_application",
-                factory=True,
+                f"{application}:application",
                 host=host,
                 port=port,
                 reload=True,
                 reload_dirs=[str(folder) for folder in watched_folders(settings.root)],
+                app_dir=str(settings.root),
             )
         except SystemExit:  # With reload on, uvicorn exits only when it can't bind the address.
             raise CommandError(f"cannot serve at {host}:{port} (uvicorn says why above)") from None
@@ -94,6 +98,31 @@ def parse_address(address: str) -> tuple[str, int]:
             f"{address!r} is not an address to serve at: give HOST:PORT, such as {DEFAULT_ADDRESS}"
         )
     return match[1], int(match[2])
+
+
+def asgi_module(settings: Settings) -> str:
+    """The module of the project's ASGI application: `asgi`, beside the ROOT_URLCONF module, as
+    `startproject` writes them. Raises CommandError if the project has none."""
+    urlconf = settings.ROOT_URLCONF
+    if urlconf is None:
+        raise CommandError(
+            "ROOT_URLCONF is not set, so runserver can't find the project's asgi.py beside it:"
+            " set ROOT_URLCONF in the settings module, as startproject does"
+        )
+    package, _, _ = urlconf.rpartition(".")
+    module = f"{package}.asgi" if package else "asgi"
+    if str(settings.root) not in sys.path:
+        sys.path.insert(0, str(settings.root))
+    try:
+        found = importlib.util.find_spec(module) is not None
+    except ImportError:
+        found = False
+    if not found:
+        raise CommandError(
+            f"runserver serves the application of {module}, which the project lacks: write"
+            f" {module.replace('.', '/')}.py as startproject does"
+        )
+    return module
 
 
 def watched_folders(root: Path) -> list[Path]:

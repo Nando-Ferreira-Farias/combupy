@@ -54,10 +54,13 @@ OpenAPI document: http://127.0.0.1:8000/openapi.json
 - It serves at `127.0.0.1:8000` by default, which only your machine reaches. Give another address
   as `HOST:PORT`, such as `0.0.0.0:8000` for every network interface: only that form is accepted,
   not a port alone, nor an IPv6 address.
+- It serves the `application` of the project's `asgi.py`, the module `asgi` beside the
+  `ROOT_URLCONF` module, as a production server does: a change to `asgi.py`, such as middleware
+  around the application, is served too.
 - When a Python file changes in one of the project's packages, it starts again on the changed
   code, and reads the settings anew.
 - It exits with 2 for an address that isn't `HOST:PORT`, an address it can't serve at, such as one
-  in use, and when `combupy[api]` is missing. Ctrl+C stops it.
+  in use, a project without an `asgi.py`, and when `combupy[api]` is missing. Ctrl+C stops it.
 
 It is for development only. In production, serve `asgi.py` with uvicorn, or `wsgi.py` with
 gunicorn, behind a reverse proxy: {doc}`/howto/deploy` shows how.

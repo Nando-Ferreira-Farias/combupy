@@ -319,8 +319,6 @@ def test_an_unknown_entity_id_hierarchy_or_entity_type_is_not_found(
 @pytest.mark.parametrize(
     ("path", "parameters", "name", "detail"),
     [
-        ("/api/entities/{site_s}/ancestors", {}, "hierarchy", "hierarchy: Field required"),
-        ("/api/entities/{site_s}/descendants", {}, "hierarchy", "hierarchy: Field required"),
         (
             "/api/hierarchies/geo_admin/tree",
             {"entity": "cl.site.s"},
@@ -335,7 +333,7 @@ def test_an_unknown_entity_id_hierarchy_or_entity_type_is_not_found(
         ),
     ],
 )
-def test_a_missing_or_malformed_parameter_is_a_bad_request(
+def test_a_malformed_parameter_is_a_bad_request(
     client: TestClient, path: str, parameters: dict[str, str], name: str, detail: str
 ) -> None:
     site_s = id_of("site", "cl.site.s")
@@ -346,6 +344,33 @@ def test_a_missing_or_malformed_parameter_is_a_bad_request(
     problem = problem_of(response)
     assert problem["detail"] == f"the parameter {name} is malformed"
     assert problem["errors"] == [{"detail": detail, "parameter": name}]
+
+
+@pytest.mark.parametrize("walk", ["ancestors", "descendants"])
+def test_a_missing_hierarchy_is_a_bad_request_naming_it(client: TestClient, walk: str) -> None:
+    site_s = id_of("site", "cl.site.s")
+
+    alone = problem_of(client.get(f"/api/entities/{site_s}/{walk}"))
+    beside_a_malformed_one = problem_of(
+        client.get(f"/api/entities/{site_s}/{walk}", params={"tz": "Nowhere"})
+    )
+
+    missing = {
+        "detail": "hierarchy: no value is given, and the route needs one",
+        "parameter": "hierarchy",
+    }
+    assert (alone["status"], alone["detail"], alone["errors"]) == (
+        400,
+        "the parameter hierarchy is missing",
+        [missing],
+    )
+    assert beside_a_malformed_one["detail"] == (
+        "the parameter hierarchy is missing, and the parameter tz is malformed"
+    )
+    assert beside_a_malformed_one["errors"] == [
+        {"detail": "tz: 'Nowhere' is not a known time zone", "parameter": "tz"},
+        missing,
+    ]
 
 
 def test_the_hierarchy_routes_are_in_the_openapi_document_with_their_parameters_and_models(

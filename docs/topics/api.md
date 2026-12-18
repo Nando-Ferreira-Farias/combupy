@@ -330,7 +330,8 @@ where it is in `pointer`, a JSON Pointer:
 
 The status says what went wrong:
 
-- 400 Bad Request: a malformed parameter, or a body that isn't JSON;
+- 400 Bad Request: a malformed parameter, a missing one that the route needs (`hierarchy: no value
+  is given, and the route needs one`), or a body that isn't JSON;
 - 404 Not Found: an unknown id or code, or a path that no route matches;
 - 405 Method Not Allowed: a method that the route doesn't answer, with the `Allow` header;
 - 406 Not Acceptable: a format that can't be answered;
@@ -411,7 +412,7 @@ urlpatterns = [
   server. An async view runs its database work with Starlette's `run_in_threadpool`.
 - The parameters model, a subclass of `combupy.web.parameters.Parameters` such as
   `AsOfParameters`, reads the path and query parameters: `from_request` answers 400, naming each
-  malformed one. The `combupy.web.paging` models page a list as the built-in routes do.
+  malformed or missing one. The `combupy.web.paging` models page a list as the built-in routes do.
 - A view answers an error by raising `combupy.web.problems.ProblemError` with its status and its
   problems: it becomes a problem as the built-in routes' do.
 - The OpenAPI document describes the route: the view's docstring describes it, and the models'

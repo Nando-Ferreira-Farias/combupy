@@ -4,8 +4,9 @@ A route declares the parameters it takes as a `Parameters` model, with
 `route(..., parameters=Model)`. Each field is a parameter, named as the path or the query string
 names it, and its docstring is the parameter's description in the OpenAPI document. A field that
 the route's path names is a path parameter; any other is a query parameter. The view reads them
-with `Model.from_request(request)`, which answers 400 when any parameter is malformed, with one
-problem for each, naming it. A query parameter the model doesn't declare is ignored.
+with `Model.from_request(request)`, which answers 400 when any parameter is malformed, or missing
+when the route needs it, with one problem for each, naming it. A query parameter the model
+doesn't declare is ignored.
 
 The parameters many routes share are models to inherit from:
 
@@ -108,12 +109,17 @@ def problem(text: str) -> PydanticCustomError:
     return PydanticCustomError("parameter", "{problem}", {"problem": text})
 
 
+MISSING = "no value is given, and the route needs one"
+"""The problem of a parameter that the route needs and the request leaves out."""
+
+
 def malformed(error: ValidationError) -> ProblemError:
-    """The 400 problem of the parameters that failed to read: one item for each parameter."""
+    """The 400 problem of the parameters that failed to read, or that the request leaves out:
+    one item for each parameter."""
     problems: dict[str, str] = {}
     for failure in error.errors(include_url=False):
         name = ".".join(str(part) for part in failure["loc"])
-        problems.setdefault(name, failure["msg"])
+        problems.setdefault(name, MISSING if failure["type"] == "missing" else failure["msg"])
     return malformed_parameters(problems)
 
 
@@ -124,13 +130,16 @@ def malformed_parameter(name: str, text: str) -> ProblemError:
 
 
 def malformed_parameters(problems: Mapping[str, str]) -> ProblemError:
-    """The 400 problem of the malformed parameters that `problems` names, each with what is wrong
-    with it: one item for each parameter."""
-    names = list(problems)
-    detail = (
-        f"the parameter {names[0]} is malformed"
+    """The 400 problem of the parameters that `problems` names, each with what is wrong with it,
+    `MISSING` for one the request leaves out: one item for each parameter."""
+    missing = [name for name, text in problems.items() if text == MISSING]
+    malformed = [name for name in problems if name not in missing]
+    detail = ", and ".join(
+        f"the parameter {names[0]} is {state}"
         if len(names) == 1
-        else f"the parameters {listed(names)} are malformed"
+        else f"the parameters {listed(names)} are {state}"
+        for names, state in ((missing, "missing"), (malformed, "malformed"))
+        if names
     )
     items = [
         ProblemItem(detail=f"{name}: {text}", parameter=name) for name, text in problems.items()
